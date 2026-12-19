@@ -1335,16 +1335,37 @@ private fun RecoverAccountScreen(
     var publicId by remember { mutableStateOf("") }
     var answer by remember { mutableStateOf("") }
     var newPassword by remember { mutableStateOf("") }
+    var recoveryQuestion by remember { mutableStateOf<WadehSecurityQuestion?>(null) }
+    var questionError by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(publicId) {
+        recoveryQuestion = null
+        questionError = null
+        if (publicId.length == 3) {
+            try {
+                recoveryQuestion = WadehApi.recoveryQuestion(publicId)
+            } catch (exception: Exception) {
+                questionError = exception.message ?: "تعذر العثور على سؤال الاستعادة."
+            }
+        }
+    }
+
     ScreenShell("استعادة الحساب", onBack) {
         Spacer(Modifier.height(12.dp))
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Paper), shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(16.dp)) {
                 Text("أدخل معرّفك والإجابة السرية", color = Ink, fontWeight = FontWeight.Bold)
-                OutlinedTextField(publicId, { if (it.all(Char::isDigit) && it.length <= 3) publicId = it }, Modifier.fillMaxWidth(), label = { Text("معرّف الحساب") }, singleLine = true)
+                OutlinedTextField(publicId, { value -> if (value.all(Char::isDigit) && value.length <= 3) publicId = value }, Modifier.fillMaxWidth(), label = { Text("معرّف الحساب") }, singleLine = true)
+                if (publicId.length == 3) {
+                    recoveryQuestion?.let { question ->
+                        Text("سؤال الاستعادة: " + question.label, color = Ink, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.padding(vertical = 8.dp))
+                    }
+                    questionError?.let { Text(it, color = Red, fontSize = 12.sp) }
+                }
                 OutlinedTextField(answer, { answer = it.take(80) }, Modifier.fillMaxWidth(), label = { Text("الإجابة السرية") }, singleLine = true)
                 OutlinedTextField(newPassword, { if (it.all(Char::isDigit) && it.length <= 10) newPassword = it }, Modifier.fillMaxWidth(), label = { Text("كلمة المرور الجديدة") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
                 if (!error.isNullOrBlank()) Text(error, color = Red, fontSize = 12.sp)
-                Button(onClick = { onSubmit(publicId, answer, newPassword) }, Modifier.fillMaxWidth(), enabled = !busy && publicId.length == 3 && answer.trim().length >= 2 && newPassword.length in 4..10) {
+                Button(onClick = { onSubmit(publicId, answer, newPassword) }, Modifier.fillMaxWidth(), enabled = !busy && recoveryQuestion != null && publicId.length == 3 && answer.trim().length >= 2 && newPassword.length in 4..10) {
                     Text(if (busy) "جارٍ التحقق..." else "تعيين كلمة المرور")
                 }
             }
