@@ -73,6 +73,10 @@ module.exports = async function handleMembershipRoute({ req, res, url, pool, cur
         "INSERT INTO channel_members (channel_id, user_id, role) VALUES ($1, $2, 'owner')",
         [created.id, user.id]
       );
+      await client.query(
+        "INSERT INTO user_activity (user_id, event_type, channel_code) VALUES ($1, 'channel_joined', $2)",
+        [user.id, created.code]
+      );
       await client.query("COMMIT");
       send(res, 201, { channel: created });
       return true;
@@ -110,6 +114,12 @@ module.exports = async function handleMembershipRoute({ req, res, url, pool, cur
        RETURNING channel_id`,
       [channel.rows[0].id, user.id]
     );
+    if (result.rowCount) {
+      await pool.query(
+        "INSERT INTO user_activity (user_id, event_type, channel_code) VALUES ($1, 'channel_joined', $2)",
+        [user.id, joinMatch[1]]
+      );
+    }
     send(res, 200, { status: result.rowCount ? "joined" : "already_member", channel: channel.rows[0] });
     return true;
   }
@@ -170,7 +180,7 @@ module.exports = async function handleMembershipRoute({ req, res, url, pool, cur
       await client.query("BEGIN");
       const invitation = await client.query(
         `SELECT i.id, i.channel_id, i.expires_at, i.max_uses, i.uses_count,
-                c.code, c.name, c.kind, c.visibility, c.is_active AS channel_active
+                c.code, c.name, c.kind, c.visibility, c.owner_id, c.is_active AS channel_active
            FROM channel_invitations i
            JOIN channels c ON c.id = i.channel_id
           WHERE i.token_hash = $1 AND i.revoked_at IS NULL
@@ -207,6 +217,16 @@ module.exports = async function handleMembershipRoute({ req, res, url, pool, cur
         "UPDATE channel_invitations SET uses_count = uses_count + 1 WHERE id = $1",
         [invite.id]
       );
+      await client.query(
+        "INSERT INTO user_activity (user_id, event_type, channel_code) VALUES ($1, 'channel_joined', $2)",
+        [user.id, invite.code]
+      );
+      if (invite.owner_id && invite.owner_id !== user.id) {
+        await client.query(
+          "INSERT INTO user_notifications (user_id, notification_type, title, body) VALUES ($1, 'channel_member_joined', 'انضم عضو جديد إلى قناتك', $2)",
+          [invite.owner_id, user.display_name + " انضم إلى " + invite.name]
+        );
+      }
       await client.query("COMMIT");
       send(res, 200, { status: "joined", channel: { code: invite.code, name: invite.name } });
       return true;
