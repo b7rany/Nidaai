@@ -1100,6 +1100,11 @@ private fun RecoverySetupScreen(
 private fun AdminScreen(token: String, role: String, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     var users by remember { mutableStateOf<List<WadehAdminUser>>(emptyList()) }
+    var adminChannels by remember { mutableStateOf<List<WadehAdminChannel>>(emptyList()) }
+    var newChannelCode by remember { mutableStateOf("") }
+    var newChannelName by remember { mutableStateOf("") }
+    var newChannelKind by remember { mutableStateOf("general") }
+    var creatingChannel by remember { mutableStateOf(false) }
     var auditEntries by remember { mutableStateOf<List<WadehAuditEntry>>(emptyList()) }
     var delegationEnabled by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
@@ -1110,6 +1115,7 @@ private fun AdminScreen(token: String, role: String, onBack: () -> Unit) {
         try {
             if (role == "root_admin") delegationEnabled = WadehApi.adminDelegationEnabled(token)
             users = WadehApi.adminUsers(token)
+            adminChannels = WadehApi.adminChannels(token)
             auditEntries = WadehApi.adminAudit(token)
             error = null
         } catch (exception: Exception) {
@@ -1178,6 +1184,76 @@ private fun AdminScreen(token: String, role: String, onBack: () -> Unit) {
             }
             if (!loading && users.none { it.accountRole == "user" }) {
                 Text("لا توجد حسابات مستخدمين حتى الآن.", color = Muted, fontSize = 12.sp)
+            }
+            Spacer(Modifier.height(18.dp))
+            Text("إدارة القنوات", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+            OutlinedTextField(
+                value = newChannelCode,
+                onValueChange = { value -> if (value.length <= 3 && value.all(Char::isDigit)) newChannelCode = value },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("رقم القناة (3 أرقام)") },
+                singleLine = true
+            )
+            OutlinedTextField(
+                value = newChannelName,
+                onValueChange = { newChannelName = it.take(60) },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("اسم القناة") },
+                singleLine = true
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected = newChannelKind == "general", onClick = { newChannelKind = "general" }, label = { Text("عامة") })
+                FilterChip(selected = newChannelKind == "humanitarian", onClick = { newChannelKind = "humanitarian" }, label = { Text("إنسانية") })
+            }
+            Button(
+                onClick = {
+                    creatingChannel = true
+                    scope.launch {
+                        try {
+                            WadehApi.createAdminChannel(token, newChannelCode, newChannelName, newChannelKind, "public")
+                            adminChannels = WadehApi.adminChannels(token)
+                            newChannelCode = ""
+                            newChannelName = ""
+                            error = null
+                        } catch (exception: Exception) {
+                            error = exception.message ?: "تعذر إنشاء القناة."
+                        } finally {
+                            creatingChannel = false
+                        }
+                    }
+                },
+                enabled = !creatingChannel && newChannelCode.length == 3 && newChannelName.trim().length >= 2,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(if (creatingChannel) "جارٍ إنشاء القناة..." else "إنشاء قناة عامة") }
+            if (adminChannels.isEmpty() && !loading) {
+                Text("لا توجد قنوات مسجلة.", color = Muted, fontSize = 12.sp)
+            }
+            adminChannels.forEach { channel ->
+                Card(Modifier.fillMaxWidth().padding(vertical = 4.dp), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(13.dp)) {
+                    Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("\${channel.name} • \${channel.code}", color = Color.White, fontWeight = FontWeight.Bold)
+                            Text(if (channel.kind == "humanitarian") "قناة إنسانية" else "قناة عامة", color = Muted, fontSize = 11.sp)
+                        }
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(if (channel.isActive) "نشطة" else "موقوفة", color = Muted, fontSize = 10.sp)
+                            Switch(
+                                checked = channel.isActive,
+                                onCheckedChange = { active ->
+                                    scope.launch {
+                                        try {
+                                            WadehApi.updateAdminChannel(token, channel.id, active = active)
+                                            adminChannels = adminChannels.map { if (it.id == channel.id) it.copy(isActive = active) else it }
+                                            error = null
+                                        } catch (exception: Exception) {
+                                            error = exception.message ?: "تعذر تحديث حالة القناة."
+                                        }
+                                    }
+                                }
+                            )
+                        }
+                    }
+                }
             }
             Spacer(Modifier.height(18.dp))
             Text("سجل التدقيق الإداري", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
