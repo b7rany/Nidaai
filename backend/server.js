@@ -7,6 +7,7 @@ const { validateChannel, validateChannelUpdate } = require("./lib");
 const { RtcTokenBuilder, RtcRole } = require("agora-token");
 const handleMembershipRoute = require("./memberships");
 const accountAuth = require("./account-auth");
+const handleMessageRoute = require("./messages");
 
 const PORT = Number(process.env.PORT || 10000);
 const ADMIN_API_KEY = process.env.ADMIN_API_KEY || "";
@@ -280,6 +281,9 @@ async function handle(req, res) {
       expires_in: expiresIn
     });
   }
+
+  const messageHandled = await handleMessageRoute({ req, res, url, pool, currentUser, send, readJson });
+  if (messageHandled) return;
 
   if (req.method === "GET" && url.pathname === "/api/v1/channels") {
     try {
