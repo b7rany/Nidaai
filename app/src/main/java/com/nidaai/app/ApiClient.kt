@@ -119,6 +119,18 @@ object WadehApi {
         return WadehChannel(item.getString("code").trim(), item.getString("name"), item.optString("kind", "general"))
     }
 
+    suspend fun createPrivateChannel(token: String, name: String): WadehChannel {
+        val result = request("POST", "/api/v1/channels/private", JSONObject().put("name", name.trim()), token)
+        val item = result.getJSONObject("channel")
+        return WadehChannel(item.getString("code").trim(), item.getString("name"), item.optString("kind", "private"))
+    }
+
+    suspend fun redeemInvitation(token: String, invitationToken: String): WadehChannel {
+        val result = request("POST", "/api/v1/invitations/redeem", JSONObject().put("token", invitationToken.trim()), token)
+        val item = result.getJSONObject("channel")
+        return WadehChannel(item.getString("code").trim(), item.getString("name"), item.optString("kind", "private"))
+    }
+
     suspend fun logout(token: String) {
         request("POST", "/api/v1/auth/logout", JSONObject(), token)
     }
