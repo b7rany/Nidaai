@@ -694,9 +694,10 @@ private fun AccountScreen(register: Boolean, busy: Boolean, error: String?, onBa
                 if (register) { OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("الاسم الظاهر") }, singleLine = true) }
                 OutlinedTextField(phone, { phone = it }, Modifier.fillMaxWidth(), label = { Text("رقم الهاتف مع مفتاح الدولة") }, singleLine = true)
                 OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth(), label = { Text("كلمة المرور") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
-                Text("التسجيل وتسجيل الدخول لم يُربطا بالخادم الآمن بعد. لن تُرسل بياناتك ولن يُنشأ حساب تجريبي.", color = Color(0xFF68757A), fontSize = 11.sp)
-                Button(onClick = onSubmit, Modifier.fillMaxWidth(), enabled = false) {
-                    Text(if (register) "إنشاء الحساب — غير متاح بعد" else "تسجيل الدخول — غير متاح بعد")
+                Text(if (register) "يلزم رقم دولي يبدأ بـ + وكلمة مرور من 10 أحرف على الأقل." else "أدخل رقم الهاتف الدولي وكلمة المرور المسجلين.", color = Color(0xFF68757A), fontSize = 11.sp)
+                if (!error.isNullOrBlank()) Text(error, color = Color(0xFFB3261E), fontSize = 12.sp, modifier = Modifier.padding(vertical = 6.dp))
+                Button(onClick = { onSubmit(name, phone, password) }, Modifier.fillMaxWidth(), enabled = !busy && phone.trim().startsWith("+") && password.isNotBlank() && (!register || (name.trim().length >= 2 && password.length >= 10))) {
+                    Text(if (busy) "جارٍ الاتصال..." else if (register) "إنشاء الحساب" else "دخول")
                 }
                 TextButton(onClick = onSwitch, Modifier.align(Alignment.CenterHorizontally)) { Text(if (register) "لدي حساب بالفعل" else "إنشاء حساب جديد") }
             }
