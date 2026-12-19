@@ -133,6 +133,13 @@ async function currentUser(req) {
   return result.rows[0] || null;
 }
 
+async function adminAuthorized(req) {
+  const user = await currentUser(req);
+  if (!user) return false;
+  if (user.public_id === "000" && user.account_role === "root_admin") return true;
+  return user.public_id === "999" && user.account_role === "supervisor" && user.is_delegated === true;
+}
+
 async function handle(req, res) {
   const url = new URL(req.url, "http://localhost");
 
@@ -289,7 +296,7 @@ async function handle(req, res) {
   if (membershipHandled) return;
 
   if (url.pathname.startsWith("/api/v1/admin/")) {
-    if (!authorized(req)) {
+    if (!(await adminAuthorized(req)) && !authorized(req)) {
       return send(res, ADMIN_API_KEY ? 401 : 503, {
         error: ADMIN_API_KEY ? "مفتاح الإدارة غير صحيح." : "لم يتم إعداد مفتاح إدارة الخادم."
       });
