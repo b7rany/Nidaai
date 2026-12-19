@@ -20,6 +20,7 @@ data class WadehSecurityQuestion(val id: String, val label: String)
 data class WadehAccountResult(val token: String, val displayName: String, val publicId: String, val accountRole: String)
 data class WadehUserProfile(val displayName: String, val publicId: String, val accountRole: String)
 data class WadehAdminUser(val publicId: String, val displayName: String, val accountRole: String, val isActive: Boolean)
+data class WadehAuditEntry(val action: String, val targetPublicId: String, val actorPublicId: String, val actorName: String, val createdAt: String)
 data class WadehChannelMember(
     val publicId: String,
     val displayName: String,
@@ -230,6 +231,24 @@ object WadehApi {
                         item.getString("display_name"),
                         item.optString("account_role", "user"),
                         item.optBoolean("is_active", true)
+                    )
+                )
+            }
+        }
+    }
+
+    suspend fun adminAudit(token: String): List<WadehAuditEntry> {
+        val array = request("GET", "/api/v2/admin/audit", token = token).getJSONArray("entries")
+        return buildList {
+            for (index in 0 until array.length()) {
+                val item = array.getJSONObject(index)
+                add(
+                    WadehAuditEntry(
+                        action = item.optString("action"),
+                        targetPublicId = item.optString("target_public_id"),
+                        actorPublicId = item.optString("actor_public_id"),
+                        actorName = item.optString("actor_name"),
+                        createdAt = item.optString("created_at")
                     )
                 )
             }
