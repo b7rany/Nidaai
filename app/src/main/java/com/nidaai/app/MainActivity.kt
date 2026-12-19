@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -79,7 +80,7 @@ private fun WadehApp() {
                     isTransmitting = !isTransmitting
                     notice = if (isTransmitting) "انتهى وضع النداء — بانتظار ربط خدمة الصوت" else "بدأ وضع النداء — الميكروفون غير مربوط بعد"
                 }, onChannels = { go(WadehPage.Channels) }, onSettings = { go(WadehPage.Settings) })
-                WadehPage.Channels -> ChannelsScreen(onBack = { go(WadehPage.Home) }, onCreate = { go(WadehPage.CreateChannel) }, onJoin = { go(WadehPage.JoinChannel) }, onSelect = { name, code ->
+                WadehPage.Channels -> ChannelsScreen(onBack = { go(WadehPage.Home) }, onCreate = { go(WadehPage.CreateChannel) }, onJoin = { go(WadehPage.JoinChannel) }, onRedeem = { go(WadehPage.RedeemInvite) }, onSelect = { name, code ->
                     selectedChannel = name; selectedCode = code; go(WadehPage.ChannelDetails)
                 })
                 WadehPage.Members -> MembersScreen(selectedChannel, onBack = { go(WadehPage.Home) })
@@ -207,7 +208,7 @@ private fun ScreenShell(title: String, onBack: () -> Unit, content: @Composable 
 }
 
 @Composable
-private fun ChannelsScreen(onBack: () -> Unit, onCreate: () -> Unit, onJoin: () -> Unit, onSelect: (String, String) -> Unit) {
+private fun ChannelsScreen(onBack: () -> Unit, onCreate: () -> Unit, onJoin: () -> Unit, onRedeem: () -> Unit, onSelect: (String, String) -> Unit) {
     ScreenShell("القنوات", onBack) {
         var filter by remember { mutableStateOf("الكل") }
         var query by remember { mutableStateOf("") }
@@ -234,7 +235,7 @@ private fun ChannelsScreen(onBack: () -> Unit, onCreate: () -> Unit, onJoin: () 
             }
         }
         OutlinedButton(onClick = onJoin, Modifier.fillMaxWidth().padding(bottom = 8.dp)) { Icon(Icons.Default.Login, null); Spacer(Modifier.width(8.dp)); Text("الانضمام برقم القناة") }
-        OutlinedButton(onClick = onRedeem, Modifier.fillMaxWidth().padding(bottom = 8.dp)) { Icon(Icons.Default.VpnKey, null); Spacer(Modifier.width(8.dp)); Text("لدي رمز دعوة") }
+        OutlinedButton(onClick = onRedeem, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) { Icon(Icons.Default.VpnKey, null); Spacer(Modifier.width(8.dp)); Text("لدي رمز دعوة") }
         Button(onClick = onCreate, Modifier.fillMaxWidth().padding(bottom = 16.dp), colors = ButtonDefaults.buttonColors(containerColor = Blue), shape = RoundedCornerShape(13.dp)) { Icon(Icons.Default.Add, null); Spacer(Modifier.width(8.dp)); Text("إنشاء قناة جديدة") }
     }
 }
@@ -295,7 +296,7 @@ private fun InviteScreen(channel: String, code: String, onBack: () -> Unit) {
                 Spacer(Modifier.height(18.dp))
                 Text("رابط الدعوة سيُنشأ من الخادم بعد تفعيل صلاحيات مالك القناة.", color = Color(0xFF667078), textAlign = TextAlign.Center, fontSize = 12.sp)
                 Spacer(Modifier.height(14.dp))
-                OutlinedButton(onClick = {}, enabled = false, Modifier.fillMaxWidth()) { Icon(Icons.Default.Link, null); Spacer(Modifier.width(8.dp)); Text("إنشاء رابط دعوة — قريباً") }
+                OutlinedButton(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.Link, null); Spacer(Modifier.width(8.dp)); Text("إنشاء رابط دعوة — قريباً") }
                 OutlinedButton(onClick = {}, enabled = false, Modifier.fillMaxWidth()) { Icon(Icons.Default.QrCode, null); Spacer(Modifier.width(8.dp)); Text("عرض رمز QR — قريباً") }
             }
         }
@@ -418,7 +419,7 @@ private fun AccountScreen(register: Boolean, onBack: () -> Unit, onSwitch: () ->
                 Text(if (register) "مرحباً بك في واضح" else "العودة إلى واضح", color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Black)
                 if (register) { OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("الاسم الظاهر") }, singleLine = true) }
                 OutlinedTextField(phone, { phone = it }, Modifier.fillMaxWidth(), label = { Text("رقم الهاتف مع مفتاح الدولة") }, singleLine = true)
-                OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth(), label = { Text("كلمة المرور") }, singleLine = true)
+                OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth(), label = { Text("كلمة المرور") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
                 Text("واجهة الحساب جاهزة شكلياً؛ لا ترسل بياناتك قبل تفعيل الاتصال الآمن بالخادم.", color = Color(0xFF68757A), fontSize = 11.sp)
                 Button(onClick = onSubmit, Modifier.fillMaxWidth(), enabled = phone.isNotBlank() && password.length >= 8 && (!register || name.trim().length >= 2)) { Text(if (register) "إنشاء الحساب" else "دخول") }
                 TextButton(onClick = onSwitch, Modifier.align(Alignment.CenterHorizontally)) { Text(if (register) "لدي حساب بالفعل" else "إنشاء حساب جديد") }
