@@ -82,7 +82,7 @@ module.exports = {
     }
   },
 
-  async handle({ req, res, url, pool, currentUser, send, readJson, makePasswordHash, checkPassword, createSession, authRateAllowed }) {
+  async handle({ req, res, url, pool, currentUser, send, readJson, makePasswordHash, checkPassword, createSession, ensureDefaultChannelMembership, authRateAllowed }) {
     const path = url.pathname;
 
     if (req.method === "GET" && path === "/api/v2/auth/questions") {
@@ -108,7 +108,7 @@ module.exports = {
         await client.query("SELECT pg_advisory_xact_lock(73190421)");
         const allocated = await client.query(`
           SELECT candidate::text AS public_id
-            FROM generate_series(1, 998) AS candidate
+            FROM generate_series(1, 998) AS seq(candidate)
            WHERE NOT EXISTS (
              SELECT 1 FROM users WHERE public_id = lpad(candidate::text, 3, '0')
            )
@@ -131,6 +131,7 @@ module.exports = {
           [publicId, name, passwordHash, questionId, answerHash]
         );
         const token = await createSession(client, inserted.rows[0].id);
+        await ensureDefaultChannelMembership(client, inserted.rows[0].id);
         await client.query("COMMIT");
         return send(res, 201, { user: inserted.rows[0], token, token_type: "Bearer" });
       } catch (error) {
@@ -168,6 +169,23 @@ module.exports = {
       } finally {
         client.release();
       }
+    }
+
+
+    if (req.method === "POST" && path === "/api/v2/auth/password") {
+      const user = await currentUser(req);
+      if (!user) return send(res, 401, { error: "يلزم تسجيل الدخول." });
+      const body = await readJson(req);
+      const oldPassword = typeof body?.old_password === "string" ? body.old_password : "";
+      const newPassword = body?.new_password;
+      if (!validPassword(newPassword)) return send(res, 400, { error: "كلمة المرور الجديدة يجب أن تكون من 4 إلى 10 أرقام." });
+      const found = await pool.query("SELECT password_hash FROM users WHERE id = $1 AND is_active = TRUE", [user.id]);
+      if (!found.rowCount || !(await checkPassword(oldPassword, found.rows[0].password_hash))) {
+        return send(res, 401, { error: "كلمة المرور الحالية غير صحيحة." });
+      }
+      const hash = await makePasswordHash(newPassword);
+      await pool.query("UPDATE users SET password_hash = $1, updated_at = NOW() WHERE id = $2", [hash, user.id]);
+      return send(res, 200, { status: "password_changed" });
     }
 
     if (req.method === "POST" && path === "/api/v2/auth/recover") {
