@@ -29,3 +29,14 @@ test("the six owner-approved recovery questions are available by default", () =>
   ]);
   assert.equal(questions.length, 6);
 });
+
+test("public IDs are selected by users and exclude reserved administrator IDs", () => {
+  const { validPublicId } = require("./account-auth");
+  assert.equal(validPublicId("001"), true);
+  assert.equal(validPublicId("527"), true);
+  assert.equal(validPublicId("998"), true);
+  assert.equal(validPublicId("000"), false);
+  assert.equal(validPublicId("999"), false);
+  assert.equal(validPublicId("12"), false);
+  assert.equal(validPublicId("12A"), false);
+});
