@@ -165,6 +165,25 @@ module.exports = {
       }
     }
 
+
+    if (req.method === "POST" && path === "/api/v2/auth/recovery-setup") {
+      const user = await currentUser(req);
+      if (!user) return send(res, 401, { error: "يلزم تسجيل الدخول." });
+      const body = await readJson(req);
+      const questionId = String(body?.secret_question_id || "");
+      const answer = normalizeAnswer(body?.secret_answer);
+      const question = configuredQuestions().find(item => item.id === questionId);
+      if (!question || answer.length < 2 || answer.length > 80) {
+        return send(res, 400, { error: "اختر سؤالاً صحيحاً وأدخل إجابة من حرفين إلى 80 حرفاً." });
+      }
+      const answerHash = await makePasswordHash(answer);
+      await pool.query(
+        "UPDATE users SET secret_question_id = $1, secret_answer_hash = $2, updated_at = NOW() WHERE id = $3",
+        [questionId, answerHash, user.id]
+      );
+      return send(res, 200, { status: "recovery_configured" });
+    }
+
     if (req.method === "POST" && path === "/api/v2/auth/password") {
       const user = await currentUser(req);
       if (!user) return send(res, 401, { error: "يلزم تسجيل الدخول." });
