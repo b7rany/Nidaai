@@ -320,7 +320,17 @@ private fun WadehApp() {
                 WadehPage.Invite -> InviteScreen(sessionToken, selectedChannel, selectedCode, onBack = { go(WadehPage.ChannelDetails) })
                 WadehPage.ChannelDetails -> ChannelDetailsScreen(selectedChannel, selectedCode, onBack = { go(WadehPage.Channels) },
                     onMembers = { go(WadehPage.Members) }, onInvite = { go(WadehPage.Invite) }, onManage = { go(WadehPage.ManageChannel) })
-                WadehPage.EditProfile -> EditProfileScreen(profileName, onBack = { go(WadehPage.Profile) }, onSave = { profileName = it; go(WadehPage.Profile) })
+                WadehPage.EditProfile -> EditProfileScreen(profileName, onBack = { go(WadehPage.Profile) }, onSave = { newName ->
+                    scope.launch {
+                        try {
+                            profileName = WadehApi.updateProfile(sessionToken, newName)
+                            notice = "تم تحديث الاسم على حسابك."
+                            go(WadehPage.Profile)
+                        } catch (error: Exception) {
+                            notice = error.message ?: "تعذر تحديث الاسم."
+                        }
+                    }
+                })
                 WadehPage.Help -> HelpScreen(onBack = { go(WadehPage.Settings) })
                 WadehPage.Login -> AccountScreen(false, accountBusy, accountError, securityQuestions, securityQuestionsError,
                     onBack = { go(WadehPage.Profile) },
