@@ -329,20 +329,26 @@ async function handle(req, res) {
       const body = await readJson(req);
       const checked = validateChannel(body);
       if (!checked.ok) return send(res, 400, { error: checked.error });
+      const { code, name, kind, visibility } = checked.value;
+      const client = await pool.connect();
       try {
-        const { code, name, kind, visibility } = checked.value;
-        const result = await pool.query(
+        await client.query("BEGIN");
+        const result = await client.query(
           "INSERT INTO channels (code, name, kind, visibility) VALUES ($1, $2, $3, $4) RETURNING id, code, name, kind, visibility, is_active",
           [code, name, kind, visibility]
         );
-        await pool.query(
+        await client.query(
           "INSERT INTO admin_audit_log (actor_user_id, action, details) VALUES ($1, 'channel_created', $2)",
           [adminActor.id, JSON.stringify({ code, name, kind, visibility })]
         );
+        await client.query("COMMIT");
         return send(res, 201, { channel: result.rows[0] });
       } catch (error) {
+        await client.query("ROLLBACK");
         if (error.code === "23505") return send(res, 409, { error: "رقم القناة مستخدم بالفعل." });
         throw error;
+      } finally {
+        client.release();
       }
     }
 
@@ -355,20 +361,29 @@ async function handle(req, res) {
       const assignments = keys.map((key, index) => `${key} = $${index + 1}`);
       const values = keys.map(key => checked.value[key]);
       values.push(Number(match[1]));
+      const client = await pool.connect();
       try {
-        const result = await pool.query(
-          `UPDATE channels SET ${assignments.join(", ")}, updated_at = NOW() WHERE id = $${values.length} RETURNING id, code, name, kind, visibility, is_active`,
+        await client.query("BEGIN");
+        const result = await client.query(
+          `UPDATE channels SET ${assignments.join(", ")}, updated_at = NOW() WHERE id = ${values.length} RETURNING id, code, name, kind, visibility, is_active`,
           values
         );
-        if (!result.rowCount) return send(res, 404, { error: "القناة غير موجودة." });
-        await pool.query(
+        if (!result.rowCount) {
+          await client.query("ROLLBACK");
+          return send(res, 404, { error: "القناة غير موجودة." });
+        }
+        await client.query(
           "INSERT INTO admin_audit_log (actor_user_id, action, details) VALUES ($1, 'channel_updated', $2)",
           [adminActor.id, JSON.stringify({ channel_id: Number(match[1]), changes: checked.value })]
         );
+        await client.query("COMMIT");
         return send(res, 200, { channel: result.rows[0] });
       } catch (error) {
+        await client.query("ROLLBACK");
         if (error.code === "23505") return send(res, 409, { error: "رقم القناة مستخدم بالفعل." });
         throw error;
+      } finally {
+        client.release();
       }
     }
 
