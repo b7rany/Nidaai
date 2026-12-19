@@ -152,7 +152,7 @@ async function handle(req, res) {
     }
   }
 
-  const accountHandled = await accountAuth.handle({ req, res, url, pool, currentUser, send, readJson, makePasswordHash, checkPassword, createSession, authRateAllowed });
+  const accountHandled = await accountAuth.handle({ req, res, url, pool, currentUser, send, readJson, makePasswordHash, checkPassword, createSession, ensureDefaultChannelMembership, authRateAllowed });
   if (accountHandled) return;
 
   if (url.pathname === "/api/v1/auth/register" && req.method === "POST") {
