@@ -216,7 +216,7 @@ private fun WadehApp() {
         accountError = null
         scope.launch {
             try {
-                val result = if (register) WadehApi.register(name, password, questionId, answer) else WadehApi.login(publicId, password)
+                val result = if (register) WadehApi.register(publicId, name, password, questionId, answer) else WadehApi.login(publicId, password)
                 sessionToken = result.token
                 profileName = result.displayName
                 profileId = result.publicId
@@ -1291,13 +1291,14 @@ private fun AccountScreen(
             Column(Modifier.padding(16.dp)) {
                 Text(if (register) "مرحباً بك في واضح" else "العودة إلى واضح", color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Black)
                 if (register) {
+                    OutlinedTextField(publicId, { value -> if (value.all(Char::isDigit) && value.length <= 3) publicId = value }, Modifier.fillMaxWidth(), label = { Text("اختر معرّفك (من 001 إلى 998)") }, singleLine = true)
                     OutlinedTextField(name, { name = it.take(60) }, Modifier.fillMaxWidth(), label = { Text("الاسم الظاهر") }, singleLine = true)
                 } else {
                     OutlinedTextField(publicId, { value -> if (value.all(Char::isDigit) && value.length <= 3) publicId = value }, Modifier.fillMaxWidth(), label = { Text("معرّف الحساب (3 أرقام)") }, singleLine = true)
                 }
                 OutlinedTextField(password, { value -> if (register) { if (value.all(Char::isDigit) && value.length <= 10) password = value } else if (value.length <= 128) password = value }, Modifier.fillMaxWidth(), label = { Text(if (register) "كلمة المرور الرقمية" else "كلمة المرور") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
                 if (register) {
-                    Text("اختر سؤالاً سرياً وأدخل إجابة تتذكرها لاستعادة الحساب.", color = Color(0xFF68757A), fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
+                    Text("اختر معرّفاً من ثلاثة أرقام بنفسك. إذا كان مستخدماً، سيطلب منك التطبيق اختيار معرّف آخر. ثم اختر سؤالاً سرياً لاستعادة الحساب.", color = Color(0xFF68757A), fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
                     if (questions.isEmpty()) {
                         Text(questionsError ?: "لم تُضبط أسئلة الاستعادة على الخادم بعد.", color = Color(0xFFB3261E), fontSize = 12.sp, modifier = Modifier.padding(vertical = 6.dp))
                     } else {
@@ -1317,7 +1318,7 @@ private fun AccountScreen(
                 Button(
                     onClick = { onSubmit(name, publicId, password, selectedQuestion, answer) },
                     Modifier.fillMaxWidth(),
-                    enabled = !busy && (if (register) password.length in 4..10 && name.trim().length >= 2 && selectedQuestion.isNotBlank() && answer.trim().length >= 2 && questions.isNotEmpty() else publicId.length == 3 && password.isNotBlank())
+                    enabled = !busy && (if (register) publicId.length == 3 && publicId.toIntOrNull() in 1..998 && password.length in 4..10 && name.trim().length >= 2 && selectedQuestion.isNotBlank() && answer.trim().length >= 2 && questions.isNotEmpty() else publicId.length == 3 && password.isNotBlank())
                 ) { Text(if (busy) "جارٍ الاتصال..." else if (register) "إنشاء الحساب" else "دخول") }
                 TextButton(onClick = onSwitch, Modifier.align(Alignment.CenterHorizontally)) { Text(if (register) "لدي حساب بالفعل" else "إنشاء حساب جديد") }
             }
