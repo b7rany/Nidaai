@@ -10,7 +10,7 @@ function validateChannel(input) {
   const kind = String(input.kind ?? "general").trim();
   const visibility = String(input.visibility ?? (kind === "private" ? "private" : "public")).trim();
 
-  if (!/^\\d{3}$/.test(code)) {
+  if (!/^[0-9]{3}$/.test(code)) {
     return { ok: false, error: "رقم القناة يجب أن يتكون من ثلاثة أرقام." };
   }
   if (name.length < 2 || name.length > 60) {
@@ -40,7 +40,7 @@ function validateChannelUpdate(input) {
   }
   if (Object.hasOwn(input, "code")) {
     const code = String(input.code ?? "").trim();
-    if (!/^\\d{3}$/.test(code)) {
+    if (!/^[0-9]{3}$/.test(code)) {
       return { ok: false, error: "رقم القناة يجب أن يتكون من ثلاثة أرقام." };
     }
     allowed.code = code;
