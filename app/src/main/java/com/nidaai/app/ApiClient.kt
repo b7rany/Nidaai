@@ -43,8 +43,12 @@ data class WadehStatistics(
     val activeAccounts: Int,
     val activeChannels: Int,
     val totalMessages: Int,
-    val channelMemberships: Int
+    val channelMemberships: Int,
+    val activeVoiceUsers: Int = 0,
+    val totalVoiceMinutes: Long = 0
 )
+data class WadehActivityEntry(val id: Long, val eventType: String, val channelCode: String, val channelName: String, val createdAt: String)
+data class WadehNotification(val id: Long, val type: String, val title: String, val body: String, val isRead: Boolean, val createdAt: String)
 
 data class WadehChannel(
     val code: String,
@@ -320,7 +324,9 @@ object WadehApi {
             activeAccounts = result.optInt("active_accounts"),
             activeChannels = result.optInt("active_channels"),
             totalMessages = result.optInt("total_messages"),
-            channelMemberships = result.optInt("channel_memberships")
+            channelMemberships = result.optInt("channel_memberships"),
+            activeVoiceUsers = result.optInt("active_voice_users"),
+            totalVoiceMinutes = result.optLong("total_voice_minutes")
         )
     }
 
