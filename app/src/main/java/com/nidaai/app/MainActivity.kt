@@ -331,7 +331,19 @@ private fun WadehApp() {
                     })
                 WadehPage.Invite -> InviteScreen(sessionToken, selectedChannel, selectedCode, onBack = { go(WadehPage.ChannelDetails) })
                 WadehPage.ChannelDetails -> ChannelDetailsScreen(selectedChannel, selectedCode, onBack = { go(WadehPage.Channels) },
-                    onMembers = { go(WadehPage.Members) }, onInvite = { go(WadehPage.Invite) }, onManage = { go(WadehPage.ManageChannel) })
+                    onMembers = { go(WadehPage.Members) }, onInvite = { go(WadehPage.Invite) }, onManage = { go(WadehPage.ManageChannel) },
+                    onLeave = {
+                        scope.launch {
+                            try {
+                                WadehApi.leaveChannel(sessionToken, selectedCode)
+                                channels = channels.filterNot { it.code == selectedCode }
+                                notice = "غادرت القناة بنجاح."
+                                go(WadehPage.Channels)
+                            } catch (error: Exception) {
+                                notice = error.message ?: "تعذرت مغادرة القناة."
+                            }
+                        }
+                    })
                 WadehPage.EditProfile -> EditProfileScreen(profileName, onBack = { go(WadehPage.Profile) }, onSave = { newName ->
                     scope.launch {
                         try {
@@ -727,7 +739,8 @@ private fun ChannelsScreen(channels: List<WadehChannel>, loadError: String?, onB
 }
 
 @Composable
-private fun ChannelDetailsScreen(name: String, code: String, onBack: () -> Unit, onMembers: () -> Unit, onInvite: () -> Unit, onManage: () -> Unit) {
+private fun ChannelDetailsScreen(name: String, code: String, onBack: () -> Unit, onMembers: () -> Unit, onInvite: () -> Unit, onManage: () -> Unit, onLeave: () -> Unit) {
+    var confirmLeave by remember(code) { mutableStateOf(false) }
     ScreenShell("تفاصيل القناة", onBack) {
         Spacer(Modifier.height(12.dp))
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Paper), shape = RoundedCornerShape(18.dp)) {
@@ -742,6 +755,24 @@ private fun ChannelDetailsScreen(name: String, code: String, onBack: () -> Unit,
         ActionRow("أعضاء القناة", "قائمة الأعضاء وأدوارهم؛ الحضور المباشر سيضاف لاحقاً", Icons.Default.Groups, onMembers)
         ActionRow("دعوة أعضاء", "رابط دعوة أو رمز QR للقنوات الخاصة", Icons.Default.Share, onInvite)
         ActionRow("إدارة القناة", "صلاحيات المالك والمشرفين والأعضاء", Icons.Default.Tune, onManage)
+        OutlinedButton(
+            onClick = { confirmLeave = true },
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFFB4AB))
+        ) { Text("مغادرة القناة") }
+        if (confirmLeave) {
+            AlertDialog(
+                onDismissRequest = { confirmLeave = false },
+                title = { Text("مغادرة القناة؟") },
+                text = { Text("لن تتمكن من مشاهدة المحادثة أو الانضمام مجدداً إلى القناة الخاصة إلا بدعوة.") },
+                confirmButton = {
+                    TextButton(onClick = { confirmLeave = false; onLeave() }) { Text("مغادرة") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { confirmLeave = false }) { Text("إلغاء") }
+                }
+            )
+        }
     }
 }
 
