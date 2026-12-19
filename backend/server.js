@@ -155,7 +155,7 @@ function authRateAllowed(req) {
 async function makePasswordHash(password) {
   const salt = crypto.randomBytes(16);
   const derived = await scrypt(password, salt, 64, { N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 });
-  return `scrypt$16384$8$1${salt.toString("hex")}${derived.toString("hex")}`;
+  return ["scrypt", "16384", "8", "1", salt.toString("hex"), derived.toString("hex")].join("$");
 }
 
 async function checkPassword(password, encoded) {
@@ -208,6 +208,7 @@ async function handle(req, res) {
   if (url.pathname === "/api/v1/auth/register" && req.method === "POST") {
     if (!authRateAllowed(req)) return send(res, 429, { error: "محاولات كثيرة. حاول بعد قليل." });
     const body = await readJson(req);
+    if (!body || typeof body !== "object" || Array.isArray(body)) return send(res, 400, { error: "بيانات الطلب غير صحيحة." });
     const phone = String(body.phone_e164 || "").trim();
     const displayName = typeof body.display_name === "string" ? body.display_name.trim() : "";
     const password = typeof body.password === "string" ? body.password : "";
