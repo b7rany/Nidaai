@@ -45,4 +45,4 @@ jobs:
       - run: node --check messages.js
       - run: node --check channel-members.js
       - run: node --check activity.js
-      - run: node --test lib.test.js account-auth.test.js db.test.js
+      - run: node --test lib.test.js account-auth.test.js activity.test.js db.test.js
