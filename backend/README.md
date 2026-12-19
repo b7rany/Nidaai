@@ -104,4 +104,4 @@ The initial administrator accounts are created only if their reserved IDs do not
 - `GET /api/v2/admin/users` and `PATCH /api/v2/admin/users/:publicId` — list, activate/deactivate, or rename ordinary accounts; IDs 000 and 999 are protected.
 - `GET /api/v2/admin/audit` — latest 200 administrative audit events.
 
-The mobile UI still needs to be migrated to API v2 before these account flows are available to end users. Do not consider the account rollout complete until the Render variables and owner-approved security questions are configured and the Android registration/login/recovery screens are tested.
+The Android registration, login, and recovery screens now use API v2. Existing phone-based accounts are retained and assigned the available public IDs during migration; their existing password remains valid for their first numbered-ID login, after which they can change it to a 4–10 digit password. New registrations remain unavailable until the Render environment variables and owner-approved security questions are configured. Do not consider the rollout complete until Render deployment and real-device account flows are tested.
