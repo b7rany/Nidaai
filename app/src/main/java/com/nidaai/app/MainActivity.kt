@@ -84,7 +84,7 @@ private fun WadehHome() {
                 Icon(Icons.Default.Info, contentDescription = "معلومات", tint = Forest)
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("واضح", fontSize = 32.sp, fontWeight = FontWeight.Black, color = Forest)
-                    Text("تطلب.. ونلبي", fontSize = 13.sp, color = Muted)
+                    Text("إذا نادى أحد، الكل يسمع ويستجيب!", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Muted)
                 }
                 Icon(Icons.Default.Settings, contentDescription = "الإعدادات", tint = Forest)
             }
