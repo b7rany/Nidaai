@@ -87,3 +87,13 @@ test("registration returns HTTP 409 and the Arabic conflict message for an occup
   assert.equal(sent.body.error, "هذا المعرّف مستخدم من شخص آخر. اختر معرّفاً مختلفاً.");
   assert.ok(statements.includes("ROLLBACK"), "duplicate registration transaction is rolled back");
 });
+
+
+test("administrator access requires the reserved ID, matching role, and active delegation", () => {
+  assert.equal(accountAuth.hasAdminAccess({ public_id: "000", account_role: "root_admin" }), true);
+  assert.equal(accountAuth.hasAdminAccess({ public_id: "000", account_role: "user" }), false);
+  assert.equal(accountAuth.hasAdminAccess({ public_id: "999", account_role: "supervisor", is_delegated: true }), true);
+  assert.equal(accountAuth.hasAdminAccess({ public_id: "999", account_role: "user", is_delegated: true }), false);
+  assert.equal(accountAuth.hasAdminAccess({ public_id: "999", account_role: "supervisor", is_delegated: false }), false);
+  assert.equal(accountAuth.hasAdminAccess({ public_id: "001", account_role: "root_admin", is_delegated: true }), false);
+});
