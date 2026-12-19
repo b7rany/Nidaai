@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { validPassword, normalizeAnswer } = require("./account-auth");
+const { validPassword, normalizeAnswer, configuredQuestions } = require("./account-auth");
 
 test("numbered-account passwords accept only 4 to 10 digits", () => {
   assert.equal(validPassword("1234"), true);
@@ -14,4 +14,18 @@ test("numbered-account passwords accept only 4 to 10 digits", () => {
 test("secret answers are trimmed, Unicode-normalized, and case-insensitive", () => {
   assert.equal(normalizeAnswer("  مُحَمَّد  "), normalizeAnswer("مُحَمَّد"));
   assert.equal(normalizeAnswer("  Sana'a "), "sana'a");
+});
+
+test("the six owner-approved recovery questions are available by default", () => {
+  delete process.env.SECURITY_QUESTIONS_JSON;
+  const questions = configuredQuestions();
+  assert.deepEqual(questions.map(question => question.id), [
+    "primary_school",
+    "first_teacher",
+    "childhood_friend",
+    "birth_city",
+    "childhood_nickname",
+    "first_street"
+  ]);
+  assert.equal(questions.length, 6);
 });
