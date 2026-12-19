@@ -16,6 +16,8 @@ data class WadehRtcCredentials(
     val expiresIn: Int
 )
 
+data class WadehSecurityQuestion(val id: String, val label: String)
+
 data class WadehChannel(
     val code: String,
     val name: String,
@@ -93,19 +95,40 @@ object WadehApi {
         }
     }
 
-    suspend fun register(phoneE164: String, displayName: String, password: String): Pair<String, String> {
+    suspend fun securityQuestions(): List<WadehSecurityQuestion> {
+        val array = request("GET", "/api/v2/auth/questions").getJSONArray("questions")
+        return buildList {
+            for (index in 0 until array.length()) {
+                val item = array.getJSONObject(index)
+                add(WadehSecurityQuestion(item.getString("id"), item.getString("label")))
+            }
+        }
+    }
+
+    suspend fun register(displayName: String, password: String, questionId: String, answer: String): Pair<String, String> {
         val body = JSONObject()
-            .put("phone_e164", phoneE164.trim())
             .put("display_name", displayName.trim())
             .put("password", password)
-        val result = request("POST", "/api/v1/auth/register", body)
+            .put("secret_question_id", questionId)
+            .put("secret_answer", answer.trim())
+        val result = request("POST", "/api/v2/auth/register", body)
         return result.getString("token") to result.getJSONObject("user").getString("display_name")
     }
 
-    suspend fun login(phoneE164: String, password: String): Pair<String, String> {
-        val body = JSONObject().put("phone_e164", phoneE164.trim()).put("password", password)
-        val result = request("POST", "/api/v1/auth/login", body)
+    suspend fun login(publicId: String, password: String): Pair<String, String> {
+        val body = JSONObject().put("public_id", publicId.trim()).put("password", password)
+        val result = request("POST", "/api/v2/auth/login", body)
         return result.getString("token") to result.getJSONObject("user").getString("display_name")
+    }
+
+    suspend fun recoverAccount(publicId: String, answer: String, newPassword: String) {
+        request(
+            "POST",
+            "/api/v2/auth/recover",
+            JSONObject().put("public_id", publicId.trim())
+                .put("secret_answer", answer.trim())
+                .put("new_password", newPassword)
+        )
     }
 
     suspend fun currentUser(token: String): String =
