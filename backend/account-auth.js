@@ -27,8 +27,8 @@ function configuredQuestions() {
   if (!configured || !configured.trim()) return DEFAULT_SECURITY_QUESTIONS;
   try {
     const parsed = JSON.parse(configured);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter(item =>
+    if (!Array.isArray(parsed)) return DEFAULT_SECURITY_QUESTIONS;
+    const questions = parsed.filter(item =>
       item &&
       typeof item.id === "string" &&
       /^[a-z0-9_-]{1,32}$/.test(item.id) &&
@@ -36,8 +36,9 @@ function configuredQuestions() {
       item.label.trim().length >= 5 &&
       item.label.trim().length <= 120
     );
+    return questions.length ? questions : DEFAULT_SECURITY_QUESTIONS;
   } catch {
-    return [];
+    return DEFAULT_SECURITY_QUESTIONS;
   }
 }
 
