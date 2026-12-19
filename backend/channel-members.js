@@ -77,6 +77,14 @@ module.exports = async function handleChannelMemberRoute({ req, res, url, pool, 
       "UPDATE channel_members SET role = $1 WHERE channel_id = $2 AND user_id = $3 RETURNING role",
       [role, channel.id, member.id]
     );
+    await pool.query(
+      "INSERT INTO user_notifications (user_id, notification_type, title, body) VALUES ($1, 'channel_role_changed', 'تم تحديث صلاحيتك في قناة', $2)",
+      [member.id, role === "moderator" ? "تم تعيينك مشرفاً في قناة " + channel.name : "تم إلغاء صلاحية الإشراف في قناة " + channel.name]
+    );
+    await pool.query(
+      "INSERT INTO user_activity (user_id, event_type, channel_code, metadata) VALUES ($1, 'channel_member_role_changed', $2, $3)",
+      [user.id, channel.code, JSON.stringify({ target_public_id: member.public_id, role })]
+    );
     send(res, 200, { public_id: member.public_id, role: updated.rows[0].role });
     return true;
   }
@@ -92,6 +100,14 @@ module.exports = async function handleChannelMemberRoute({ req, res, url, pool, 
   await pool.query(
     "DELETE FROM channel_members WHERE channel_id = $1 AND user_id = $2",
     [channel.id, member.id]
+  );
+  await pool.query(
+    "INSERT INTO user_notifications (user_id, notification_type, title, body) VALUES ($1, 'channel_member_removed', 'تمت إزالتك من قناة', $2)",
+    [member.id, "لم تعد عضواً في قناة " + channel.name]
+  );
+  await pool.query(
+    "INSERT INTO user_activity (user_id, event_type, channel_code, metadata) VALUES ($1, 'channel_member_removed', $2, $3)",
+    [user.id, channel.code, JSON.stringify({ target_public_id: member.public_id })]
   );
   send(res, 200, { status: "removed", public_id: member.public_id });
   return true;
