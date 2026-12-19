@@ -1801,6 +1801,8 @@ private fun ActivityScreen(token: String, onBack: () -> Unit) {
                     "push_to_talk_stopped" -> "إنهاء النداء"
                     "channel_joined" -> "انضمام إلى قناة"
                     "channel_left" -> "مغادرة قناة"
+                    "channel_member_role_changed" -> "تحديث صلاحية عضو"
+                    "channel_member_removed" -> "إزالة عضو من قناة"
                     "message_sent" -> "إرسال رسالة"
                     else -> entry.eventType
                 }
