@@ -717,7 +717,7 @@ private fun ChannelDetailsScreen(name: String, code: String, onBack: () -> Unit,
             }
         }
         Spacer(Modifier.height(18.dp))
-        ActionRow("المتواجدون في القناة", "عرض الأعضاء والصلاحيات", Icons.Default.Groups, onMembers)
+        ActionRow("أعضاء القناة", "قائمة الأعضاء وأدوارهم؛ الحضور المباشر سيضاف لاحقاً", Icons.Default.Groups, onMembers)
         ActionRow("دعوة أعضاء", "رابط دعوة أو رمز QR للقنوات الخاصة", Icons.Default.Share, onInvite)
         ActionRow("إدارة القناة", "صلاحيات المالك والمشرفين والأعضاء", Icons.Default.Tune, onManage)
     }
