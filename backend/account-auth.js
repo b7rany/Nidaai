@@ -44,8 +44,8 @@ function configuredQuestions() {
 function hasAdminAccess(user) {
   return Boolean(
     user &&
-    (user.public_id === "000" ||
-      (user.public_id === "999" && user.is_delegated === true))
+    ((user.public_id === "000" && user.account_role === "root_admin") ||
+      (user.public_id === "999" && user.account_role === "supervisor" && user.is_delegated === true))
   );
 }
 
@@ -54,6 +54,7 @@ module.exports = {
   validPublicId,
   normalizeAnswer,
   configuredQuestions,
+  hasAdminAccess,
 
   async bootstrap(pool, makePasswordHash) {
     const migration = [
