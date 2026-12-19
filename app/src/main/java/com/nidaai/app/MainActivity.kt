@@ -124,9 +124,11 @@ private fun WadehApp() {
                             "connected" -> {
                                 voiceJoined = true
                                 voiceConnecting = false
+                                scope.launch { try { WadehApi.voicePresence(sessionToken, selectedCode, "join") } catch (_: Exception) { } }
                                 notice = "اتصلت بالقناة. اضغط زر النداء لبدء التحدث."
                             }
                             "disconnected", "connection_lost" -> {
+                                scope.launch { try { WadehApi.voicePresence(sessionToken, selectedCode, "leave") } catch (_: Exception) { } }
                                 voiceJoined = false
                                 voiceConnecting = false
                                 isTransmitting = false
@@ -177,6 +179,15 @@ private fun WadehApp() {
     ) { granted ->
         if (granted) startVoice()
         else notice = "يلزم السماح باستخدام الميكروفون حتى تتمكن من النداء."
+    }
+
+    LaunchedEffect(voiceJoined, sessionToken, selectedCode) {
+        if (voiceJoined && sessionToken.isNotBlank()) {
+            while (true) {
+                delay(15000)
+                try { WadehApi.voicePresence(sessionToken, selectedCode, "heartbeat") } catch (_: Exception) { }
+            }
+        }
     }
 
     LaunchedEffect(Unit) {
@@ -249,6 +260,7 @@ private fun WadehApp() {
                         val result = voiceClient?.setMicrophoneEnabled(enable) ?: -1
                         if (result == 0) {
                             isTransmitting = enable
+                            scope.launch { try { WadehApi.voicePresence(sessionToken, selectedCode, if (enable) "talk_start" else "talk_stop") } catch (_: Exception) { } }
                             notice = if (enable) "الميكروفون مفتوح — أنت تتحدث الآن." else "تم إيقاف إرسال صوتك. ما زلت تستمع إلى القناة."
                         } else {
                             notice = "تعذر تغيير حالة الميكروفون."
@@ -417,8 +429,8 @@ private fun WadehApp() {
                     }
                 })
                 WadehPage.ManageChannel -> ManageChannelScreen(selectedChannel, onBack = { go(WadehPage.ChannelDetails) }, onMembers = { go(WadehPage.Members) }, onInvite = { go(WadehPage.Invite) })
-                WadehPage.Activity -> ActivityScreen({ go(WadehPage.Home) })
-                WadehPage.Notifications -> NotificationsScreen({ go(WadehPage.Home) })
+                WadehPage.Activity -> ActivityScreen(sessionToken, { go(WadehPage.Home) })
+                WadehPage.Notifications -> NotificationsScreen(sessionToken, { go(WadehPage.Home) })
             }
             if (page in listOf(WadehPage.Home, WadehPage.Channels, WadehPage.Conversation, WadehPage.Statistics, WadehPage.Settings)) {
                 BottomBar(page, onSelect = go)
@@ -1594,8 +1606,11 @@ private fun StatisticsScreen(token: String, onBack: () -> Unit) {
                 StatCard("الرسائل", stats.totalMessages.toString(), Modifier.weight(1f))
                 StatCard("عضويات القنوات", stats.channelMemberships.toString(), Modifier.weight(1f))
             }
-            Text("الأرقام أعلاه من قاعدة البيانات وتتحدث عند فتح الصفحة أو إعادة المحاولة.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 12.dp))
-            Text("إحصاءات النداءات ومدة الصوت والحضور المباشر ستظهر بعد إضافة تسجيل جلسات الصوت والحضور على الخادم.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                StatCard("المتصلون صوتياً الآن", stats.activeVoiceUsers.toString(), Modifier.weight(1f))
+                StatCard("دقائق الاتصال المسجلة", stats.totalVoiceMinutes.toString(), Modifier.weight(1f))
+            }
+            Text("الإحصائيات من قاعدة البيانات. الحضور الصوتي يعتمد على نبضات اتصال دورية من التطبيق.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 12.dp))
             OutlinedButton(onClick = { refreshKey++ }, modifier = Modifier.fillMaxWidth()) { Text("تحديث الإحصائيات") }
         }
     }
