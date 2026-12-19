@@ -46,6 +46,7 @@ module.exports = async function handleMembershipRoute({ req, res, url, pool, cur
       await client.query("BEGIN");
       let created = null;
       for (let attempt = 0; attempt < 30; attempt += 1) {
+        await client.query("SAVEPOINT channel_code_attempt");
         const code = String(100 + crypto.randomInt(0, 900));
         try {
           const result = await client.query(
@@ -55,9 +56,12 @@ module.exports = async function handleMembershipRoute({ req, res, url, pool, cur
             [code, name, user.id]
           );
           created = result.rows[0];
+          await client.query("RELEASE SAVEPOINT channel_code_attempt");
           break;
         } catch (error) {
           if (error.code !== "23505") throw error;
+          await client.query("ROLLBACK TO SAVEPOINT channel_code_attempt");
+          await client.query("RELEASE SAVEPOINT channel_code_attempt");
         }
       }
       if (!created) {
@@ -166,7 +170,7 @@ module.exports = async function handleMembershipRoute({ req, res, url, pool, cur
       await client.query("BEGIN");
       const invitation = await client.query(
         `SELECT i.id, i.channel_id, i.expires_at, i.max_uses, i.uses_count,
-                c.code, c.name, c.kind, c.visibility
+                c.code, c.name, c.kind, c.visibility, c.is_active AS channel_active
            FROM channel_invitations i
            JOIN channels c ON c.id = i.channel_id
           WHERE i.token_hash = $1 AND i.revoked_at IS NULL
