@@ -58,6 +58,12 @@ test("PostgreSQL schema is valid, repeatable, and enforces E.164 phone numbers",
       );
       assert.equal(message.rows[0].body, "اختبار المحادثة", "channel messages persist with their channel membership");
 
+      const memberRole = await client.query(
+        "SELECT role FROM channel_members WHERE channel_id = $1 AND user_id = $2",
+        [channel.rows[0].id, valid.rows[0].id]
+      );
+      assert.equal(memberRole.rows[0].role, "member", "channel members have an explicit role");
+
       await client.query("SAVEPOINT invalid_reserved_id");
       await assert.rejects(
         client.query(
