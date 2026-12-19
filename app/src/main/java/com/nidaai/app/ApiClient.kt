@@ -413,6 +413,52 @@ object WadehApi {
         )
     }
 
+    suspend fun activity(token: String): List<WadehActivityEntry> {
+        val array = request("GET", "/api/v1/activity?limit=100", token = token).getJSONArray("entries")
+        return buildList {
+            for (index in 0 until array.length()) {
+                val item = array.getJSONObject(index)
+                add(WadehActivityEntry(
+                    id = item.getLong("id"),
+                    eventType = item.optString("event_type"),
+                    channelCode = item.optString("channel_code").trim(),
+                    channelName = item.optString("channel_name"),
+                    createdAt = item.optString("created_at")
+                ))
+            }
+        }
+    }
+
+    suspend fun notifications(token: String): List<WadehNotification> {
+        val array = request("GET", "/api/v1/notifications?limit=100", token = token).getJSONArray("notifications")
+        return buildList {
+            for (index in 0 until array.length()) {
+                val item = array.getJSONObject(index)
+                add(WadehNotification(
+                    id = item.getLong("id"),
+                    type = item.optString("notification_type"),
+                    title = item.optString("title"),
+                    body = item.optString("body"),
+                    isRead = item.optBoolean("is_read"),
+                    createdAt = item.optString("created_at")
+                ))
+            }
+        }
+    }
+
+    suspend fun markNotificationRead(token: String, id: Long) {
+        request("PATCH", "/api/v1/notifications/$id/read", JSONObject(), token)
+    }
+
+    suspend fun voicePresence(token: String, channelCode: String, action: String) {
+        request(
+            "POST",
+            "/api/v1/voice/presence",
+            JSONObject().put("channel_code", channelCode).put("action", action),
+            token
+        )
+    }
+
     suspend fun logout(token: String) {
         request("POST", "/api/v1/auth/logout", JSONObject(), token)
     }
