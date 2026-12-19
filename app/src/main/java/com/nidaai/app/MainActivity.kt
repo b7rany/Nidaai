@@ -148,8 +148,25 @@ private fun WadehApp() {
                 WadehPage.CreateChannel -> CreateChannelScreen(channelName, channelType, onName = { channelName = it }, onType = { channelType = it },
                     onBack = { go(WadehPage.Channels) }, onCreate = {
                         if (channelName.trim().length >= 2) {
-                            selectedChannel = channelName.trim(); selectedCode = "—"; notice = "تم تجهيز شاشة القناة محلياً — الإنشاء الفعلي يحتاج الخادم"
-                            go(WadehPage.ChannelDetails)
+                            if (channelType != "خاصة") {
+                                notice = "إنشاء القنوات العامة والإنسانية متاح حالياً للمشرفين فقط."
+                            } else if (sessionToken.isBlank()) {
+                                notice = "سجّل الدخول أولاً لإنشاء قناة خاصة."
+                                go(WadehPage.Login)
+                            } else {
+                                scope.launch {
+                                    try {
+                                        val created = WadehApi.createPrivateChannel(sessionToken, channelName)
+                                        selectedChannel = created.name
+                                        selectedCode = created.code
+                                        notice = "تم إنشاء القناة الخاصة بنجاح."
+                                        channelName = ""
+                                        go(WadehPage.ChannelDetails)
+                                    } catch (error: Exception) {
+                                        notice = error.message ?: "تعذر إنشاء القناة."
+                                    }
+                                }
+                            }
                         }
                     })
                 WadehPage.Invite -> InviteScreen(selectedChannel, selectedCode, onBack = { go(WadehPage.ChannelDetails) })
@@ -173,7 +190,20 @@ private fun WadehApp() {
                         }
                     }
                 })
-                WadehPage.RedeemInvite -> RedeemInviteScreen(inviteToken, { inviteToken = it }, { go(WadehPage.ChannelDetails) }, { notice = "سيتم التحقق من الدعوة عند ربط الخادم"; go(WadehPage.ChannelDetails) })
+                WadehPage.RedeemInvite -> RedeemInviteScreen(inviteToken, { inviteToken = it }, { go(WadehPage.Channels) }, {
+                    scope.launch {
+                        try {
+                            val joined = WadehApi.redeemInvitation(sessionToken, inviteToken)
+                            selectedChannel = joined.name
+                            selectedCode = joined.code
+                            inviteToken = ""
+                            notice = "تم قبول الدعوة والانضمام إلى القناة."
+                            go(WadehPage.ChannelDetails)
+                        } catch (error: Exception) {
+                            notice = error.message ?: "تعذر التحقق من رمز الدعوة."
+                        }
+                    }
+                })
                 WadehPage.ManageChannel -> ManageChannelScreen(selectedChannel, { go(WadehPage.ChannelDetails) })
                 WadehPage.Activity -> ActivityScreen({ go(WadehPage.Home) })
                 WadehPage.Notifications -> NotificationsScreen({ go(WadehPage.Home) })
