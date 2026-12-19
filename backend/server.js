@@ -1,7 +1,7 @@
 const http = require("node:http");
 const crypto = require("node:crypto");
 const { Pool } = require("pg");
-const { validateChannel } = require("./lib");
+const { validateChannel, validateChannelUpdate } = require("./lib");
 
 const PORT = Number(process.env.PORT || 10000);
 const ADMIN_API_KEY = process.env.ADMIN_API_KEY || "";
@@ -127,25 +127,26 @@ async function handle(req, res) {
       }
     }
 
-    const match = url.pathname.match(/^\/api\/v1\/admin\/channels\/(\d+)$/);
+    const match = url.pathname.match(/^\\/api\\/v1\\/admin\\/channels\\/(\\d+)$/);
     if (req.method === "PATCH" && match) {
       const body = await readJson(req);
-      const allowed = {};
-      if (typeof body.is_active === "boolean") allowed.is_active = body.is_active;
-      if (typeof body.name === "string" && body.name.trim().length >= 2 && body.name.trim().length <= 60) {
-        allowed.name = body.name.trim();
-      }
-      const keys = Object.keys(allowed);
-      if (!keys.length) return send(res, 400, { error: "لا توجد تغييرات صالحة." });
+      const checked = validateChannelUpdate(body);
+      if (!checked.ok) return send(res, 400, { error: checked.error });
+      const keys = Object.keys(checked.value);
       const assignments = keys.map((key, index) => `${key} = $${index + 1}`);
-      const values = keys.map(key => allowed[key]);
+      const values = keys.map(key => checked.value[key]);
       values.push(Number(match[1]));
-      const result = await pool.query(
-        `UPDATE channels SET ${assignments.join(", ")}, updated_at = NOW() WHERE id = $${values.length} RETURNING id, code, name, kind, visibility, is_active`,
-        values
-      );
-      if (!result.rowCount) return send(res, 404, { error: "القناة غير موجودة." });
-      return send(res, 200, { channel: result.rows[0] });
+      try {
+        const result = await pool.query(
+          `UPDATE channels SET ${assignments.join(", ")}, updated_at = NOW() WHERE id = $${values.length} RETURNING id, code, name, kind, visibility, is_active`,
+          values
+        );
+        if (!result.rowCount) return send(res, 404, { error: "القناة غير موجودة." });
+        return send(res, 200, { channel: result.rows[0] });
+      } catch (error) {
+        if (error.code === "23505") return send(res, 409, { error: "رقم القناة مستخدم بالفعل." });
+        throw error;
+      }
     }
 
     return send(res, 404, { error: "المسار غير موجود." });

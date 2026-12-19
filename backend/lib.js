@@ -10,7 +10,7 @@ function validateChannel(input) {
   const kind = String(input.kind ?? "general").trim();
   const visibility = String(input.visibility ?? (kind === "private" ? "private" : "public")).trim();
 
-  if (!/^\d{3}$/.test(code)) {
+  if (!/^\\d{3}$/.test(code)) {
     return { ok: false, error: "رقم القناة يجب أن يتكون من ثلاثة أرقام." };
   }
   if (name.length < 2 || name.length > 60) {
@@ -29,4 +29,35 @@ function validateChannel(input) {
   return { ok: true, value: { code, name, kind, visibility } };
 }
 
-module.exports = { validateChannel };
+function validateChannelUpdate(input) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    return { ok: false, error: "بيانات التحديث غير صحيحة." };
+  }
+  const allowed = {};
+  const keys = Object.keys(input);
+  if (!keys.length || keys.some(key => !["code", "name", "is_active"].includes(key))) {
+    return { ok: false, error: "التحديث يحتوي حقولاً غير مدعومة." };
+  }
+  if (Object.hasOwn(input, "code")) {
+    const code = String(input.code ?? "").trim();
+    if (!/^\\d{3}$/.test(code)) {
+      return { ok: false, error: "رقم القناة يجب أن يتكون من ثلاثة أرقام." };
+    }
+    allowed.code = code;
+  }
+  if (Object.hasOwn(input, "name")) {
+    if (typeof input.name !== "string" || input.name.trim().length < 2 || input.name.trim().length > 60) {
+      return { ok: false, error: "اسم القناة يجب أن يكون بين حرفين و60 حرفاً." };
+    }
+    allowed.name = input.name.trim();
+  }
+  if (Object.hasOwn(input, "is_active")) {
+    if (typeof input.is_active !== "boolean") {
+      return { ok: false, error: "حالة القناة يجب أن تكون true أو false." };
+    }
+    allowed.is_active = input.is_active;
+  }
+  return { ok: true, value: allowed };
+}
+
+module.exports = { validateChannel, validateChannelUpdate };
