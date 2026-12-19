@@ -8,6 +8,14 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
+data class WadehRtcCredentials(
+    val appId: String,
+    val channelName: String,
+    val uid: Int,
+    val token: String,
+    val expiresIn: Int
+)
+
 data class WadehChannel(
     val code: String,
     val name: String,
@@ -129,6 +137,22 @@ object WadehApi {
         val result = request("POST", "/api/v1/invitations/redeem", JSONObject().put("token", invitationToken.trim()), token)
         val item = result.getJSONObject("channel")
         return WadehChannel(item.getString("code").trim(), item.getString("name"), item.optString("kind", "private"))
+    }
+
+    suspend fun rtcToken(token: String, channelCode: String): WadehRtcCredentials {
+        val result = request(
+            "POST",
+            "/api/v1/rtc/token",
+            JSONObject().put("channel_code", channelCode),
+            token
+        )
+        return WadehRtcCredentials(
+            appId = result.getString("app_id"),
+            channelName = result.getString("channel_name"),
+            uid = result.getInt("uid"),
+            token = result.getString("token"),
+            expiresIn = result.optInt("expires_in", 3600)
+        )
     }
 
     suspend fun logout(token: String) {
