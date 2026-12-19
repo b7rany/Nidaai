@@ -30,7 +30,8 @@ data class WadehChannelMember(
 )
 data class WadehChannelMembers(
     val myRole: String,
-    val members: List<WadehChannelMember>
+    val members: List<WadehChannelMember>,
+    val onlineCount: Int = 0
 )
 data class WadehMessage(
     val id: Long,
@@ -384,7 +385,7 @@ object WadehApi {
                 )
             }
         }
-        return WadehChannelMembers(result.optString("my_role", "member"), members)
+        return WadehChannelMembers(result.optString("my_role", "member"), members, result.optInt("online_count"))
     }
 
     suspend fun updateChannelMemberRole(token: String, channelCode: String, publicId: String, role: String) {
