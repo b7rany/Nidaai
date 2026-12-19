@@ -70,3 +70,36 @@ DATABASE_URL=postgres://... npm start
 ```
 
 The free Render PostgreSQL plan is intended for initial testing; check its current expiry and persistence limits before storing important data.
+
+
+## Numbered accounts (new API v2)
+
+The numbered-account API is being introduced alongside the legacy phone-based API so existing sessions and accounts are not silently deleted.
+
+- Public accounts receive unique IDs from `001` through `998`.
+- `000` is reserved for the root administrator; `999` is reserved for the supervisor.
+- User passwords are numeric and 4–10 digits. Passwords and recovery answers are stored as scrypt hashes.
+- Recovery uses the selected secret question and answer. The question list is supplied through `SECURITY_QUESTIONS_JSON` as a JSON array of `{"id":"...","label":"..." }` objects.
+- The root administrator can enable or revoke supervisor delegation. The change is timestamped in `admin_audit_log`.
+- When delegation is enabled, supervisor 999 can use the existing administrative channel endpoints. The root account 000 remains protected and cannot be modified through supervisor delegation.
+
+### Required Render environment variables
+
+Configure these in the Render dashboard, never in source code:
+
+- `ROOT_ADMIN_PASSWORD`: the initial numeric password for 000.
+- `SUPERVISOR_ADMIN_PASSWORD`: the initial numeric password for 999.
+- `SECURITY_QUESTIONS_JSON`: the question choices approved by the app owner.
+
+The initial administrator accounts are created only if their reserved IDs do not already exist. Restarting the service does not reset an existing administrator password. Changing passwords later uses `POST /api/v2/auth/password`.
+
+### API v2
+
+- `GET /api/v2/auth/questions`
+- `POST /api/v2/auth/register` — `display_name`, `password`, `secret_question_id`, `secret_answer`; returns the allocated `public_id`.
+- `POST /api/v2/auth/login` — `public_id`, `password`.
+- `POST /api/v2/auth/recover` — `public_id`, `secret_answer`, `new_password`.
+- `POST /api/v2/auth/password` — authenticated `old_password`, `new_password`.
+- `GET /api/v2/admin/delegation` and `POST /api/v2/admin/delegation` — root-only enable/revoke operation.
+
+The mobile UI still needs to be migrated to API v2 before these account flows are available to end users. Do not consider the account rollout complete until the Render variables and owner-approved security questions are configured and the Android registration/login/recovery screens are tested.
