@@ -406,7 +406,7 @@ private fun WadehApp() {
                         }
                     }
                 })
-                WadehPage.ManageChannel -> ManageChannelScreen(selectedChannel, { go(WadehPage.ChannelDetails) })
+                WadehPage.ManageChannel -> ManageChannelScreen(selectedChannel, onBack = { go(WadehPage.ChannelDetails) }, onMembers = { go(WadehPage.Members) }, onInvite = { go(WadehPage.Invite) })
                 WadehPage.Activity -> ActivityScreen({ go(WadehPage.Home) })
                 WadehPage.Notifications -> NotificationsScreen({ go(WadehPage.Home) })
             }
@@ -1401,14 +1401,13 @@ private fun RedeemInviteScreen(token: String, onToken: (String) -> Unit, onBack:
 }
 
 @Composable
-private fun ManageChannelScreen(channel: String, onBack: () -> Unit) {
+private fun ManageChannelScreen(channel: String, onBack: () -> Unit, onMembers: () -> Unit, onInvite: () -> Unit) {
     ScreenShell("إدارة القناة", onBack) {
-        Spacer(Modifier.height(10.dp)); Text(channel, color = Mint, fontWeight = FontWeight.Bold)
-        ActionRow("إدارة الأعضاء", "عرض الأعضاء وتغيير أدوارهم", Icons.Default.Groups) {}
-        ActionRow("المشرفون", "تعيين المشرفين وإلغاء صلاحياتهم", Icons.Default.AdminPanelSettings) {}
-        ActionRow("الدعوات النشطة", "إدارة روابط ورموز الدعوة", Icons.Default.VpnKey) {}
-        ActionRow("إيقاف القناة", "تعطيل القناة مؤقتاً", Icons.Default.PauseCircle) {}
-        Text("هذه عناصر واجهة؛ تنفيذ الصلاحيات يتطلب ربط API والتحقق من هوية المالك.", color = Muted, fontSize = 11.sp)
+        Spacer(Modifier.height(10.dp))
+        Text(channel, color = Mint, fontWeight = FontWeight.Bold)
+        ActionRow("أعضاء القناة", "عرض الأعضاء وإدارة الأدوار وفق صلاحيتك", Icons.Default.Groups, onMembers)
+        ActionRow("دعوة أعضاء", "إنشاء رمز دعوة للقنوات الخاصة", Icons.Default.VpnKey, onInvite)
+        Text("تظهر عمليات الإدارة المتاحة حسب دورك في القناة؛ لا تظهر هنا أدوات غير مدعومة بعد.", color = Muted, fontSize = 11.sp)
     }
 }
 
