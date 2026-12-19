@@ -127,7 +127,7 @@ async function handle(req, res) {
       }
     }
 
-    const match = url.pathname.match(/^\\/api\\/v1\\/admin\\/channels\\/(\\d+)$/);
+    const match = url.pathname.match(/^\/api\/v1\/admin\/channels\/([0-9]+)$/);
     if (req.method === "PATCH" && match) {
       const body = await readJson(req);
       const checked = validateChannelUpdate(body);
