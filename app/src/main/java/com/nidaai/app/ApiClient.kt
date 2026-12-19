@@ -347,6 +347,10 @@ object WadehApi {
         return WadehChannel(item.getString("code").trim(), item.getString("name"), item.optString("kind", "general"))
     }
 
+    suspend fun leaveChannel(token: String, channelCode: String) {
+        request("POST", "/api/v1/channels/$channelCode/leave", JSONObject(), token)
+    }
+
     suspend fun createPrivateChannel(token: String, name: String): WadehChannel {
         val result = request("POST", "/api/v1/channels/private", JSONObject().put("name", name.trim()), token)
         val item = result.getJSONObject("channel")
