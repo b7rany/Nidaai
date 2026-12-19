@@ -31,9 +31,14 @@ module.exports = async function handleChannelMemberRoute({ req, res, url, pool, 
                  m.joined_at, u.public_id`,
       [channel.id]
     );
+    const presence = await pool.query(
+      "SELECT COUNT(*)::int AS count FROM voice_presence WHERE channel_id = $1 AND last_seen_at > NOW() - INTERVAL '45 seconds'",
+      [channel.id]
+    );
     send(res, 200, {
       channel: { code: channel.code, name: channel.name },
       my_role: channel.my_role,
+      online_count: presence.rows[0].count,
       members: result.rows
     });
     return true;
