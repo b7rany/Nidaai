@@ -98,6 +98,7 @@ The initial administrator accounts are created only if their reserved IDs do not
 - `GET /api/v2/auth/questions`
 - `POST /api/v2/auth/register` — `display_name`, `password`, `secret_question_id`, `secret_answer`; returns the allocated `public_id`.
 - `POST /api/v2/auth/login` — `public_id`, `password`.
+- `GET /api/v2/auth/recovery-question?public_id=001` — returns the selected recovery question for the supplied account ID.
 - `POST /api/v2/auth/recover` — `public_id`, `secret_answer`, `new_password`.
 - `POST /api/v2/auth/password` — authenticated `old_password`, `new_password`.
 - `POST /api/v2/auth/recovery-setup` — authenticated `secret_question_id`, `secret_answer` for configuring or updating recovery details.
