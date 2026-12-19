@@ -20,6 +20,13 @@ data class WadehSecurityQuestion(val id: String, val label: String)
 data class WadehAccountResult(val token: String, val displayName: String, val publicId: String, val accountRole: String)
 data class WadehUserProfile(val displayName: String, val publicId: String, val accountRole: String)
 data class WadehAdminUser(val publicId: String, val displayName: String, val accountRole: String, val isActive: Boolean)
+data class WadehMessage(
+    val id: Long,
+    val body: String,
+    val senderName: String,
+    val senderPublicId: String,
+    val createdAt: String
+)
 
 data class WadehChannel(
     val code: String,
@@ -248,6 +255,41 @@ object WadehApi {
         val result = request("POST", "/api/v1/invitations/redeem", JSONObject().put("token", invitationToken.trim()), token)
         val item = result.getJSONObject("channel")
         return WadehChannel(item.getString("code").trim(), item.getString("name"), item.optString("kind", "private"))
+    }
+
+    suspend fun channelMessages(token: String, channelCode: String, after: Long = 0): List<WadehMessage> {
+        val array = request("GET", "/api/v1/channels/$channelCode/messages?after=$after", token = token)
+            .getJSONArray("messages")
+        return buildList {
+            for (index in 0 until array.length()) {
+                val item = array.getJSONObject(index)
+                add(
+                    WadehMessage(
+                        id = item.getLong("id"),
+                        body = item.getString("body"),
+                        senderName = item.optString("sender_name", "مستخدم"),
+                        senderPublicId = item.optString("sender_public_id", ""),
+                        createdAt = item.optString("created_at", "")
+                    )
+                )
+            }
+        }
+    }
+
+    suspend fun sendChannelMessage(token: String, channelCode: String, message: String): WadehMessage {
+        val item = request(
+            "POST",
+            "/api/v1/channels/$channelCode/messages",
+            JSONObject().put("body", message.trim()),
+            token
+        ).getJSONObject("message")
+        return WadehMessage(
+            id = item.getLong("id"),
+            body = item.getString("body"),
+            senderName = item.optString("sender_name", "مستخدم"),
+            senderPublicId = item.optString("sender_public_id", ""),
+            createdAt = item.optString("created_at", "")
+        )
     }
 
     suspend fun rtcToken(token: String, channelCode: String): WadehRtcCredentials {
