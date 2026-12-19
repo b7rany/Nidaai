@@ -2,7 +2,7 @@ module.exports = `
 CREATE TABLE IF NOT EXISTS users (
   id BIGSERIAL PRIMARY KEY,
   phone_e164 VARCHAR(16) NOT NULL UNIQUE
-    CHECK (phone_e164 ~ '^[+][1-9][0-9]{7,14}
+    CHECK (phone_e164 ~ '^[+][1-9][0-9]{7,14}$'),
   display_name VARCHAR(60) NOT NULL
     CHECK (char_length(trim(display_name)) BETWEEN 2 AND 60),
   password_hash TEXT NOT NULL,
