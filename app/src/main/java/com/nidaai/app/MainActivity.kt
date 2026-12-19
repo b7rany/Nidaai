@@ -826,6 +826,152 @@ private fun ProfileScreen(
 }
 
 @Composable
+private fun ChangePasswordScreen(
+    busy: Boolean,
+    error: String?,
+    onBack: () -> Unit,
+    onSubmit: (String, String) -> Unit
+) {
+    var oldPassword by remember { mutableStateOf("") }
+    var newPassword by remember { mutableStateOf("") }
+    var confirmation by remember { mutableStateOf("") }
+    ScreenShell("تغيير كلمة المرور", onBack) {
+        Spacer(Modifier.height(12.dp))
+        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Paper), shape = RoundedCornerShape(18.dp)) {
+            Column(Modifier.padding(16.dp)) {
+                OutlinedTextField(oldPassword, { oldPassword = it.take(128) }, Modifier.fillMaxWidth(), label = { Text("كلمة المرور الحالية") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
+                OutlinedTextField(newPassword, { if (it.all(Char::isDigit) && it.length <= 10) newPassword = it }, Modifier.fillMaxWidth(), label = { Text("كلمة المرور الجديدة (4–10 أرقام)") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
+                OutlinedTextField(confirmation, { if (it.all(Char::isDigit) && it.length <= 10) confirmation = it }, Modifier.fillMaxWidth(), label = { Text("تأكيد كلمة المرور الجديدة") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
+                if (!error.isNullOrBlank()) Text(error, color = Red, fontSize = 12.sp)
+                Button(onClick = { onSubmit(oldPassword, newPassword) }, Modifier.fillMaxWidth(), enabled = !busy && oldPassword.isNotBlank() && newPassword.length in 4..10 && newPassword == confirmation) {
+                    Text(if (busy) "جارٍ الحفظ..." else "حفظ كلمة المرور")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecoverySetupScreen(
+    questions: List<WadehSecurityQuestion>,
+    busy: Boolean,
+    error: String?,
+    onBack: () -> Unit,
+    onSubmit: (String, String) -> Unit
+) {
+    var selectedQuestion by remember { mutableStateOf("") }
+    var answer by remember { mutableStateOf("") }
+    ScreenShell("إعداد سؤال الاستعادة", onBack) {
+        Spacer(Modifier.height(12.dp))
+        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Paper), shape = RoundedCornerShape(18.dp)) {
+            Column(Modifier.padding(16.dp)) {
+                Text("اختر سؤالاً سرياً وحدد إجابة لا يعرفها غيرك.", color = Ink, fontWeight = FontWeight.Bold)
+                if (questions.isEmpty()) {
+                    Text("لم تُضبط قائمة الأسئلة على الخادم بعد.", color = Red, fontSize = 12.sp)
+                } else {
+                    questions.forEach { question ->
+                        Row(Modifier.fillMaxWidth().clickable { selectedQuestion = question.id }.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(selected = selectedQuestion == question.id, onClick = { selectedQuestion = question.id })
+                            Text(question.label, color = Ink, fontSize = 12.sp)
+                        }
+                    }
+                }
+                OutlinedTextField(answer, { answer = it.take(80) }, Modifier.fillMaxWidth(), label = { Text("الإجابة السرية") }, singleLine = true)
+                if (!error.isNullOrBlank()) Text(error, color = Red, fontSize = 12.sp)
+                Button(onClick = { onSubmit(selectedQuestion, answer) }, Modifier.fillMaxWidth(), enabled = !busy && selectedQuestion.isNotBlank() && answer.trim().length >= 2) {
+                    Text(if (busy) "جارٍ الحفظ..." else "حفظ بيانات الاستعادة")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AdminScreen(token: String, role: String, onBack: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var users by remember { mutableStateOf<List<WadehAdminUser>>(emptyList()) }
+    var delegationEnabled by remember { mutableStateOf(false) }
+    var loading by remember { mutableStateOf(true) }
+    var busyId by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(token) {
+        loading = true
+        try {
+            if (role == "root_admin") delegationEnabled = WadehApi.adminDelegationEnabled(token)
+            users = WadehApi.adminUsers(token)
+            error = null
+        } catch (exception: Exception) {
+            error = exception.message ?: "تعذر تحميل بيانات الإدارة."
+        } finally {
+            loading = false
+        }
+    }
+    ScreenShell("لوحة الإدارة", onBack) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 18.dp)) {
+            Spacer(Modifier.height(10.dp))
+            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel2), shape = RoundedCornerShape(16.dp)) {
+                Column(Modifier.padding(16.dp)) {
+                    Text(if (role == "root_admin") "المدير الرئيسي • 000" else "المشرف • 999", color = Color.White, fontWeight = FontWeight.Black, fontSize = 17.sp)
+                    if (role == "root_admin") {
+                        Text("تفويض صلاحيات الإدارة التشغيلية للمشرف", color = Muted, fontSize = 12.sp)
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(if (delegationEnabled) "المشرف مفوّض حالياً" else "التفويض متوقف", color = Color.White, modifier = Modifier.weight(1f))
+                            Switch(checked = delegationEnabled, onCheckedChange = { enabled ->
+                                scope.launch {
+                                    try {
+                                        WadehApi.setAdminDelegation(token, enabled)
+                                        delegationEnabled = enabled
+                                        error = null
+                                    } catch (exception: Exception) {
+                                        error = exception.message ?: "تعذر تغيير التفويض."
+                                    }
+                                }
+                            })
+                        }
+                    } else {
+                        Text("صلاحيات الإدارة متاحة لك فقط أثناء تفويض المدير الرئيسي.", color = Muted, fontSize = 12.sp)
+                    }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Text("إدارة حسابات المستخدمين", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+            if (loading) CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
+            if (!error.isNullOrBlank()) Text(error!!, color = Color(0xFFFFC857), fontSize = 12.sp, modifier = Modifier.padding(vertical = 8.dp))
+            users.filter { it.accountRole == "user" }.forEach { user ->
+                Card(Modifier.fillMaxWidth().padding(vertical = 4.dp), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(13.dp)) {
+                    Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("${user.displayName} • ${user.publicId}", color = Color.White, fontWeight = FontWeight.Bold)
+                            Text(if (user.isActive) "الحساب نشط" else "الحساب موقوف", color = Muted, fontSize = 11.sp)
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                busyId = user.publicId
+                                scope.launch {
+                                    try {
+                                        WadehApi.updateAdminUser(token, user.publicId, !user.isActive)
+                                        users = users.map { if (it.publicId == user.publicId) it.copy(isActive = !user.isActive) else it }
+                                        error = null
+                                    } catch (exception: Exception) {
+                                        error = exception.message ?: "تعذر تحديث الحساب."
+                                    } finally {
+                                        busyId = ""
+                                    }
+                                }
+                            },
+                            enabled = busyId != user.publicId
+                        ) { Text(if (user.isActive) "إيقاف" else "تفعيل") }
+                    }
+                }
+            }
+            if (!loading && users.none { it.accountRole == "user" }) {
+                Text("لا توجد حسابات مستخدمين حتى الآن.", color = Muted, fontSize = 12.sp)
+            }
+        }
+    }
+}
+
+@Composable
 private fun EditProfileScreen(current: String, onBack: () -> Unit, onSave: (String) -> Unit) {
     var name by remember(current) { mutableStateOf(current) }
     ScreenShell("تعديل الملف الشخصي", onBack) {
