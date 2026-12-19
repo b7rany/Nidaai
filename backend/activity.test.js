@@ -22,7 +22,7 @@ test("activity handler leaves unrelated API routes untouched", async () => {
     url: new URL("https://api.example.test/api/v1/channels"),
     pool: {},
     currentUser: async () => { authCalls += 1; return null; },
-    send: res.send.bind(res),
+    send: (_response, status, payload) => res.send(status, payload),
     readJson: async () => ({})
   });
   assert.equal(handled, false);
@@ -37,7 +37,7 @@ test("activity routes require an authenticated session", async () => {
     url: new URL("https://api.example.test/api/v1/activity"),
     pool: {},
     currentUser: async () => null,
-    send: res.send.bind(res),
+    send: (_response, status, payload) => res.send(status, payload),
     readJson: async () => ({})
   });
   assert.equal(handled, true);
@@ -52,7 +52,7 @@ test("voice presence rejects invalid actions before database access", async () =
     url: new URL("https://api.example.test/api/v1/voice/presence"),
     pool: { query: async () => { throw new Error("database should not be called"); } },
     currentUser: async () => ({ id: 10 }),
-    send: res.send.bind(res),
+    send: (_response, status, payload) => res.send(status, payload),
     readJson: async () => ({ action: "unknown", channel_code: "101" })
   });
   assert.equal(handled, true);
