@@ -105,6 +105,7 @@ module.exports = {
       const client = await pool.connect();
       try {
         await client.query("BEGIN");
+        await client.query("SELECT pg_advisory_xact_lock(73190421)");
         const allocated = await client.query(`
           SELECT candidate::text AS public_id
             FROM generate_series(1, 998) AS candidate
@@ -113,7 +114,6 @@ module.exports = {
            )
            ORDER BY candidate
            LIMIT 1
-           FOR UPDATE
         `);
         if (!allocated.rowCount) {
           await client.query("ROLLBACK");
