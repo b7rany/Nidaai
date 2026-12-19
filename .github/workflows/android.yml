@@ -10,6 +10,22 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: wadeh
+          POSTGRES_PASSWORD: wadeh
+          POSTGRES_DB: wadeh
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U wadeh -d wadeh"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgres://wadeh:wadeh@localhost:5432/wadeh
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -26,10 +42,12 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Install backend dependencies
+        run: npm install --prefix backend
       - name: Check backend syntax
         run: node --check backend/server.js
-      - name: Test backend validation
-        run: node --test backend/lib.test.js
+      - name: Test backend and PostgreSQL schema
+        run: npm test --prefix backend
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
       - name: Upload APK
