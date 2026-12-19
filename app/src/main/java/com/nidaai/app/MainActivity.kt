@@ -134,13 +134,26 @@ private fun WadehApp() {
                     isTransmitting = false
                     notice = "خدمة النداء الصوتي لم تُربط بعد؛ لا يمكن بدء الإرسال حالياً."
                 }, onChannels = { go(WadehPage.Channels) })
-                WadehPage.Channels -> ChannelsScreen(channels = channels, onBack = { go(WadehPage.Home) }, onCreate = { go(WadehPage.CreateChannel) }, onJoin = { go(WadehPage.JoinChannel) }, onRedeem = { go(WadehPage.RedeemInvite) }, onSelect = { name, code ->
+                WadehPage.Channels -> ChannelsScreen(channels = channels, loadError = channelError, onBack = { go(WadehPage.Home) }, onCreate = { go(WadehPage.CreateChannel) }, onJoin = { go(WadehPage.JoinChannel) }, onRedeem = { go(WadehPage.RedeemInvite) }, onSelect = { name, code ->
                     selectedChannel = name; selectedCode = code; go(WadehPage.ChannelDetails)
                 })
                 WadehPage.Conversation -> ConversationScreen(onBack = { go(WadehPage.Home) })
                 WadehPage.Statistics -> StatisticsScreen(onBack = { go(WadehPage.Home) })
                 WadehPage.Members -> MembersScreen(selectedChannel, onBack = { go(WadehPage.Home) })
-                WadehPage.Profile -> ProfileScreen(profileName, onBack = { go(WadehPage.Home) }, onEdit = { go(WadehPage.EditProfile) }, onSettings = { go(WadehPage.Settings) }, onLogin = { go(WadehPage.Login) }, signedIn = signedIn, onActivity = { go(WadehPage.Activity) }, onNotifications = { go(WadehPage.Notifications) })
+                WadehPage.Profile -> ProfileScreen(profileName, onBack = { go(WadehPage.Home) }, onEdit = { go(WadehPage.EditProfile) }, onSettings = { go(WadehPage.Settings) }, onLogin = { go(WadehPage.Login) }, signedIn = signedIn, onLogout = {
+                    scope.launch {
+                        try {
+                            if (sessionToken.isNotBlank()) WadehApi.logout(sessionToken)
+                        } catch (error: Exception) {
+                            notice = error.message ?: "تعذر إنهاء الجلسة على الخادم."
+                        } finally {
+                            WadehSession.clear(context)
+                            sessionToken = ""
+                            signedIn = false
+                            profileName = "اسم المستخدم"
+                        }
+                    }
+                }, onActivity = { go(WadehPage.Activity) }, onNotifications = { go(WadehPage.Notifications) })
                 WadehPage.Settings -> SettingsScreen(notifications, speaker, onBack = { go(WadehPage.Home) },
                     onNotifications = { notifications = it }, onSpeaker = { speaker = it }, onAudio = { go(WadehPage.AudioSettings) }, onHelp = { go(WadehPage.Help) }, onAbout = { go(WadehPage.About) })
                 WadehPage.AudioSettings -> AudioSettingsScreen(speaker, onBack = { go(WadehPage.Settings) }, onSpeaker = { speaker = it })
@@ -462,7 +475,7 @@ private fun ScreenShell(title: String, onBack: () -> Unit, content: @Composable 
 }
 
 @Composable
-private fun ChannelsScreen(channels: List<WadehChannel>, onBack: () -> Unit, onCreate: () -> Unit, onJoin: () -> Unit, onRedeem: () -> Unit, onSelect: (String, String) -> Unit) {
+private fun ChannelsScreen(channels: List<WadehChannel>, loadError: String?, onBack: () -> Unit, onCreate: () -> Unit, onJoin: () -> Unit, onRedeem: () -> Unit, onSelect: (String, String) -> Unit) {
     ScreenShell("القنوات", onBack) {
         var filter by remember { mutableStateOf("الكل") }
         var query by remember { mutableStateOf("") }
@@ -478,7 +491,7 @@ private fun ChannelsScreen(channels: List<WadehChannel>, onBack: () -> Unit, onC
         }
         Text("القنوات العامة المحمّلة من الخادم", color = Muted, fontSize = 10.sp, modifier = Modifier.padding(top = 8.dp))
         if (visibleChannels.isEmpty()) {
-            Text(if (channels.isEmpty()) "لا توجد قنوات متاحة حالياً أو تعذر الاتصال بالخادم." else "لا توجد نتائج مطابقة.", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 18.dp))
+            Text(if (channels.isEmpty()) (loadError ?: "لا توجد قنوات عامة منشورة حالياً.") else "لا توجد نتائج مطابقة.", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 18.dp))
         }
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(9.dp), contentPadding = PaddingValues(vertical = 14.dp)) {
             items(visibleChannels) { channel ->
@@ -583,16 +596,17 @@ private fun MembersScreen(channel: String, onBack: () -> Unit) {
 }
 
 @Composable
-private fun ProfileScreen(name: String, onBack: () -> Unit, onEdit: () -> Unit, onSettings: () -> Unit, onLogin: () -> Unit, signedIn: Boolean, onActivity: () -> Unit, onNotifications: () -> Unit) {
+private fun ProfileScreen(name: String, onBack: () -> Unit, onEdit: () -> Unit, onSettings: () -> Unit, onLogin: () -> Unit, signedIn: Boolean, onLogout: () -> Unit, onActivity: () -> Unit, onNotifications: () -> Unit) {
     ScreenShell("حسابي", onBack) {
         Spacer(Modifier.height(12.dp))
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Paper), shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(Icons.Default.AccountCircle, null, tint = Blue, modifier = Modifier.size(86.dp))
                 Text(name, color = Ink, fontSize = 21.sp, fontWeight = FontWeight.Black)
-                Text(if (signedIn) "تم تسجيل الدخول محلياً — الربط بالخادم مطلوب" else "لم يتم تسجيل الدخول", color = Color(0xFF667078), fontSize = 12.sp)
+                Text(if (signedIn) "الحساب متصل بالخادم" else "لم يتم تسجيل الدخول", color = Color(0xFF667078), fontSize = 12.sp)
                 Spacer(Modifier.height(14.dp))
-                OutlinedButton(onClick = onLogin, Modifier.fillMaxWidth()) { Text(if (signedIn) "إدارة الحساب" else "تسجيل الدخول أو إنشاء حساب") }
+                OutlinedButton(onClick = onLogin, Modifier.fillMaxWidth()) { Text(if (signedIn) "إعادة تسجيل الدخول" else "تسجيل الدخول أو إنشاء حساب") }
+                if (signedIn) OutlinedButton(onClick = onLogout, Modifier.fillMaxWidth()) { Text("تسجيل الخروج") }
                 Button(onClick = onEdit, Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Blue)) { Icon(Icons.Default.Edit, null); Spacer(Modifier.width(8.dp)); Text("تعديل الملف الشخصي") }
             }
         }
