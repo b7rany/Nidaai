@@ -87,6 +87,7 @@ private fun WadehApp() {
     var speaker by remember { mutableStateOf(true) }
     var channelName by remember { mutableStateOf("") }
     var profileName by remember { mutableStateOf(WadehSession.displayName(context).ifBlank { "اسم المستخدم" }) }
+    var profileId by remember { mutableStateOf(WadehSession.publicId(context)) }
     var sessionToken by remember { mutableStateOf(WadehSession.token(context)) }
     var signedIn by remember { mutableStateOf(sessionToken.isNotBlank()) }
     var accountBusy by remember { mutableStateOf(false) }
@@ -210,6 +211,7 @@ private fun WadehApp() {
                 val result = if (register) WadehApi.register(name, password, questionId, answer) else WadehApi.login(publicId, password)
                 sessionToken = result.token
                 profileName = result.displayName
+                profileId = result.publicId
                 WadehSession.save(context, result.token, result.displayName, result.publicId)
                 signedIn = true
                 notice = if (register) "تم إنشاء حسابك بنجاح. احفظ معرّفك: ${result.publicId}" else "مرحباً بعودتك. معرّفك: ${result.publicId}"
@@ -257,7 +259,7 @@ private fun WadehApp() {
                 WadehPage.Conversation -> ConversationScreen(onBack = { go(WadehPage.Home) })
                 WadehPage.Statistics -> StatisticsScreen(onBack = { go(WadehPage.Home) })
                 WadehPage.Members -> MembersScreen(selectedChannel, onBack = { go(WadehPage.Home) })
-                WadehPage.Profile -> ProfileScreen(profileName, onBack = { go(WadehPage.Home) }, onEdit = { go(WadehPage.EditProfile) }, onSettings = { go(WadehPage.Settings) }, onLogin = { go(WadehPage.Login) }, signedIn = signedIn, onLogout = {
+                WadehPage.Profile -> ProfileScreen(profileName, profileId, onBack = { go(WadehPage.Home) }, onEdit = { go(WadehPage.EditProfile) }, onSettings = { go(WadehPage.Settings) }, onLogin = { go(WadehPage.Login) }, signedIn = signedIn, onLogout = {
                     scope.launch {
                         try {
                             voiceClient?.leave()
@@ -273,6 +275,7 @@ private fun WadehApp() {
                             sessionToken = ""
                             signedIn = false
                             profileName = "اسم المستخدم"
+                            profileId = ""
                         }
                     }
                 }, onActivity = { go(WadehPage.Activity) }, onNotifications = { go(WadehPage.Notifications) })
@@ -741,13 +744,14 @@ private fun MembersScreen(channel: String, onBack: () -> Unit) {
 }
 
 @Composable
-private fun ProfileScreen(name: String, onBack: () -> Unit, onEdit: () -> Unit, onSettings: () -> Unit, onLogin: () -> Unit, signedIn: Boolean, onLogout: () -> Unit, onActivity: () -> Unit, onNotifications: () -> Unit) {
+private fun ProfileScreen(name: String, publicId: String, onBack: () -> Unit, onEdit: () -> Unit, onSettings: () -> Unit, onLogin: () -> Unit, signedIn: Boolean, onLogout: () -> Unit, onActivity: () -> Unit, onNotifications: () -> Unit) {
     ScreenShell("حسابي", onBack) {
         Spacer(Modifier.height(12.dp))
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Paper), shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(Icons.Default.AccountCircle, null, tint = Blue, modifier = Modifier.size(86.dp))
                 Text(name, color = Ink, fontSize = 21.sp, fontWeight = FontWeight.Black)
+                if (signedIn && publicId.isNotBlank()) Text("معرّف الحساب: $publicId", color = Blue, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 Text(if (signedIn) "الحساب متصل بالخادم" else "لم يتم تسجيل الدخول", color = Color(0xFF667078), fontSize = 12.sp)
                 Spacer(Modifier.height(14.dp))
                 OutlinedButton(onClick = onLogin, Modifier.fillMaxWidth()) { Text(if (signedIn) "إعادة تسجيل الدخول" else "تسجيل الدخول أو إنشاء حساب") }
