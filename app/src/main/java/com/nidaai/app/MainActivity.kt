@@ -66,7 +66,9 @@ private fun WadehApp() {
     var notifications by remember { mutableStateOf(true) }
     var speaker by remember { mutableStateOf(true) }
     var channelName by remember { mutableStateOf("") }
-    var profileName by remember { mutableStateOf("اسم المستخدم") }\n    var signedIn by remember { mutableStateOf(false) }\n    var inviteToken by remember { mutableStateOf("") }
+    var profileName by remember { mutableStateOf("اسم المستخدم") }
+    var signedIn by remember { mutableStateOf(false) }
+    var inviteToken by remember { mutableStateOf("") }
     var notice by remember { mutableStateOf("التصميم جاهز للربط بالخدمة الصوتية") }
 
     val go: (WadehPage) -> Unit = { page = it }
@@ -81,7 +83,7 @@ private fun WadehApp() {
                     selectedChannel = name; selectedCode = code; go(WadehPage.ChannelDetails)
                 })
                 WadehPage.Members -> MembersScreen(selectedChannel, onBack = { go(WadehPage.Home) })
-                WadehPage.Profile -> ProfileScreen(profileName, onBack = { go(WadehPage.Home) }, onEdit = { go(WadehPage.EditProfile) }, onSettings = { go(WadehPage.Settings) })
+                WadehPage.Profile -> ProfileScreen(profileName, onBack = { go(WadehPage.Home) }, onEdit = { go(WadehPage.EditProfile) }, onSettings = { go(WadehPage.Settings) }, onLogin = { go(WadehPage.Login) }, signedIn = signedIn, onActivity = { go(WadehPage.Activity) }, onNotifications = { go(WadehPage.Notifications) })
                 WadehPage.Settings -> SettingsScreen(darkMode, notifications, speaker, onBack = { go(WadehPage.Home) },
                     onDark = { darkMode = it }, onNotifications = { notifications = it }, onSpeaker = { speaker = it }, onHelp = { go(WadehPage.Help) })
                 WadehPage.CreateChannel -> CreateChannelScreen(channelName, channelType, onName = { channelName = it }, onType = { channelType = it },
@@ -93,7 +95,7 @@ private fun WadehApp() {
                     })
                 WadehPage.Invite -> InviteScreen(selectedChannel, selectedCode, onBack = { go(WadehPage.ChannelDetails) })
                 WadehPage.ChannelDetails -> ChannelDetailsScreen(selectedChannel, selectedCode, onBack = { go(WadehPage.Channels) },
-                    onMembers = { go(WadehPage.Members) }, onInvite = { go(WadehPage.Invite) })
+                    onMembers = { go(WadehPage.Members) }, onInvite = { go(WadehPage.Invite) }, onManage = { go(WadehPage.ManageChannel) })
                 WadehPage.EditProfile -> EditProfileScreen(profileName, onBack = { go(WadehPage.Profile) }, onSave = { profileName = it; go(WadehPage.Profile) })
                 WadehPage.Help -> HelpScreen(onBack = { go(WadehPage.Settings) })
                 WadehPage.Login -> AccountScreen(false, onBack = { go(WadehPage.Profile) }, onSwitch = { go(WadehPage.Register) }, onSubmit = { signedIn = true; go(WadehPage.Profile) })
@@ -231,7 +233,8 @@ private fun ChannelsScreen(onBack: () -> Unit, onCreate: () -> Unit, onJoin: () 
                 }
             }
         }
-        OutlinedButton(onClick = onJoin, Modifier.fillMaxWidth().padding(bottom = 8.dp)) { Icon(Icons.Default.Login, null); Spacer(Modifier.width(8.dp)); Text("الانضمام برقم القناة") }\n        Button(onClick = onCreate, Modifier.fillMaxWidth().padding(bottom = 16.dp), colors = ButtonDefaults.buttonColors(containerColor = Blue), shape = RoundedCornerShape(13.dp)) { Icon(Icons.Default.Add, null); Spacer(Modifier.width(8.dp)); Text("إنشاء قناة جديدة") }
+        OutlinedButton(onClick = onJoin, Modifier.fillMaxWidth().padding(bottom = 8.dp)) { Icon(Icons.Default.Login, null); Spacer(Modifier.width(8.dp)); Text("الانضمام برقم القناة") }
+        Button(onClick = onCreate, Modifier.fillMaxWidth().padding(bottom = 16.dp), colors = ButtonDefaults.buttonColors(containerColor = Blue), shape = RoundedCornerShape(13.dp)) { Icon(Icons.Default.Add, null); Spacer(Modifier.width(8.dp)); Text("إنشاء قناة جديدة") }
     }
 }
 
@@ -316,7 +319,7 @@ private fun MembersScreen(channel: String, onBack: () -> Unit) {
 }
 
 @Composable
-private fun ProfileScreen(name: String, onBack: () -> Unit, onEdit: () -> Unit, onSettings: () -> Unit, onLogin: () -> Unit, signedIn: Boolean) {
+private fun ProfileScreen(name: String, onBack: () -> Unit, onEdit: () -> Unit, onSettings: () -> Unit, onLogin: () -> Unit, signedIn: Boolean, onActivity: () -> Unit, onNotifications: () -> Unit) {
     ScreenShell("حسابي", onBack) {
         Spacer(Modifier.height(12.dp))
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Paper), shape = RoundedCornerShape(18.dp)) {
@@ -325,12 +328,14 @@ private fun ProfileScreen(name: String, onBack: () -> Unit, onEdit: () -> Unit, 
                 Text(name, color = Ink, fontSize = 21.sp, fontWeight = FontWeight.Black)
                 Text(if (signedIn) "تم تسجيل الدخول محلياً — الربط بالخادم مطلوب" else "لم يتم تسجيل الدخول", color = Color(0xFF667078), fontSize = 12.sp)
                 Spacer(Modifier.height(14.dp))
-                OutlinedButton(onClick = onLogin, Modifier.fillMaxWidth()) { Text(if (signedIn) "إدارة الحساب" else "تسجيل الدخول أو إنشاء حساب") }\n                Button(onClick = onEdit, Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Blue)) { Icon(Icons.Default.Edit, null); Spacer(Modifier.width(8.dp)); Text("تعديل الملف الشخصي") }
+                OutlinedButton(onClick = onLogin, Modifier.fillMaxWidth()) { Text(if (signedIn) "إدارة الحساب" else "تسجيل الدخول أو إنشاء حساب") }
+                Button(onClick = onEdit, Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Blue)) { Icon(Icons.Default.Edit, null); Spacer(Modifier.width(8.dp)); Text("تعديل الملف الشخصي") }
             }
         }
         Spacer(Modifier.height(12.dp))
         ActionRow("الإعدادات", "الصوت والإشعارات والمظهر", Icons.Default.Settings, onSettings)
-        ActionRow("سجل النشاط", "النداءات والقنوات السابقة", Icons.Default.History) {}
+        ActionRow("سجل النشاط", "النداءات والقنوات السابقة", Icons.Default.History, onActivity)
+        ActionRow("الإشعارات", "تنبيهات الدعوات والقنوات", Icons.Default.Notifications, onNotifications)
         ActionRow("الأمان والخصوصية", "إدارة الحساب والجلسات", Icons.Default.Security) {}
     }
 }
