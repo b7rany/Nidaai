@@ -135,8 +135,9 @@ object WadehApi {
         }
     }
 
-    suspend fun register(displayName: String, password: String, questionId: String, answer: String): WadehAccountResult {
+    suspend fun register(publicId: String, displayName: String, password: String, questionId: String, answer: String): WadehAccountResult {
         val body = JSONObject()
+            .put("public_id", normalizeDigits(publicId.trim()))
             .put("display_name", displayName.trim())
             .put("password", normalizeDigits(password))
             .put("secret_question_id", questionId)
