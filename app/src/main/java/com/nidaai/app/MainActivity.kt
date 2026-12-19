@@ -39,7 +39,7 @@ private val Paper = Color(0xFFF1E8D9)
 private val Ink = Color(0xFF17242A)
 private val Muted = Color(0xFF9AABB2)
 
-private enum class WadehPage { Home, Channels, Members, Profile, Settings, CreateChannel, Invite, ChannelDetails, EditProfile, Help }
+private enum class WadehPage { Home, Channels, Members, Profile, Settings, CreateChannel, Invite, ChannelDetails, EditProfile, Help, Login, Register, JoinChannel, RedeemInvite, ManageChannel, Activity, Notifications }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -66,7 +66,7 @@ private fun WadehApp() {
     var notifications by remember { mutableStateOf(true) }
     var speaker by remember { mutableStateOf(true) }
     var channelName by remember { mutableStateOf("") }
-    var profileName by remember { mutableStateOf("اسم المستخدم") }
+    var profileName by remember { mutableStateOf("اسم المستخدم") }\n    var signedIn by remember { mutableStateOf(false) }\n    var inviteToken by remember { mutableStateOf("") }
     var notice by remember { mutableStateOf("التصميم جاهز للربط بالخدمة الصوتية") }
 
     val go: (WadehPage) -> Unit = { page = it }
@@ -77,7 +77,7 @@ private fun WadehApp() {
                     isTransmitting = !isTransmitting
                     notice = if (isTransmitting) "انتهى وضع النداء — بانتظار ربط خدمة الصوت" else "بدأ وضع النداء — الميكروفون غير مربوط بعد"
                 }, onChannels = { go(WadehPage.Channels) }, onSettings = { go(WadehPage.Settings) })
-                WadehPage.Channels -> ChannelsScreen(onBack = { go(WadehPage.Home) }, onCreate = { go(WadehPage.CreateChannel) }, onSelect = { name, code ->
+                WadehPage.Channels -> ChannelsScreen(onBack = { go(WadehPage.Home) }, onCreate = { go(WadehPage.CreateChannel) }, onJoin = { go(WadehPage.JoinChannel) }, onSelect = { name, code ->
                     selectedChannel = name; selectedCode = code; go(WadehPage.ChannelDetails)
                 })
                 WadehPage.Members -> MembersScreen(selectedChannel, onBack = { go(WadehPage.Home) })
@@ -96,6 +96,13 @@ private fun WadehApp() {
                     onMembers = { go(WadehPage.Members) }, onInvite = { go(WadehPage.Invite) })
                 WadehPage.EditProfile -> EditProfileScreen(profileName, onBack = { go(WadehPage.Profile) }, onSave = { profileName = it; go(WadehPage.Profile) })
                 WadehPage.Help -> HelpScreen(onBack = { go(WadehPage.Settings) })
+                WadehPage.Login -> AccountScreen(false, onBack = { go(WadehPage.Profile) }, onSwitch = { go(WadehPage.Register) }, onSubmit = { signedIn = true; go(WadehPage.Profile) })
+                WadehPage.Register -> AccountScreen(true, onBack = { go(WadehPage.Profile) }, onSwitch = { go(WadehPage.Login) }, onSubmit = { signedIn = true; go(WadehPage.Profile) })
+                WadehPage.JoinChannel -> JoinChannelScreen(onBack = { go(WadehPage.Channels) }, onJoin = { code -> selectedCode = code; selectedChannel = "قناة $code"; go(WadehPage.ChannelDetails) })
+                WadehPage.RedeemInvite -> RedeemInviteScreen(inviteToken, { inviteToken = it }, { go(WadehPage.ChannelDetails) }, { notice = "سيتم التحقق من الدعوة عند ربط الخادم"; go(WadehPage.ChannelDetails) })
+                WadehPage.ManageChannel -> ManageChannelScreen(selectedChannel, { go(WadehPage.ChannelDetails) })
+                WadehPage.Activity -> ActivityScreen({ go(WadehPage.Home) })
+                WadehPage.Notifications -> NotificationsScreen({ go(WadehPage.Home) })
             }
             if (page in listOf(WadehPage.Home, WadehPage.Channels, WadehPage.Members, WadehPage.Profile)) {
                 BottomBar(page, onSelect = go)
@@ -198,7 +205,7 @@ private fun ScreenShell(title: String, onBack: () -> Unit, content: @Composable 
 }
 
 @Composable
-private fun ChannelsScreen(onBack: () -> Unit, onCreate: () -> Unit, onSelect: (String, String) -> Unit) {
+private fun ChannelsScreen(onBack: () -> Unit, onCreate: () -> Unit, onJoin: () -> Unit, onSelect: (String, String) -> Unit) {
     ScreenShell("القنوات", onBack) {
         var filter by remember { mutableStateOf("الكل") }
         var query by remember { mutableStateOf("") }
@@ -224,12 +231,12 @@ private fun ChannelsScreen(onBack: () -> Unit, onCreate: () -> Unit, onSelect: (
                 }
             }
         }
-        Button(onClick = onCreate, Modifier.fillMaxWidth().padding(bottom = 16.dp), colors = ButtonDefaults.buttonColors(containerColor = Blue), shape = RoundedCornerShape(13.dp)) { Icon(Icons.Default.Add, null); Spacer(Modifier.width(8.dp)); Text("إنشاء قناة جديدة") }
+        OutlinedButton(onClick = onJoin, Modifier.fillMaxWidth().padding(bottom = 8.dp)) { Icon(Icons.Default.Login, null); Spacer(Modifier.width(8.dp)); Text("الانضمام برقم القناة") }\n        Button(onClick = onCreate, Modifier.fillMaxWidth().padding(bottom = 16.dp), colors = ButtonDefaults.buttonColors(containerColor = Blue), shape = RoundedCornerShape(13.dp)) { Icon(Icons.Default.Add, null); Spacer(Modifier.width(8.dp)); Text("إنشاء قناة جديدة") }
     }
 }
 
 @Composable
-private fun ChannelDetailsScreen(name: String, code: String, onBack: () -> Unit, onMembers: () -> Unit, onInvite: () -> Unit) {
+private fun ChannelDetailsScreen(name: String, code: String, onBack: () -> Unit, onMembers: () -> Unit, onInvite: () -> Unit, onManage: () -> Unit) {
     ScreenShell("تفاصيل القناة", onBack) {
         Spacer(Modifier.height(12.dp))
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Paper), shape = RoundedCornerShape(18.dp)) {
@@ -243,7 +250,7 @@ private fun ChannelDetailsScreen(name: String, code: String, onBack: () -> Unit,
         Spacer(Modifier.height(18.dp))
         ActionRow("المتواجدون في القناة", "عرض الأعضاء والصلاحيات", Icons.Default.Groups, onMembers)
         ActionRow("دعوة أعضاء", "رابط دعوة أو رمز QR للقنوات الخاصة", Icons.Default.Share, onInvite)
-        ActionRow("إعدادات القناة", "الاسم والوصف وإدارة الوصول", Icons.Default.Tune) {}
+        ActionRow("إدارة القناة", "صلاحيات المالك والمشرفين والأعضاء", Icons.Default.Tune, onManage)
     }
 }
 
@@ -309,16 +316,16 @@ private fun MembersScreen(channel: String, onBack: () -> Unit) {
 }
 
 @Composable
-private fun ProfileScreen(name: String, onBack: () -> Unit, onEdit: () -> Unit, onSettings: () -> Unit) {
+private fun ProfileScreen(name: String, onBack: () -> Unit, onEdit: () -> Unit, onSettings: () -> Unit, onLogin: () -> Unit, signedIn: Boolean) {
     ScreenShell("حسابي", onBack) {
         Spacer(Modifier.height(12.dp))
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Paper), shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(Icons.Default.AccountCircle, null, tint = Blue, modifier = Modifier.size(86.dp))
                 Text(name, color = Ink, fontSize = 21.sp, fontWeight = FontWeight.Black)
-                Text("لم يتم تسجيل الدخول", color = Color(0xFF667078), fontSize = 12.sp)
+                Text(if (signedIn) "تم تسجيل الدخول محلياً — الربط بالخادم مطلوب" else "لم يتم تسجيل الدخول", color = Color(0xFF667078), fontSize = 12.sp)
                 Spacer(Modifier.height(14.dp))
-                Button(onClick = onEdit, Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Blue)) { Icon(Icons.Default.Edit, null); Spacer(Modifier.width(8.dp)); Text("تعديل الملف الشخصي") }
+                OutlinedButton(onClick = onLogin, Modifier.fillMaxWidth()) { Text(if (signedIn) "إدارة الحساب" else "تسجيل الدخول أو إنشاء حساب") }\n                Button(onClick = onEdit, Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Blue)) { Icon(Icons.Default.Edit, null); Spacer(Modifier.width(8.dp)); Text("تعديل الملف الشخصي") }
             }
         }
         Spacer(Modifier.height(12.dp))
@@ -390,6 +397,91 @@ private fun HelpScreen(onBack: () -> Unit) {
                     Text(item, color = Color.White, fontSize = 13.sp)
                 }
             }
+        }
+    }
+}
+
+
+@Composable
+private fun AccountScreen(register: Boolean, onBack: () -> Unit, onSwitch: () -> Unit, onSubmit: () -> Unit) {
+    var name by remember { mutableStateOf("") }; var phone by remember { mutableStateOf("") }; var password by remember { mutableStateOf("") }
+    ScreenShell(if (register) "إنشاء حساب" else "تسجيل الدخول", onBack) {
+        Spacer(Modifier.height(12.dp))
+        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Paper), shape = RoundedCornerShape(18.dp)) {
+            Column(Modifier.padding(16.dp)) {
+                Text(if (register) "مرحباً بك في واضح" else "العودة إلى واضح", color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Black)
+                if (register) { OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("الاسم الظاهر") }, singleLine = true) }
+                OutlinedTextField(phone, { phone = it }, Modifier.fillMaxWidth(), label = { Text("رقم الهاتف مع مفتاح الدولة") }, singleLine = true)
+                OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth(), label = { Text("كلمة المرور") }, singleLine = true)
+                Text("واجهة الحساب جاهزة شكلياً؛ لا ترسل بياناتك قبل تفعيل الاتصال الآمن بالخادم.", color = Color(0xFF68757A), fontSize = 11.sp)
+                Button(onClick = onSubmit, Modifier.fillMaxWidth(), enabled = phone.isNotBlank() && password.length >= 8 && (!register || name.trim().length >= 2)) { Text(if (register) "إنشاء الحساب" else "دخول") }
+                TextButton(onClick = onSwitch, Modifier.align(Alignment.CenterHorizontally)) { Text(if (register) "لدي حساب بالفعل" else "إنشاء حساب جديد") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun JoinChannelScreen(onBack: () -> Unit, onJoin: (String) -> Unit) {
+    var code by remember { mutableStateOf("") }
+    ScreenShell("الانضمام إلى قناة", onBack) {
+        Spacer(Modifier.height(12.dp))
+        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Paper), shape = RoundedCornerShape(18.dp)) {
+            Column(Modifier.padding(18.dp)) {
+                Text("أدخل رقم القناة", color = Ink, fontWeight = FontWeight.Black, fontSize = 19.sp)
+                OutlinedTextField(code, { if (it.length <= 3 && it.all(Char::isDigit)) code = it }, Modifier.fillMaxWidth(), label = { Text("رقم من ثلاثة أرقام") }, singleLine = true)
+                Text("القنوات الخاصة تتطلب دعوة ولا يكفي معرفة رقمها.", color = Color(0xFF657078), fontSize = 11.sp)
+                Button(onClick = { onJoin(code) }, Modifier.fillMaxWidth(), enabled = code.length == 3 && code.toIntOrNull() in 100..999) { Text("متابعة") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RedeemInviteScreen(token: String, onToken: (String) -> Unit, onBack: () -> Unit, onRedeem: () -> Unit) {
+    ScreenShell("استخدام دعوة", onBack) {
+        Spacer(Modifier.height(12.dp))
+        OutlinedTextField(token, onToken, Modifier.fillMaxWidth(), label = { Text("رمز الدعوة") })
+        Button(onClick = onRedeem, Modifier.fillMaxWidth(), enabled = token.isNotBlank()) { Text("التحقق والانضمام") }
+        Text("سيتم التحقق من صلاحية الرمز وعدد استخداماته من الخادم عند الربط.", color = Muted, fontSize = 11.sp)
+    }
+}
+
+@Composable
+private fun ManageChannelScreen(channel: String, onBack: () -> Unit) {
+    ScreenShell("إدارة القناة", onBack) {
+        Spacer(Modifier.height(10.dp)); Text(channel, color = Mint, fontWeight = FontWeight.Bold)
+        ActionRow("إدارة الأعضاء", "عرض الأعضاء وتغيير أدوارهم", Icons.Default.Groups) {}
+        ActionRow("المشرفون", "تعيين المشرفين وإلغاء صلاحياتهم", Icons.Default.AdminPanelSettings) {}
+        ActionRow("الدعوات النشطة", "إدارة روابط ورموز الدعوة", Icons.Default.VpnKey) {}
+        ActionRow("إيقاف القناة", "تعطيل القناة مؤقتاً", Icons.Default.PauseCircle) {}
+        Text("هذه عناصر واجهة؛ تنفيذ الصلاحيات يتطلب ربط API والتحقق من هوية المالك.", color = Muted, fontSize = 11.sp)
+    }
+}
+
+@Composable
+private fun ActivityScreen(onBack: () -> Unit) {
+    ScreenShell("سجل النشاط", onBack) {
+        Spacer(Modifier.height(12.dp))
+        EmptyState(Icons.Default.History, "لا يوجد سجل بعد", "سيظهر هنا سجل النداءات والانضمام والمغادرة بعد تفعيل الخدمة.")
+    }
+}
+
+@Composable
+private fun NotificationsScreen(onBack: () -> Unit) {
+    ScreenShell("الإشعارات", onBack) {
+        Spacer(Modifier.height(12.dp))
+        EmptyState(Icons.Default.NotificationsNone, "لا توجد إشعارات", "ستظهر هنا تنبيهات الدعوات والقنوات والنداءات.")
+    }
+}
+
+@Composable
+private fun EmptyState(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, detail: String) {
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp)) {
+        Column(Modifier.fillMaxWidth().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(icon, null, tint = Mint, modifier = Modifier.size(48.dp))
+            Text(title, color = Color.White, fontWeight = FontWeight.Bold)
+            Text(detail, color = Muted, textAlign = TextAlign.Center, fontSize = 11.sp)
         }
     }
 }
