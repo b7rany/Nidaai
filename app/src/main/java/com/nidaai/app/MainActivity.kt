@@ -755,11 +755,11 @@ private fun ChannelDetailsScreen(name: String, code: String, onBack: () -> Unit,
                 Icon(Icons.Default.Podcasts, null, tint = Blue, modifier = Modifier.size(54.dp))
                 Text(name, color = Ink, fontSize = 21.sp, fontWeight = FontWeight.Black)
                 Text("رقم القناة: $code", color = Ink, fontSize = 17.sp)
-                Text("بيانات الحضور والاتصال ستظهر بعد ربط الخادم", color = Color(0xFF69747A), fontSize = 11.sp, textAlign = TextAlign.Center)
+                Text("افتح قائمة الأعضاء لمعرفة عدد المتصلين صوتياً الآن", color = Color(0xFF69747A), fontSize = 11.sp, textAlign = TextAlign.Center)
             }
         }
         Spacer(Modifier.height(18.dp))
-        ActionRow("أعضاء القناة", "قائمة الأعضاء وأدوارهم؛ الحضور المباشر سيضاف لاحقاً", Icons.Default.Groups, onMembers)
+        ActionRow("أعضاء القناة", "قائمة الأعضاء وعدد المتصلين صوتياً الآن", Icons.Default.Groups, onMembers)
         ActionRow("دعوة أعضاء", "رابط دعوة أو رمز QR للقنوات الخاصة", Icons.Default.Share, onInvite)
         ActionRow("إدارة القناة", "صلاحيات المالك والمشرفين والأعضاء", Icons.Default.Tune, onManage)
         OutlinedButton(
