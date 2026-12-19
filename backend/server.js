@@ -4,6 +4,7 @@ const { promisify } = require("node:util");
 const scrypt = promisify(crypto.scrypt);
 const { Pool } = require("pg");
 const { validateChannel, validateChannelUpdate } = require("./lib");
+const handleMembershipRoute = require("./memberships");
 
 const PORT = Number(process.env.PORT || 10000);
 const ADMIN_API_KEY = process.env.ADMIN_API_KEY || "";
@@ -211,6 +212,9 @@ async function handle(req, res) {
       return send(res, 503, { error: "تعذر تحميل القنوات حالياً." });
     }
   }
+
+  const membershipHandled = await handleMembershipRoute({ req, res, url, pool, currentUser, send, readJson });
+  if (membershipHandled) return;
 
   if (url.pathname.startsWith("/api/v1/admin/")) {
     if (!authorized(req)) {
