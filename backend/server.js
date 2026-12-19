@@ -276,7 +276,9 @@ async function handle(req, res) {
          (SELECT COUNT(*)::int FROM users WHERE public_id IS NOT NULL AND is_active = TRUE) AS active_accounts,
          (SELECT COUNT(*)::int FROM channels WHERE is_active = TRUE) AS active_channels,
          (SELECT COUNT(*)::int FROM channel_messages) AS total_messages,
-         (SELECT COUNT(*)::int FROM channel_members m JOIN users u ON u.id = m.user_id WHERE u.is_active = TRUE) AS channel_memberships`
+         (SELECT COUNT(*)::int FROM channel_members m JOIN users u ON u.id = m.user_id WHERE u.is_active = TRUE) AS channel_memberships,
+         (SELECT COUNT(*)::int FROM voice_presence p JOIN users u ON u.id = p.user_id WHERE u.is_active = TRUE AND p.last_seen_at > NOW() - INTERVAL '45 seconds') AS active_voice_users,
+         (SELECT COALESCE(SUM(duration_seconds), 0)::bigint / 60 FROM voice_sessions WHERE ended_at IS NOT NULL) AS total_voice_minutes`
     );
     return send(res, 200, { statistics: result.rows[0] });
   }
