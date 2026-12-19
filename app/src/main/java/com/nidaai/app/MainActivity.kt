@@ -59,7 +59,7 @@ class MainActivity : ComponentActivity() {
                 MaterialTheme(colorScheme = darkColorScheme(
                     primary = Blue, secondary = Mint, background = Night, surface = Panel,
                     onPrimary = Color.White, onSecondary = Color.White, onBackground = Color.White, onSurface = Color.White
-                ), typography = Typography(defaultFontFamily = FontFamily.SansSerif)) { WadehApp() }
+                )) { WadehApp() }
             }
         }
     }
