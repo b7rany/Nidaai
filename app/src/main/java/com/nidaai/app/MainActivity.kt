@@ -86,6 +86,7 @@ private fun WadehApp() {
     var isTransmitting by remember { mutableStateOf(false) }
     var voiceJoined by remember { mutableStateOf(false) }
     var voiceConnecting by remember { mutableStateOf(false) }
+    var activeVoiceCode by remember { mutableStateOf("") }
     var voiceClient by remember { mutableStateOf<WadehVoiceClient?>(null) }
     var notifications by remember { mutableStateOf(true) }
     var speaker by remember { mutableStateOf(true) }
@@ -113,31 +114,35 @@ private fun WadehApp() {
         } else if (!voiceConnecting && !voiceJoined) {
             voiceConnecting = true
             notice = "جارٍ تجهيز الاتصال الصوتي..."
+            val connectingToken = sessionToken
+            val connectingCode = selectedCode
             scope.launch {
                 try {
-                    if (selectedCode == "101") {
-                        WadehApi.joinPublicChannel(sessionToken, selectedCode)
+                    if (connectingCode == "101") {
+                        WadehApi.joinPublicChannel(connectingToken, connectingCode)
                     }
-                    val credentials = WadehApi.rtcToken(sessionToken, selectedCode)
+                    val credentials = WadehApi.rtcToken(connectingToken, connectingCode)
                     val client = WadehVoiceClient(context) { event ->
                         when (event) {
                             "connected" -> {
                                 voiceJoined = true
                                 voiceConnecting = false
-                                scope.launch { try { WadehApi.voicePresence(sessionToken, selectedCode, "join") } catch (_: Exception) { } }
+                                activeVoiceCode = connectingCode
+                                scope.launch { try { WadehApi.voicePresence(connectingToken, connectingCode, "join") } catch (_: Exception) { } }
                                 notice = "اتصلت بالقناة. اضغط زر النداء لبدء التحدث."
                             }
                             "disconnected", "connection_lost" -> {
-                                scope.launch { try { WadehApi.voicePresence(sessionToken, selectedCode, "leave") } catch (_: Exception) { } }
+                                scope.launch { try { WadehApi.voicePresence(connectingToken, connectingCode, "leave") } catch (_: Exception) { } }
                                 voiceJoined = false
                                 voiceConnecting = false
+                                activeVoiceCode = ""
                                 isTransmitting = false
                                 notice = "انقطع الاتصال الصوتي. حاول الانضمام مجدداً."
                             }
                             "token_will_expire", "token_expired" -> {
                                 scope.launch {
                                     try {
-                                        val refreshed = WadehApi.rtcToken(sessionToken, selectedCode)
+                                        val refreshed = WadehApi.rtcToken(connectingToken, connectingCode)
                                         val result = voiceClient?.renewToken(refreshed.token) ?: -1
                                         notice = if (result == 0) "تم تجديد صلاحية الاتصال الصوتي." else "تعذر تجديد رمز الاتصال الصوتي."
                                     } catch (error: Exception) {
@@ -181,11 +186,11 @@ private fun WadehApp() {
         else notice = "يلزم السماح باستخدام الميكروفون حتى تتمكن من النداء."
     }
 
-    LaunchedEffect(voiceJoined, sessionToken, selectedCode) {
+    LaunchedEffect(voiceJoined, sessionToken, activeVoiceCode) {
         if (voiceJoined && sessionToken.isNotBlank()) {
             while (true) {
                 delay(15000)
-                try { WadehApi.voicePresence(sessionToken, selectedCode, "heartbeat") } catch (_: Exception) { }
+                try { WadehApi.voicePresence(sessionToken, activeVoiceCode, "heartbeat") } catch (_: Exception) { }
             }
         }
     }
@@ -260,7 +265,7 @@ private fun WadehApp() {
                         val result = voiceClient?.setMicrophoneEnabled(enable) ?: -1
                         if (result == 0) {
                             isTransmitting = enable
-                            scope.launch { try { WadehApi.voicePresence(sessionToken, selectedCode, if (enable) "talk_start" else "talk_stop") } catch (_: Exception) { } }
+                            scope.launch { try { WadehApi.voicePresence(sessionToken, activeVoiceCode, if (enable) "talk_start" else "talk_stop") } catch (_: Exception) { } }
                             notice = if (enable) "الميكروفون مفتوح — أنت تتحدث الآن." else "تم إيقاف إرسال صوتك. ما زلت تستمع إلى القناة."
                         } else {
                             notice = "تعذر تغيير حالة الميكروفون."
