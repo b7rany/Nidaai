@@ -1,0 +1,113 @@
+package com.nidaai.app
+
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import io.agora.rtc2.ChannelMediaOptions
+import io.agora.rtc2.Constants
+import io.agora.rtc2.IRtcEngineEventHandler
+import io.agora.rtc2.RtcEngine
+import io.agora.rtc2.RtcEngineConfig
+
+/**
+ * Voice-only Agora client. The App Certificate never leaves the backend.
+ * The local microphone starts muted so joining a channel never transmits by default.
+ */
+class WadehVoiceClient(
+    context: Context,
+    private val onState: (String) -> Unit
+) {
+    private val appContext = context.applicationContext
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var engine: RtcEngine? = null
+    private var joined = false
+
+    private fun report(value: String) {
+        mainHandler.post { onState(value) }
+    }
+
+    private val eventHandler = object : IRtcEngineEventHandler() {
+        override fun onJoinChannelSuccess(channel: String?, uid: Int, elapsed: Int) {
+            joined = true
+            report("connected")
+        }
+
+        override fun onUserJoined(uid: Int, elapsed: Int) {
+            report("participant_joined")
+        }
+
+        override fun onUserOffline(uid: Int, reason: Int) {
+            report("participant_left")
+        }
+
+        override fun onConnectionLost() {
+            report("connection_lost")
+        }
+
+        override fun onConnectionStateChanged(state: Int, reason: Int) {
+            if (state == Constants.CONNECTION_STATE_CONNECTED) {
+                report("connected")
+            } else if (state == Constants.CONNECTION_STATE_DISCONNECTED) {
+                report("disconnected")
+            } else if (state == Constants.CONNECTION_STATE_RECONNECTING) {
+                report("reconnecting")
+            }
+        }
+
+        override fun onError(err: Int) {
+            report("error:$err")
+        }
+    }
+
+    @Synchronized
+    fun join(credentials: WadehRtcCredentials, speakerEnabled: Boolean): Int {
+        if (credentials.appId.isBlank() || credentials.token.isBlank() ||
+            credentials.channelName.isBlank() || credentials.uid <= 0
+        ) return -1
+
+        val rtc = engine ?: run {
+            val config = RtcEngineConfig().apply {
+                mContext = appContext
+                mAppId = credentials.appId
+                mEventHandler = eventHandler
+            }
+            RtcEngine.create(config).also { engine = it }
+        }
+
+        rtc.setChannelProfile(Constants.CHANNEL_PROFILE_COMMUNICATION)
+        rtc.enableAudio()
+        rtc.setEnableSpeakerphone(speakerEnabled)
+        rtc.muteLocalAudioStream(true)
+
+        val options = ChannelMediaOptions().apply {
+            channelProfile = Constants.CHANNEL_PROFILE_COMMUNICATION
+            clientRoleType = Constants.CLIENT_ROLE_BROADCASTER
+            publishMicrophoneTrack = true
+            autoSubscribeAudio = true
+            autoSubscribeVideo = false
+        }
+        return rtc.joinChannel(credentials.token, credentials.channelName, credentials.uid, options)
+    }
+
+    @Synchronized
+    fun setMicrophoneEnabled(enabled: Boolean): Int {
+        val rtc = engine ?: return -1
+        if (!joined) return -1
+        return rtc.muteLocalAudioStream(!enabled)
+    }
+
+    @Synchronized
+    fun setSpeakerEnabled(enabled: Boolean): Int {
+        return engine?.setEnableSpeakerphone(enabled) ?: -1
+    }
+
+    @Synchronized
+    fun leave() {
+        val rtc = engine ?: return
+        joined = false
+        rtc.leaveChannel()
+        RtcEngine.destroy()
+        engine = null
+        report("disconnected")
+    }
+}
