@@ -134,7 +134,7 @@ object WadehApi {
     suspend fun login(publicId: String, password: String): WadehAccountResult {
         val body = JSONObject()
             .put("public_id", normalizeDigits(publicId.trim()))
-            .put("password", password)
+            .put("password", normalizeDigits(password))
         val result = request("POST", "/api/v2/auth/login", body)
         val user = result.getJSONObject("user")
         return WadehAccountResult(
