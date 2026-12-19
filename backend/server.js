@@ -104,6 +104,17 @@ async function createSession(client, userId) {
   return token;
 }
 
+async function ensureDefaultChannelMembership(client, userId) {
+  await client.query(
+    `INSERT INTO channel_members (channel_id, user_id, role)
+       SELECT id, $1, 'member'
+         FROM channels
+        WHERE code = '101' AND is_active = TRUE AND visibility = 'public'
+       ON CONFLICT (channel_id, user_id) DO NOTHING`,
+    [userId]
+  );
+}
+
 async function currentUser(req) {
   const header = String(req.headers.authorization || "");
   const match = header.match(/^Bearer ([A-Za-z0-9_-]{40,60})$/);
@@ -150,6 +161,7 @@ async function handle(req, res) {
         [phone, displayName, passwordHash]
       );
       const token = await createSession(client, inserted.rows[0].id);
+      await ensureDefaultChannelMembership(client, inserted.rows[0].id);
       await client.query("COMMIT");
       return send(res, 201, { user: inserted.rows[0], token, token_type: "Bearer", expires_in: SESSION_DAYS * 86400 });
     } catch (error) {
@@ -180,6 +192,7 @@ async function handle(req, res) {
     const client = await pool.connect();
     try {
       const token = await createSession(client, user.id);
+      await ensureDefaultChannelMembership(client, user.id);
       return send(res, 200, {
         user: { id: user.id, phone_e164: user.phone_e164, display_name: user.display_name, account_role: user.account_role },
         token, token_type: "Bearer", expires_in: SESSION_DAYS * 86400
