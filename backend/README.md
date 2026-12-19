@@ -14,13 +14,15 @@ A small Node.js/PostgreSQL service for the Wadeh Android app.
 - Admin-key-protected channel creation, listing, activation/name updates, and channel-code changes.
 - Health endpoint for Render.
 
-Account registration, login, session validation, logout, public-channel joining, private-channel creation, membership listing, and private invitation creation/redemption are implemented. Live presence, push-to-talk audio, and Agora/ZEGO token issuance are not implemented. Never treat a database row or an invitation token as authorization until the corresponding authenticated API flow exists and is tested.
+Account registration, login, session validation, logout, public-channel joining, private-channel creation, membership listing, and private invitation creation/redemption are implemented. Live presence and Android push-to-talk integration are not implemented yet. The authenticated Agora AccessToken2 endpoint is implemented but remains inactive until the Agora credentials are configured in Render. Never treat a database row or an invitation token as authorization until the corresponding authenticated API flow exists and is tested.
 
 ## Environment
 
 - `PORT`: supplied by Render.
 - `DATABASE_URL`: PostgreSQL connection string.
 - `ADMIN_API_KEY`: long random secret, stored only in Render environment variables.
+- `AGORA_APP_ID`: Agora project App ID, stored only in Render environment variables.
+- `AGORA_APP_CERTIFICATE`: Agora primary App Certificate, stored only in Render environment variables.
 - `DATABASE_SSL=true`: optional, only when required by the database provider.
 
 Never place `ADMIN_API_KEY`, an RTC App Certificate, or an RTC Server Secret in the Android app or public repository.
@@ -28,6 +30,7 @@ Never place `ADMIN_API_KEY`, an RTC App Certificate, or an RTC Server Secret in 
 ## API
 
 - `GET /healthz`
+- `POST /api/v1/rtc/token` — requires a bearer session and active channel membership; body: `{ "channel_code": "101" }`; returns a short-lived Agora RTC token. Requires `AGORA_APP_ID` and `AGORA_APP_CERTIFICATE`.
 - `POST /api/v1/auth/register` — body: `{ "phone_e164": "+9677XXXXXXX", "display_name": "اسم المستخدم", "password": "10 أحرف على الأقل" }`; returns a bearer token once.
 - `POST /api/v1/auth/login` — body: `{ "phone_e164": "+9677XXXXXXX", "password": "..." }`; returns a bearer token.
 - `GET /api/v1/auth/me` — requires `Authorization: Bearer <token>`.
