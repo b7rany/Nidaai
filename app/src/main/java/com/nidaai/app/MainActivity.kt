@@ -166,7 +166,9 @@ private fun WadehApp() {
     ) { granted ->
         if (granted) startVoice()
         else notice = "يلزم السماح باستخدام الميكروفون حتى تتمكن من النداء."
-    }    LaunchedEffect(Unit) {
+    }
+
+    LaunchedEffect(Unit) {
         if (sessionToken.isNotBlank()) {
             try {
                 profileName = WadehApi.currentUser(sessionToken)
