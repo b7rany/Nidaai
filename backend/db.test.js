@@ -53,6 +53,19 @@ test("PostgreSQL schema is valid, repeatable, and enforces E.164 phone numbers",
 
       await assert.rejects(
         client.query(
+          "INSERT INTO users (public_id, display_name, password_hash, account_role) VALUES ('000', 'حساب غير مصرح', 'test-hash', 'user')"
+        ),
+        error => error.code === "23514"
+      );
+      await assert.rejects(
+        client.query(
+          "INSERT INTO users (public_id, display_name, password_hash, account_role) VALUES ('12A', 'معرّف غير صالح', 'test-hash', 'user')"
+        ),
+        error => error.code === "23514"
+      );
+
+      await assert.rejects(
+        client.query(
           "INSERT INTO users (phone_e164, display_name, password_hash) VALUES ($1, $2, $3)",
           ["967700000002", "اختبار آخر", "test-hash"]
         ),
