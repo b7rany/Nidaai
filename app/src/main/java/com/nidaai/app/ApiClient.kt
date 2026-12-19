@@ -165,6 +165,13 @@ object WadehApi {
         )
     }
 
+    suspend fun recoveryQuestion(publicId: String): WadehSecurityQuestion {
+        val normalizedId = normalizeDigits(publicId.trim())
+        val result = request("GET", "/api/v2/auth/recovery-question?public_id=$normalizedId")
+        val question = result.getJSONObject("question")
+        return WadehSecurityQuestion(question.getString("id"), question.getString("label"))
+    }
+
     suspend fun recoverAccount(publicId: String, answer: String, newPassword: String) {
         request(
             "POST",
