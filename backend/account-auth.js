@@ -183,6 +183,22 @@ module.exports = {
     }
 
 
+    if (req.method === "PATCH" && path === "/api/v2/auth/profile") {
+      const user = await currentUser(req);
+      if (!user) return send(res, 401, { error: "يلزم تسجيل الدخول." });
+      const body = await readJson(req);
+      const displayName = typeof body?.display_name === "string" ? body.display_name.trim() : "";
+      if (displayName.length < 2 || displayName.length > 60) {
+        return send(res, 400, { error: "الاسم الظاهر يجب أن يكون من حرفين إلى 60 حرفاً." });
+      }
+      const updated = await pool.query(
+        "UPDATE users SET display_name = $1, updated_at = NOW() WHERE id = $2 AND is_active = TRUE RETURNING display_name, public_id",
+        [displayName, user.id]
+      );
+      if (!updated.rowCount) return send(res, 404, { error: "الحساب غير موجود أو موقوف." });
+      return send(res, 200, { user: updated.rows[0] });
+    }
+
     if (req.method === "POST" && path === "/api/v2/auth/recovery-setup") {
       const user = await currentUser(req);
       if (!user) return send(res, 401, { error: "يلزم تسجيل الدخول." });
