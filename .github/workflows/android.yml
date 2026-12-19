@@ -26,6 +26,8 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Check backend syntax
+        run: node --check backend/server.js
       - name: Test backend validation
         run: node --test backend/lib.test.js
       - name: Build debug APK
