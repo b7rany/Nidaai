@@ -6,6 +6,7 @@ const { Pool } = require("pg");
 const { validateChannel, validateChannelUpdate } = require("./lib");
 const { RtcTokenBuilder, RtcRole } = require("agora-token");
 const handleMembershipRoute = require("./memberships");
+const accountAuth = require("./account-auth");
 
 const PORT = Number(process.env.PORT || 10000);
 const ADMIN_API_KEY = process.env.ADMIN_API_KEY || "";
@@ -121,8 +122,10 @@ async function currentUser(req) {
   if (!match) return null;
   const tokenHash = crypto.createHash("sha256").update(match[1]).digest("hex");
   const result = await pool.query(
-    `SELECT u.id, u.phone_e164, u.display_name, u.account_role
+    `SELECT u.id, u.phone_e164, u.public_id, u.display_name, u.account_role,
+            COALESCE(d.enabled, FALSE) AS is_delegated
        FROM user_sessions s JOIN users u ON u.id = s.user_id
+       LEFT JOIN admin_delegation d ON d.id = 1
       WHERE s.token_hash = $1 AND s.revoked_at IS NULL AND s.expires_at > NOW()
         AND u.is_active = TRUE`,
     [tokenHash]
@@ -141,6 +144,9 @@ async function handle(req, res) {
       return send(res, 503, { status: "unavailable", service: "wadeh-api", database: "disconnected" });
     }
   }
+
+  const accountHandled = await accountAuth.handle({ req, res, url, pool, currentUser, send, readJson, makePasswordHash, checkPassword, createSession, authRateAllowed });
+  if (accountHandled) return;
 
   if (url.pathname === "/api/v1/auth/register" && req.method === "POST") {
     if (!authRateAllowed(req)) return send(res, 429, { error: "محاولات كثيرة. حاول بعد قليل." });
@@ -351,6 +357,7 @@ const server = http.createServer((req, res) => {
 
 async function start() {
   await pool.query(schema);
+  await accountAuth.bootstrap(pool, makePasswordHash);
   await pool.query("INSERT INTO channels (code, name, kind, visibility) VALUES ($1, $2, $3, $4) ON CONFLICT (code) DO NOTHING", ["101", "القناة العامة", "general", "public"]);
   server.listen(PORT, "0.0.0.0", () => {
     console.log(`Wadeh API listening on port ${PORT}`);
