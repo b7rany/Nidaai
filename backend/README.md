@@ -101,5 +101,7 @@ The initial administrator accounts are created only if their reserved IDs do not
 - `POST /api/v2/auth/recover` — `public_id`, `secret_answer`, `new_password`.
 - `POST /api/v2/auth/password` — authenticated `old_password`, `new_password`.
 - `GET /api/v2/admin/delegation` and `POST /api/v2/admin/delegation` — root-only enable/revoke operation.
+- `GET /api/v2/admin/users` and `PATCH /api/v2/admin/users/:publicId` — list, activate/deactivate, or rename ordinary accounts; IDs 000 and 999 are protected.
+- `GET /api/v2/admin/audit` — latest 200 administrative audit events.
 
 The mobile UI still needs to be migrated to API v2 before these account flows are available to end users. Do not consider the account rollout complete until the Render variables and owner-approved security questions are configured and the Android registration/login/recovery screens are tested.
