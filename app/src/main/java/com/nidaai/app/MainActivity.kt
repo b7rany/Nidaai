@@ -266,7 +266,7 @@ private fun WadehApp() {
                     selectedChannel = name; selectedCode = code; go(WadehPage.ChannelDetails)
                 })
                 WadehPage.Conversation -> ConversationScreen(sessionToken, selectedCode, selectedChannel, onBack = { go(WadehPage.Home) })
-                WadehPage.Statistics -> StatisticsScreen(onBack = { go(WadehPage.Home) })
+                WadehPage.Statistics -> StatisticsScreen(sessionToken, onBack = { go(WadehPage.Home) })
                 WadehPage.Members -> MembersScreen(sessionToken, selectedCode, selectedChannel, onBack = { go(WadehPage.ChannelDetails) })
                 WadehPage.Profile -> ProfileScreen(profileName, profileId, profileRole, onBack = { go(WadehPage.Home) }, onEdit = { go(WadehPage.EditProfile) }, onSettings = { go(WadehPage.Settings) }, onLogin = { go(WadehPage.Login) }, onAdmin = { go(WadehPage.Admin) }, onChangePassword = { go(WadehPage.ChangePassword) }, onRecoverySetup = { go(WadehPage.RecoverySetup) }, signedIn = signedIn, onLogout = {
                     scope.launch {
@@ -1520,18 +1520,49 @@ private fun ConversationScreen(token: String, channelCode: String, channelName: 
 }
 
 @Composable
-private fun StatisticsScreen(onBack: () -> Unit) {
+private fun StatisticsScreen(token: String, onBack: () -> Unit) {
+    var statistics by remember(token) { mutableStateOf<WadehStatistics?>(null) }
+    var loading by remember(token) { mutableStateOf(true) }
+    var error by remember(token) { mutableStateOf<String?>(null) }
+    var refreshKey by remember { mutableStateOf(0) }
+    LaunchedEffect(token, refreshKey) {
+        if (token.isBlank()) {
+            error = "سجّل الدخول لعرض الإحصائيات."
+            loading = false
+        } else {
+            loading = true
+            try {
+                statistics = WadehApi.statistics(token)
+                error = null
+            } catch (exception: Exception) {
+                error = exception.message ?: "تعذر تحميل الإحصائيات."
+            } finally {
+                loading = false
+            }
+        }
+    }
     ScreenShell("الإحصائيات", onBack) {
         Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            StatCard("النداءات", "—", Modifier.weight(1f))
-            StatCard("القنوات", "—", Modifier.weight(1f))
+        if (loading) {
+            CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            StatCard("مدة التحدث", "—", Modifier.weight(1f))
-            StatCard("المتواجدون", "—", Modifier.weight(1f))
+        if (!error.isNullOrBlank()) {
+            Text(error!!, color = Color(0xFFFFB4AB), fontSize = 12.sp)
+            OutlinedButton(onClick = { refreshKey++ }) { Text("إعادة المحاولة") }
         }
-        Text("ستُعرض الإحصائيات الحقيقية بعد ربط التطبيق بالخادم وخدمة الصوت.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 12.dp))
+        statistics?.let { stats ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                StatCard("الحسابات النشطة", stats.activeAccounts.toString(), Modifier.weight(1f))
+                StatCard("القنوات النشطة", stats.activeChannels.toString(), Modifier.weight(1f))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                StatCard("الرسائل", stats.totalMessages.toString(), Modifier.weight(1f))
+                StatCard("عضويات القنوات", stats.channelMemberships.toString(), Modifier.weight(1f))
+            }
+            Text("الأرقام أعلاه من قاعدة البيانات وتتحدث عند فتح الصفحة أو إعادة المحاولة.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 12.dp))
+            Text("إحصاءات النداءات ومدة الصوت والحضور المباشر ستظهر بعد إضافة تسجيل جلسات الصوت والحضور على الخادم.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp))
+            OutlinedButton(onClick = { refreshKey++ }, modifier = Modifier.fillMaxWidth()) { Text("تحديث الإحصائيات") }
+        }
     }
 }
 
