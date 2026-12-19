@@ -8,6 +8,7 @@ const { RtcTokenBuilder, RtcRole } = require("agora-token");
 const handleMembershipRoute = require("./memberships");
 const accountAuth = require("./account-auth");
 const handleMessageRoute = require("./messages");
+const handleChannelMemberRoute = require("./channel-members");
 
 const PORT = Number(process.env.PORT || 10000);
 const ADMIN_API_KEY = process.env.ADMIN_API_KEY || "";
@@ -295,6 +296,9 @@ async function handle(req, res) {
       return send(res, 503, { error: "تعذر تحميل القنوات حالياً." });
     }
   }
+
+  const channelMemberHandled = await handleChannelMemberRoute({ req, res, url, pool, currentUser, send, readJson });
+  if (channelMemberHandled) return;
 
   const membershipHandled = await handleMembershipRoute({ req, res, url, pool, currentUser, send, readJson });
   if (membershipHandled) return;
