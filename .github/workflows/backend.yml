@@ -41,4 +41,7 @@ jobs:
       - run: npm install
       - run: node --check server.js
       - run: node --check account-auth.js
+      - run: node --check memberships.js
+      - run: node --check messages.js
+      - run: node --check channel-members.js
       - run: node --test lib.test.js account-auth.test.js db.test.js
