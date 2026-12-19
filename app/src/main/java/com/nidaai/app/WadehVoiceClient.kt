@@ -44,6 +44,14 @@ class WadehVoiceClient(
             report("connection_lost")
         }
 
+        override fun onTokenPrivilegeWillExpire(token: String?) {
+            report("token_will_expire")
+        }
+
+        override fun onRequestToken() {
+            report("token_expired")
+        }
+
         override fun onConnectionStateChanged(state: Int, reason: Int) {
             if (state == Constants.CONNECTION_STATE_CONNECTED) {
                 report("connected")
@@ -87,6 +95,12 @@ class WadehVoiceClient(
             autoSubscribeVideo = false
         }
         return rtc.joinChannel(credentials.token, credentials.channelName, credentials.uid, options)
+    }
+
+    @Synchronized
+    fun renewToken(token: String): Int {
+        if (token.isBlank()) return -1
+        return engine?.renewToken(token) ?: -1
     }
 
     @Synchronized
