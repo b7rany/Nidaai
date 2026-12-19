@@ -1078,6 +1078,7 @@ private fun RecoverySetupScreen(
 private fun AdminScreen(token: String, role: String, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     var users by remember { mutableStateOf<List<WadehAdminUser>>(emptyList()) }
+    var auditEntries by remember { mutableStateOf<List<WadehAuditEntry>>(emptyList()) }
     var delegationEnabled by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
     var busyId by remember { mutableStateOf("") }
@@ -1087,6 +1088,7 @@ private fun AdminScreen(token: String, role: String, onBack: () -> Unit) {
         try {
             if (role == "root_admin") delegationEnabled = WadehApi.adminDelegationEnabled(token)
             users = WadehApi.adminUsers(token)
+            auditEntries = WadehApi.adminAudit(token)
             error = null
         } catch (exception: Exception) {
             error = exception.message ?: "تعذر تحميل بيانات الإدارة."
@@ -1154,6 +1156,30 @@ private fun AdminScreen(token: String, role: String, onBack: () -> Unit) {
             }
             if (!loading && users.none { it.accountRole == "user" }) {
                 Text("لا توجد حسابات مستخدمين حتى الآن.", color = Muted, fontSize = 12.sp)
+            }
+            Spacer(Modifier.height(18.dp))
+            Text("سجل التدقيق الإداري", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+            Text("آخر العمليات الإدارية المسجلة على الخادم", color = Muted, fontSize = 11.sp)
+            if (auditEntries.isEmpty() && !loading) {
+                Text("لا توجد عمليات مسجلة بعد.", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(vertical = 8.dp))
+            }
+            auditEntries.forEach { entry ->
+                val actionLabel = when (entry.action) {
+                    "user_account_updated" -> "تعديل حساب مستخدم"
+                    "supervisor_delegation_enabled" -> "منح صلاحيات المشرف"
+                    "supervisor_delegation_revoked" -> "سحب صلاحيات المشرف"
+                    "channel_created" -> "إنشاء قناة"
+                    "channel_updated" -> "تعديل قناة"
+                    else -> entry.action
+                }
+                Card(Modifier.fillMaxWidth().padding(vertical = 4.dp), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(12.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                        Text(actionLabel, color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("المنفذ: ${entry.actorName} • ${entry.actorPublicId}", color = Muted, fontSize = 11.sp)
+                        if (entry.targetPublicId.isNotBlank()) Text("المستهدف: ${entry.targetPublicId}", color = Muted, fontSize = 11.sp)
+                        Text(entry.createdAt, color = Muted, fontSize = 10.sp)
+                    }
+                }
             }
         }
     }
