@@ -271,6 +271,10 @@ async function handle(req, res) {
   if (req.method === "GET" && url.pathname === "/api/v1/stats") {
     const user = await currentUser(req);
     if (!user) return send(res, 401, { error: "يلزم تسجيل الدخول لعرض الإحصائيات." });
+    await pool.query(
+      "UPDATE voice_sessions s SET ended_at = p.last_seen_at, duration_seconds = GREATEST(0, FLOOR(EXTRACT(EPOCH FROM (p.last_seen_at - s.started_at)))::int) FROM voice_presence p WHERE s.user_id = p.user_id AND s.channel_id = p.channel_id AND s.ended_at IS NULL AND p.last_seen_at <= NOW() - INTERVAL '45 seconds'"
+    );
+    await pool.query("DELETE FROM voice_presence WHERE last_seen_at <= NOW() - INTERVAL '45 seconds'");
     const result = await pool.query(
       `SELECT
          (SELECT COUNT(*)::int FROM users WHERE public_id IS NOT NULL AND is_active = TRUE) AS active_accounts,
