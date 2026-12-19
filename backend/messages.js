@@ -48,12 +48,36 @@ module.exports = async function handleMessageRoute({ req, res, url, pool, curren
       send(res, 400, { error: "يجب أن تكون الرسالة بين حرف واحد و2000 حرف." });
       return true;
     }
-    const result = await pool.query(
-      `INSERT INTO channel_messages (channel_id, user_id, body)
-       VALUES ($1, $2, $3)
-       RETURNING id, body, created_at`,
-      [channel.rows[0].id, user.id, message]
-    );
+    const client = await pool.connect();
+    let result;
+    try {
+      await client.query("BEGIN");
+      result = await client.query(
+        `INSERT INTO channel_messages (channel_id, user_id, body)
+         VALUES ($1, $2, $3)
+         RETURNING id, body, created_at`,
+        [channel.rows[0].id, user.id, message]
+      );
+      await client.query(
+        "INSERT INTO user_activity (user_id, event_type, channel_code) VALUES ($1, 'message_sent', $2)",
+        [user.id, match[1]]
+      );
+      await client.query(
+        `INSERT INTO user_notifications (user_id, notification_type, title, body)
+         SELECT m.user_id, 'channel_message', 'رسالة جديدة في ' || c.name, $2
+           FROM channel_members m
+           JOIN channels c ON c.id = m.channel_id
+          WHERE m.channel_id = $1 AND m.user_id <> $3
+            AND EXISTS (SELECT 1 FROM users u WHERE u.id = m.user_id AND u.is_active = TRUE)`,
+        [channel.rows[0].id, user.display_name + ": " + message.slice(0, 350), user.id]
+      );
+      await client.query("COMMIT");
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
     send(res, 201, {
       message: {
         ...result.rows[0],
