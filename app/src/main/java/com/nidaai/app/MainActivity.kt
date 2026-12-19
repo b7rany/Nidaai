@@ -3,6 +3,12 @@ package com.nidaai.app
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -22,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -50,9 +57,9 @@ class MainActivity : ComponentActivity() {
         setContent {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 MaterialTheme(colorScheme = darkColorScheme(
-                    primary = Blue, secondary = Color(0xFF27E900), background = Night, surface = Panel,
+                    primary = Blue, secondary = Mint, background = Night, surface = Panel,
                     onPrimary = Color.White, onSecondary = Color.White, onBackground = Color.White, onSurface = Color.White
-                )) { WadehApp() }
+                ), typography = Typography(defaultFontFamily = FontFamily.SansSerif)) { WadehApp() }
             }
         }
     }
@@ -147,6 +154,8 @@ private fun HomeScreen(
     onTransmit: () -> Unit,
     onChannels: () -> Unit
 ) {
+    val pulseTransition = rememberInfiniteTransition(label = "call-button-pulse")
+    val pulse = pulseTransition.animateFloat(initialValue = 1f, targetValue = 1.035f, animationSpec = infiniteRepeatable(animation = tween(950, easing = FastOutSlowInEasing), repeatMode = RepeatMode.Reverse), label = "call-button-scale")
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val compact = maxHeight < 700.dp || maxWidth < 360.dp
         val horizontalPadding = if (maxWidth < 360.dp) 10.dp else 14.dp
@@ -255,7 +264,7 @@ private fun HomeScreen(
             Spacer(Modifier.height(if (compact) 8.dp else 12.dp))
 
             Box(
-                Modifier.size(buttonSize).clip(CircleShape)
+                Modifier.size(buttonSize).graphicsLayer { scaleX = if (active) pulse.value else 1f; scaleY = if (active) pulse.value else 1f }.clip(CircleShape)
                     .background(Brush.radialGradient(listOf(Color(0xFF20B9FF), Color(0xFF064BBA), Color(0xFF03143B))))
                     .clickable(onClick = onTransmit)
                     .padding(if (compact) 10.dp else 13.dp),
