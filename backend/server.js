@@ -126,13 +126,6 @@ async function currentUser(req) {
   return result.rows[0] || null;
 }
 
-async function adminAuthorized(req) {
-  const user = await currentUser(req);
-  if (!user) return false;
-  if (user.public_id === "000" && user.account_role === "root_admin") return true;
-  return user.public_id === "999" && user.account_role === "supervisor" && user.is_delegated === true;
-}
-
 async function handle(req, res) {
   const url = new URL(req.url, "http://localhost");
 
