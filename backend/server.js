@@ -212,7 +212,7 @@ async function handle(req, res) {
     const phone = String(body.phone_e164 || "").trim();
     const displayName = typeof body.display_name === "string" ? body.display_name.trim() : "";
     const password = typeof body.password === "string" ? body.password : "";
-    if (!/^\\+[1-9][0-9]{7,14}$/.test(phone) || displayName.length < 2 || displayName.length > 60 || password.length < 10 || password.length > 128) {
+    if (!(phone.startsWith("+") && /^[1-9][0-9]{7,14}$/.test(phone.slice(1))) || displayName.length < 2 || displayName.length > 60 || password.length < 10 || password.length > 128) {
       return send(res, 400, { error: "تحقق من رقم الهاتف والاسم وكلمة المرور (10 أحرف على الأقل)." });
     }
     const passwordHash = await makePasswordHash(password);
@@ -241,7 +241,7 @@ async function handle(req, res) {
     if (!body || typeof body !== "object" || Array.isArray(body)) return send(res, 400, { error: "بيانات الطلب غير صحيحة." });
     const phone = String(body.phone_e164 || "").trim();
     const password = typeof body.password === "string" ? body.password : "";
-    if (!/^\\+[1-9][0-9]{7,14}$/.test(phone) || password.length < 1 || password.length > 128) {
+    if (!(phone.startsWith("+") && /^[1-9][0-9]{7,14}$/.test(phone.slice(1))) || password.length < 1 || password.length > 128) {
       return send(res, 400, { error: "رقم الهاتف أو كلمة المرور غير صحيحة." });
     }
     const found = await pool.query(
