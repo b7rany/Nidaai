@@ -1774,14 +1774,17 @@ private fun ActivityScreen(token: String, onBack: () -> Unit) {
     var error by remember(token) { mutableStateOf<String?>(null) }
     var refresh by remember { mutableStateOf(0) }
     LaunchedEffect(token, refresh) {
-        loading = true
-        try {
-            entries = WadehApi.activity(token)
-            error = null
-        } catch (exception: Exception) {
-            error = exception.message ?: "تعذر تحميل سجل النشاط."
-        } finally {
-            loading = false
+        while (true) {
+            loading = true
+            try {
+                entries = WadehApi.activity(token)
+                error = null
+            } catch (exception: Exception) {
+                error = exception.message ?: "تعذر تحميل سجل النشاط."
+            } finally {
+                loading = false
+            }
+            delay(15000)
         }
     }
     ScreenShell("سجل النشاط", onBack) {
