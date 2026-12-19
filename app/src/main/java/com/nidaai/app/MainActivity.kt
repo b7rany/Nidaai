@@ -75,7 +75,7 @@ private fun WadehApp() {
     var notice by remember { mutableStateOf("التصميم جاهز للربط بالخدمة الصوتية") }
 
     val go: (WadehPage) -> Unit = { page = it }
-    Surface(Modifier.fillMaxSize(), color = if (darkMode) Night else Color(0xFFE8EFEA)) {
+    Surface(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing), color = if (darkMode) Night else Color(0xFFE8EFEA)) {
         Column(Modifier.fillMaxSize()) {
             when (page) {
                 WadehPage.Home -> HomeScreen(isTransmitting, notice, selectedChannel, selectedCode, onTransmit = {
