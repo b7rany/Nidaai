@@ -124,6 +124,59 @@ module.exports = async function handleMembershipRoute({ req, res, url, pool, cur
     return true;
   }
 
+  const leaveMatch = path.match(/^\/api\/v1\/channels\/([0-9]{3})\/leave$/);
+  if (req.method === "POST" && leaveMatch) {
+    const user = await currentUser(req);
+    if (!authenticated(user)) {
+      send(res, 401, { error: "يلزم تسجيل الدخول." });
+      return true;
+    }
+    const membership = await pool.query(
+      `SELECT c.id, c.name, c.owner_id, m.role
+         FROM channels c
+         JOIN channel_members m ON m.channel_id = c.id
+        WHERE c.code = $1 AND c.is_active = TRUE AND m.user_id = $2`,
+      [leaveMatch[1], user.id]
+    );
+    if (!membership.rowCount) {
+      send(res, 404, { error: "أنت لست عضواً في هذه القناة." });
+      return true;
+    }
+    const channel = membership.rows[0];
+    if (channel.role === "owner") {
+      send(res, 409, { error: "لا يمكن لمالك القناة مغادرتها قبل نقل الملكية أو إغلاق القناة." });
+      return true;
+    }
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query("DELETE FROM channel_members WHERE channel_id = $1 AND user_id = $2", [channel.id, user.id]);
+      await client.query(
+        "UPDATE voice_sessions SET ended_at = NOW(), duration_seconds = GREATEST(0, FLOOR(EXTRACT(EPOCH FROM (NOW() - started_at)))::int) WHERE user_id = $1 AND channel_id = $2 AND ended_at IS NULL",
+        [user.id, channel.id]
+      );
+      await client.query("DELETE FROM voice_presence WHERE user_id = $1 AND channel_id = $2", [user.id, channel.id]);
+      await client.query(
+        "INSERT INTO user_activity (user_id, event_type, channel_code) VALUES ($1, 'channel_left', $2)",
+        [user.id, leaveMatch[1]]
+      );
+      if (channel.owner_id && channel.owner_id !== user.id) {
+        await client.query(
+          "INSERT INTO user_notifications (user_id, notification_type, title, body) VALUES ($1, 'channel_member_left', 'غادر عضو قناتك', $2)",
+          [channel.owner_id, user.display_name + " غادر " + channel.name]
+        );
+      }
+      await client.query("COMMIT");
+      send(res, 200, { status: "left", channel_code: leaveMatch[1] });
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+    return true;
+  }
+
   const invitationMatch = path.match(/^\/api\/v1\/channels\/([0-9]{3})\/invitations$/);
   if (req.method === "POST" && invitationMatch) {
     const user = await currentUser(req);
