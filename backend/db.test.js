@@ -20,6 +20,30 @@ test("PostgreSQL schema is valid, repeatable, and enforces E.164 phone numbers",
       );
       assert.ok(valid.rows[0].id);
 
+      await client.query(
+        "INSERT INTO channels (code, name, kind, visibility) VALUES ('101', 'القناة العامة', 'general', 'public') ON CONFLICT (code) DO NOTHING"
+      );
+      const membership = await client.query(
+        `INSERT INTO channel_members (channel_id, user_id, role)
+           SELECT id, $1, 'member'
+             FROM channels
+            WHERE code = '101' AND is_active = TRUE AND visibility = 'public'
+           ON CONFLICT (channel_id, user_id) DO NOTHING
+           RETURNING user_id`,
+        [valid.rows[0].id]
+      );
+      assert.equal(membership.rowCount, 1, "new users can join the default public channel");
+      const duplicateMembership = await client.query(
+        `INSERT INTO channel_members (channel_id, user_id, role)
+           SELECT id, $1, 'member'
+             FROM channels
+            WHERE code = '101' AND is_active = TRUE AND visibility = 'public'
+           ON CONFLICT (channel_id, user_id) DO NOTHING
+           RETURNING user_id`,
+        [valid.rows[0].id]
+      );
+      assert.equal(duplicateMembership.rowCount, 0, "default channel membership is idempotent");
+
       await assert.rejects(
         client.query(
           "INSERT INTO users (phone_e164, display_name, password_hash) VALUES ($1, $2, $3)",
