@@ -213,6 +213,21 @@ module.exports = {
       return send(res, 200, { status: "password_changed" });
     }
 
+    if (req.method === "GET" && path === "/api/v2/auth/recovery-question") {
+      if (!authRateAllowed(req)) return send(res, 429, { error: "محاولات كثيرة. حاول بعد قليل." });
+      const publicId = String(url.searchParams.get("public_id") || "").trim();
+      if (!/^[0-9]{3}$/.test(publicId)) {
+        return send(res, 400, { error: "أدخل معرّفاً صحيحاً من ثلاثة أرقام." });
+      }
+      const found = await pool.query(
+        "SELECT secret_question_id FROM users WHERE public_id = $1 AND is_active = TRUE",
+        [publicId]
+      );
+      const question = configuredQuestions().find(item => item.id === found.rows[0]?.secret_question_id);
+      if (!question) return send(res, 404, { error: "لا تتوفر بيانات استعادة لهذا الحساب." });
+      return send(res, 200, { question: { id: question.id, label: question.label } });
+    }
+
     if (req.method === "POST" && path === "/api/v2/auth/recover") {
       if (!authRateAllowed(req)) return send(res, 429, { error: "محاولات كثيرة. حاول بعد قليل." });
       const body = await readJson(req);
