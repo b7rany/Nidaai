@@ -903,7 +903,7 @@ private fun AccountScreen(
                 } else {
                     OutlinedTextField(publicId, { value -> if (value.all(Char::isDigit) && value.length <= 3) publicId = value }, Modifier.fillMaxWidth(), label = { Text("معرّف الحساب (3 أرقام)") }, singleLine = true)
                 }
-                OutlinedTextField(password, { value -> if (value.all(Char::isDigit) && value.length <= 10) password = value }, Modifier.fillMaxWidth(), label = { Text(if (register) "كلمة المرور الرقمية" else "كلمة المرور") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
+                OutlinedTextField(password, { value -> if (register) { if (value.all(Char::isDigit) && value.length <= 10) password = value } else if (value.length <= 128) password = value }, Modifier.fillMaxWidth(), label = { Text(if (register) "كلمة المرور الرقمية" else "كلمة المرور") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
                 if (register) {
                     Text("اختر سؤالاً سرياً وأدخل إجابة تتذكرها لاستعادة الحساب.", color = Color(0xFF68757A), fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
                     if (questions.isEmpty()) {
@@ -925,7 +925,7 @@ private fun AccountScreen(
                 Button(
                     onClick = { onSubmit(name, publicId, password, selectedQuestion, answer) },
                     Modifier.fillMaxWidth(),
-                    enabled = !busy && password.length in 4..10 && (if (register) name.trim().length >= 2 && selectedQuestion.isNotBlank() && answer.trim().length >= 2 && questions.isNotEmpty() else publicId.length == 3)
+                    enabled = !busy && (if (register) password.length in 4..10 && name.trim().length >= 2 && selectedQuestion.isNotBlank() && answer.trim().length >= 2 && questions.isNotEmpty() else publicId.length == 3 && password.isNotBlank())
                 ) { Text(if (busy) "جارٍ الاتصال..." else if (register) "إنشاء الحساب" else "دخول") }
                 TextButton(onClick = onSwitch, Modifier.align(Alignment.CenterHorizontally)) { Text(if (register) "لدي حساب بالفعل" else "إنشاء حساب جديد") }
             }
