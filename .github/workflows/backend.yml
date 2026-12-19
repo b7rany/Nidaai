@@ -14,6 +14,22 @@ on:
 jobs:
   backend:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: wadeh_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d wadeh_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/wadeh_test
     defaults:
       run:
         working-directory: backend
@@ -25,4 +41,4 @@ jobs:
       - run: npm install
       - run: node --check server.js
       - run: node --check account-auth.js
-      - run: node --test lib.test.js account-auth.test.js
+      - run: node --test lib.test.js account-auth.test.js db.test.js
