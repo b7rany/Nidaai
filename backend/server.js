@@ -4,6 +4,7 @@ const { promisify } = require("node:util");
 const scrypt = promisify(crypto.scrypt);
 const { Pool } = require("pg");
 const { validateChannel, validateChannelUpdate } = require("./lib");
+const { RtcTokenBuilder, RtcRole } = require("agora-token");
 const handleMembershipRoute = require("./memberships");
 
 const PORT = Number(process.env.PORT || 10000);
@@ -200,6 +201,58 @@ async function handle(req, res) {
     const tokenHash = crypto.createHash("sha256").update(match[1]).digest("hex");
     await pool.query("UPDATE user_sessions SET revoked_at = NOW() WHERE token_hash = $1 AND revoked_at IS NULL", [tokenHash]);
     return send(res, 200, { status: "logged_out" });
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/v1/rtc/token") {
+    const user = await currentUser(req);
+    if (!user) return send(res, 401, { error: "يلزم تسجيل الدخول." });
+
+    const appId = String(process.env.AGORA_APP_ID || "").trim();
+    const appCertificate = String(process.env.AGORA_APP_CERTIFICATE || "").trim();
+    if (!appId || !appCertificate) {
+      return send(res, 503, { error: "خدمة الصوت لم تُفعّل على الخادم بعد." });
+    }
+
+    const body = await readJson(req);
+    const code = String(body?.channel_code || "").trim();
+    if (!/^[0-9]{3}$/.test(code)) {
+      return send(res, 400, { error: "رقم القناة غير صحيح." });
+    }
+
+    const access = await pool.query(
+      `SELECT c.code
+         FROM channels c
+         JOIN channel_members m ON m.channel_id = c.id
+        WHERE c.code = $1 AND c.is_active = TRUE AND m.user_id = $2`,
+      [code, user.id]
+    );
+    if (!access.rowCount) {
+      return send(res, 403, { error: "يجب الانضمام إلى القناة قبل بدء النداء." });
+    }
+
+    const uid = Number(user.id);
+    if (!Number.isSafeInteger(uid) || uid < 1 || uid > 4294967295) {
+      return send(res, 503, { error: "تعذر تخصيص معرّف صوتي للحساب." });
+    }
+
+    const channelName = `wadeh-${code}`;
+    const expiresIn = 3600;
+    const rtcToken = RtcTokenBuilder.buildTokenWithUid(
+      appId,
+      appCertificate,
+      channelName,
+      uid,
+      RtcRole.PUBLISHER,
+      expiresIn,
+      expiresIn
+    );
+    return send(res, 200, {
+      app_id: appId,
+      channel_name: channelName,
+      uid,
+      token: rtcToken,
+      expires_in: expiresIn
+    });
   }
 
   if (req.method === "GET" && url.pathname === "/api/v1/channels") {
