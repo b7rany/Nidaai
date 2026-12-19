@@ -154,8 +154,10 @@ private fun WadehApp() {
                             "participant_joined" -> notice = "انضم مشارك جديد إلى القناة."
                             "participant_left" -> notice = "غادر أحد المشاركين القناة."
                             else -> if (event.startsWith("error:")) {
+                                scope.launch { try { WadehApi.voicePresence(connectingToken, connectingCode, "leave") } catch (_: Exception) { } }
                                 voiceJoined = false
                                 voiceConnecting = false
+                                activeVoiceCode = ""
                                 isTransmitting = false
                                 notice = "تعذر الاتصال الصوتي (" + event.substringAfter(':') + ")."
                             }
