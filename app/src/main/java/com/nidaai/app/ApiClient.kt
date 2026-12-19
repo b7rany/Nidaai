@@ -119,7 +119,7 @@ object WadehApi {
     ): WadehAccountResult {
         val body = JSONObject()
             .put("display_name", displayName.trim())
-            .put("password", password)
+            .put("password", normalizeDigits(password))
             .put("secret_question_id", questionId)
             .put("secret_answer", answer.trim())
         val result = request("POST", "/api/v2/auth/register", body)
@@ -151,7 +151,7 @@ object WadehApi {
             JSONObject()
                 .put("public_id", normalizeDigits(publicId.trim()))
                 .put("secret_answer", answer.trim())
-                .put("new_password", newPassword)
+                .put("new_password", normalizeDigits(newPassword))
         )
     }
 
