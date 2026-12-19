@@ -314,7 +314,7 @@ private fun WadehApp() {
                             }
                         }
                     })
-                WadehPage.Invite -> InviteScreen(selectedChannel, selectedCode, onBack = { go(WadehPage.ChannelDetails) })
+                WadehPage.Invite -> InviteScreen(sessionToken, selectedChannel, selectedCode, onBack = { go(WadehPage.ChannelDetails) })
                 WadehPage.ChannelDetails -> ChannelDetailsScreen(selectedChannel, selectedCode, onBack = { go(WadehPage.Channels) },
                     onMembers = { go(WadehPage.Members) }, onInvite = { go(WadehPage.Invite) }, onManage = { go(WadehPage.ManageChannel) })
                 WadehPage.EditProfile -> EditProfileScreen(profileName, onBack = { go(WadehPage.Profile) }, onSave = { profileName = it; go(WadehPage.Profile) })
@@ -746,19 +746,48 @@ private fun CreateChannelScreen(name: String, type: String, onName: (String) -> 
 }
 
 @Composable
-private fun InviteScreen(channel: String, code: String, onBack: () -> Unit) {
+private fun InviteScreen(token: String, channel: String, code: String, onBack: () -> Unit) {
+    var invitation by remember(code) { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
     ScreenShell("دعوة إلى القناة", onBack) {
         Spacer(Modifier.height(18.dp))
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Paper), shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.fillMaxWidth().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(Icons.Default.QrCode2, null, tint = Blue, modifier = Modifier.size(88.dp))
+                Icon(Icons.Default.QrCode2, null, tint = Blue, modifier = Modifier.size(72.dp))
                 Text(channel, color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Black)
                 Text("رقم القناة: $code", color = Ink, fontSize = 16.sp)
-                Spacer(Modifier.height(18.dp))
-                Text("رابط الدعوة سيُنشأ من الخادم بعد تفعيل صلاحيات مالك القناة.", color = Color(0xFF667078), textAlign = TextAlign.Center, fontSize = 12.sp)
+                Spacer(Modifier.height(12.dp))
+                Text("أنشئ رمز دعوة صالحاً لمدة 24 ساعة وبحد أقصى 10 استخدامات.", color = Color(0xFF667078), textAlign = TextAlign.Center, fontSize = 12.sp)
+                if (invitation.isNotBlank()) {
+                    Spacer(Modifier.height(14.dp))
+                    Text("رمز الدعوة — انسخه وشاركه مع الأعضاء:", color = Ink, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Text(invitation, color = Blue, fontSize = 13.sp, textAlign = TextAlign.Center)
+                    Text("احتفظ بالرمز؛ لن يُعرض مرة أخرى بعد مغادرة هذه الشاشة.", color = Color(0xFF667078), fontSize = 10.sp, textAlign = TextAlign.Center)
+                }
+                error?.let { Text(it, color = Color(0xFFB3261E), fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp)) }
                 Spacer(Modifier.height(14.dp))
-                OutlinedButton(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.Link, null); Spacer(Modifier.width(8.dp)); Text("إنشاء رابط دعوة — قريباً") }
-                OutlinedButton(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.QrCode, null); Spacer(Modifier.width(8.dp)); Text("عرض رمز QR — قريباً") }
+                Button(
+                    onClick = {
+                        busy = true
+                        error = null
+                        scope.launch {
+                            try {
+                                invitation = WadehApi.createChannelInvitation(token, code)
+                            } catch (exception: Exception) {
+                                error = exception.message ?: "تعذر إنشاء رمز الدعوة."
+                            } finally {
+                                busy = false
+                            }
+                        }
+                    },
+                    enabled = token.isNotBlank() && !busy,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = Blue)
+                ) {
+                    Text(if (busy) "جارٍ إنشاء الدعوة..." else if (invitation.isBlank()) "إنشاء رمز دعوة" else "إنشاء رمز جديد")
+                }
             }
         }
     }
