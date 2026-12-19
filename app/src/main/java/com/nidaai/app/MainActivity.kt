@@ -72,7 +72,6 @@ private fun WadehApp() {
     var selectedCode by remember { mutableStateOf("101") }
     var channelType by remember { mutableStateOf("عامة") }
     var isTransmitting by remember { mutableStateOf(false) }
-    var darkMode by remember { mutableStateOf(true) }
     var notifications by remember { mutableStateOf(true) }
     var speaker by remember { mutableStateOf(true) }
     var channelName by remember { mutableStateOf("") }
@@ -82,7 +81,7 @@ private fun WadehApp() {
     var notice by remember { mutableStateOf("التصميم جاهز للربط بالخدمة الصوتية") }
 
     val go: (WadehPage) -> Unit = { page = it }
-    Surface(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing), color = if (darkMode) Night else Color(0xFFE8EFEA)) {
+    Surface(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing), color = Night) {
         Column(Modifier.fillMaxSize()) {
             when (page) {
                 WadehPage.Home -> HomeScreen(isTransmitting, notice, selectedChannel, selectedCode, onTransmit = {
@@ -96,8 +95,8 @@ private fun WadehApp() {
                 WadehPage.Statistics -> StatisticsScreen(onBack = { go(WadehPage.Home) })
                 WadehPage.Members -> MembersScreen(selectedChannel, onBack = { go(WadehPage.Home) })
                 WadehPage.Profile -> ProfileScreen(profileName, onBack = { go(WadehPage.Home) }, onEdit = { go(WadehPage.EditProfile) }, onSettings = { go(WadehPage.Settings) }, onLogin = { go(WadehPage.Login) }, signedIn = signedIn, onActivity = { go(WadehPage.Activity) }, onNotifications = { go(WadehPage.Notifications) })
-                WadehPage.Settings -> SettingsScreen(darkMode, notifications, speaker, onBack = { go(WadehPage.Home) },
-                    onDark = { darkMode = it }, onNotifications = { notifications = it }, onSpeaker = { speaker = it }, onAudio = { go(WadehPage.AudioSettings) }, onHelp = { go(WadehPage.Help) }, onAbout = { go(WadehPage.About) })
+                WadehPage.Settings -> SettingsScreen(notifications, speaker, onBack = { go(WadehPage.Home) },
+                    onNotifications = { notifications = it }, onSpeaker = { speaker = it }, onAudio = { go(WadehPage.AudioSettings) }, onHelp = { go(WadehPage.Help) }, onAbout = { go(WadehPage.About) })
                 WadehPage.AudioSettings -> AudioSettingsScreen(speaker, onBack = { go(WadehPage.Settings) }, onSpeaker = { speaker = it })
                 WadehPage.About -> AboutScreen(onBack = { go(WadehPage.Settings) })
                 WadehPage.CreateChannel -> CreateChannelScreen(channelName, channelType, onName = { channelName = it }, onType = { channelType = it },
@@ -520,11 +519,11 @@ private fun EditProfileScreen(current: String, onBack: () -> Unit, onSave: (Stri
 }
 
 @Composable
-private fun SettingsScreen(dark: Boolean, notifications: Boolean, speaker: Boolean, onBack: () -> Unit, onDark: (Boolean) -> Unit, onNotifications: (Boolean) -> Unit, onSpeaker: (Boolean) -> Unit, onAudio: () -> Unit, onHelp: () -> Unit, onAbout: () -> Unit) {
+private fun SettingsScreen(notifications: Boolean, speaker: Boolean, onBack: () -> Unit, onNotifications: (Boolean) -> Unit, onSpeaker: (Boolean) -> Unit, onAudio: () -> Unit, onHelp: () -> Unit, onAbout: () -> Unit) {
     ScreenShell("الإعدادات", onBack) {
         Spacer(Modifier.height(12.dp))
-        SettingSwitch("الوضع الداكن", "المظهر الليلي للتطبيق", Icons.Default.DarkMode, dark, onDark)
-        SettingSwitch("الإشعارات", "تنبيهات القنوات والدعوات", Icons.Default.Notifications, notifications, onNotifications)
+        SettingInfoRow("المظهر", "الواجهة الزرقاء الليلية المعتمدة", Icons.Default.DarkMode)
+        SettingSwitch("الإشعارات", "تفضيل التنبيهات — يتطلب تفعيل خدمة الإشعارات", Icons.Default.Notifications, notifications, onNotifications)
         SettingSwitch("مكبر الصوت", "تفضيل تشغيل الصوت عبر مكبر الجهاز", Icons.Default.VolumeUp, speaker, onSpeaker)
         ActionRow("الصوت والنداء", "إعدادات الميكروفون ومكبر الصوت", Icons.Default.GraphicEq, onAudio)
         SettingInfoRow("اللغة", "العربية — اللغة المتاحة حالياً", Icons.Default.Language)
@@ -555,8 +554,8 @@ private fun AudioSettingsScreen(speaker: Boolean, onBack: () -> Unit, onSpeaker:
         }
         Spacer(Modifier.height(14.dp))
         SettingSwitch("مكبر الصوت", "تفضيل إخراج الصوت عبر مكبر الجهاز", Icons.Default.VolumeUp, speaker, onSpeaker)
-        ActionRow("الميكروفون", "يتطلب إذن التسجيل وربط خدمة الصوت", Icons.Default.Mic) {}
-        ActionRow("اختبار الاتصال", "سيصبح متاحاً بعد إعداد مزود الصوت", Icons.Default.GraphicEq) {}
+        SettingInfoRow("الميكروفون", "يتطلب إذن التسجيل وربط خدمة الصوت", Icons.Default.Mic)
+        SettingInfoRow("اختبار الاتصال", "سيصبح متاحاً بعد إعداد مزود الصوت", Icons.Default.GraphicEq)
         Text("لن نعرض مؤشرات اتصال أو جودة صوت وهمية؛ ستظهر القيم الحقيقية عند تشغيل الخدمة.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
     }
 }
@@ -571,7 +570,7 @@ private fun SettingInfoRow(title: String, subtitle: String, icon: androidx.compo
                 Text(title, color = Color.White, fontWeight = FontWeight.Bold)
                 Text(subtitle, color = Muted, fontSize = 10.sp)
             }
-            Icon(Icons.Default.CheckCircle, null, tint = Mint, modifier = Modifier.size(18.dp))
+            Icon(Icons.Default.Info, null, tint = Muted, modifier = Modifier.size(18.dp))
         }
     }
 }
