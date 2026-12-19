@@ -51,6 +51,13 @@ test("PostgreSQL schema is valid, repeatable, and enforces E.164 phone numbers",
       );
       assert.equal(duplicateMembership.rowCount, 0, "default channel membership is idempotent");
 
+      const channel = await client.query("SELECT id FROM channels WHERE code = '101'");
+      const message = await client.query(
+        "INSERT INTO channel_messages (channel_id, user_id, body) VALUES ($1, $2, $3) RETURNING body",
+        [channel.rows[0].id, valid.rows[0].id, "اختبار المحادثة"]
+      );
+      assert.equal(message.rows[0].body, "اختبار المحادثة", "channel messages persist with their channel membership");
+
       await client.query("SAVEPOINT invalid_reserved_id");
       await assert.rejects(
         client.query(
