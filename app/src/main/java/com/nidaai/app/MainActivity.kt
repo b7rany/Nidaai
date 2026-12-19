@@ -9,6 +9,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -123,71 +125,127 @@ private fun Header(title: String, onBack: (() -> Unit)? = null, trailing: (@Comp
         if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, null, tint = Mint) }
         Column(Modifier.weight(1f)) {
             Text(title, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
-            Text("واضح • إذا نادى أحد، الكل يسمع ويستجيب!", color = Muted, fontSize = 10.sp)
-        }
-        if (trailing != null) trailing()
-    }
-}
-
-@Composable
+            Text("واضح • إذا نادى أحد، الكل يسمع@Composable
 private fun HomeScreen(active: Boolean, notice: String, channel: String, code: String, onTransmit: () -> Unit, onChannels: () -> Unit) {
-    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF031B55), Color(0xFF006BE8), Color(0xFF02194D)))).padding(horizontal = 14.dp)) {
-        Header("واضح")
-        Text("إذا نادى أحد، الكل يسمع ويستجيب!", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp))
-        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                Card(Modifier.weight(1f).height(112.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF05285F)), shape = RoundedCornerShape(14.dp), border = BorderStroke(2.dp, Mint)) {
-                    Column(Modifier.fillMaxSize().padding(7.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.Bottom) {
-                            repeat(5) { i -> Box(Modifier.width(7.dp).height((12 + i * 7).dp).clip(RoundedCornerShape(2.dp)).background(Mint)) }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val compact = maxHeight < 700.dp || maxWidth < 360.dp
+        val horizontalPadding = if (maxWidth < 360.dp) 10.dp else 14.dp
+        val tileHeight = if (compact) 88.dp else 108.dp
+        val buttonSize = minOf(maxWidth * 0.66f, if (compact) maxHeight * 0.29f else maxHeight * 0.34f)
+            .coerceIn(164.dp, 244.dp)
+        val titleSize = if (maxWidth < 360.dp) 11.sp else 13.sp
+
+        Column(
+            Modifier
+                .fillMaxSize()
+                .background(Brush.verticalGradient(listOf(Color(0xFF031B55), Color(0xFF006BE8), Color(0xFF02194D))))
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = horizontalPadding),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Header("واضح")
+            Text(
+                "إذا نادى أحد، الكل يسمع ويستجيب!",
+                color = Color.White,
+                fontSize = titleSize,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(bottom = if (compact) 8.dp else 12.dp)
+            )
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Card(
+                        Modifier.weight(1f).height(tileHeight),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF05285F)),
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(2.dp, Mint)
+                    ) {
+                        Column(Modifier.fillMaxSize().padding(5.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.Bottom) {
+                                repeat(5) { i -> Box(Modifier.width(6.dp).height((10 + i * 6).dp).clip(RoundedCornerShape(2.dp)).background(Mint)) }
+                            }
+                            Text("98%", color = Mint, fontSize = if (compact) 18.sp else 21.sp, fontWeight = FontWeight.Black)
+                            Text("قوة الإشارة", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                         }
-                        Text("98%", color = Mint, fontSize = 22.sp, fontWeight = FontWeight.Black)
-                        Text("قوة الإشارة", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
-                }
-                Card(Modifier.weight(1f).height(112.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF05285F)), shape = RoundedCornerShape(14.dp), border = BorderStroke(2.dp, Blue)) {
-                    Column(Modifier.fillMaxSize().padding(7.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                        Icon(Icons.Default.Groups, null, tint = Red, modifier = Modifier.size(28.dp))
-                        Text("24", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
-                        Text("المتواجدون", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Card(
+                        Modifier.weight(1f).height(tileHeight),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF05285F)),
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(2.dp, Blue)
+                    ) {
+                        Column(Modifier.fillMaxSize().padding(5.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                            Icon(Icons.Default.Groups, null, tint = Red, modifier = Modifier.size(if (compact) 23.dp else 27.dp))
+                            Text("24", color = Color.White, fontSize = if (compact) 18.sp else 21.sp, fontWeight = FontWeight.Black)
+                            Text("المتواجدون", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        }
                     }
-                }
-                Card(Modifier.weight(1f).height(112.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF05285F)), shape = RoundedCornerShape(14.dp), border = BorderStroke(2.dp, Blue)) {
-                    Column(Modifier.fillMaxSize().padding(7.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                        Icon(Icons.Default.VolumeUp, null, tint = Color.White, modifier = Modifier.size(25.dp))
-                        Text("85%", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
-                        Text("وضوح الصوت", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Card(
+                        Modifier.weight(1f).height(tileHeight),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF05285F)),
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(2.dp, Blue)
+                    ) {
+                        Column(Modifier.fillMaxSize().padding(5.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                            Icon(Icons.Default.VolumeUp, null, tint = Color.White, modifier = Modifier.size(if (compact) 22.dp else 25.dp))
+                            Text("85%", color = Color.White, fontSize = if (compact) 18.sp else 21.sp, fontWeight = FontWeight.Black)
+                            Text("وضوح الصوت", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        }
                     }
                 }
             }
-        }
-        Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(if (active) "وضع النداء" else "جاهز للاستجابة", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(16.dp))
-                Box(Modifier.size(244.dp).clip(CircleShape).background(Brush.radialGradient(listOf(Color(0xFF20B9FF), Color(0xFF064BBA), Color(0xFF03143B)))).padding(13.dp), contentAlignment = Alignment.Center) {
-                    Box(Modifier.fillMaxSize().clip(CircleShape).background(Brush.verticalGradient(listOf(Color(0xFF22B9FF), Color(0xFF0874E8), Color(0xFF0341A5)))).padding(3.dp), contentAlignment = Alignment.Center) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Icon(if (active) Icons.Default.Stop else Icons.Default.Mic, null, tint = Color.White, modifier = Modifier.size(58.dp))
-                            Text(if (active) "إنهاء النداء" else "اضغط للنداء", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Black)
-                        }
+            Spacer(Modifier.height(if (compact) 12.dp else 18.dp))
+            Text(if (active) "وضع النداء" else "جاهز للاستجابة", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(if (compact) 8.dp else 12.dp))
+            Box(
+                Modifier.size(buttonSize).clip(CircleShape)
+                    .background(Brush.radialGradient(listOf(Color(0xFF20B9FF), Color(0xFF064BBA), Color(0xFF03143B))))
+                    .padding(if (compact) 10.dp else 13.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    Modifier.fillMaxSize().clip(CircleShape)
+                        .background(Brush.verticalGradient(listOf(Color(0xFF22B9FF), Color(0xFF0874E8), Color(0xFF0341A5))))
+                        .padding(3.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(if (active) Icons.Default.Stop else Icons.Default.Mic, null, tint = Color.White, modifier = Modifier.size(if (compact) 44.dp else 56.dp))
+                        Text(
+                            if (active) "إنهاء النداء" else "اضغط للنداء",
+                            color = Color.White,
+                            fontSize = if (compact) 18.sp else 22.sp,
+                            fontWeight = FontWeight.Black,
+                            textAlign = TextAlign.Center
+                        )
                     }
                 }
-                Spacer(Modifier.height(18.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-                    repeat(23) { i -> Box(Modifier.width(4.dp).height((9 + ((i * 17) % 30)).dp).clip(CircleShape).background(if (active) Color(0xFF35D7FF) else Color(0xFF79BDF4))) }
-                }
-                Spacer(Modifier.height(14.dp))
-                Text(if (active) "موجات العرض تجريبية — الصوت غير مربوط" else "اضغط لبدء النداء", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                Text("استدعاء واستجابة عبر قناة واضح", color = Color(0xFFD7E9FF), fontSize = 12.sp)
+            }
+            Spacer(Modifier.height(if (compact) 10.dp else 14.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                repeat(23) { i -> Box(Modifier.width(4.dp).height((7 + ((i * 17) % 24)).dp).clip(CircleShape).background(if (active) Color(0xFF35D7FF) else Color(0xFF79BDF4))) }
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(if (active) "موجات العرض تجريبية — الصوت غير مربوط" else "اضغط لبدء النداء", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+            Text("استدعاء واستجابة عبر قناة واضح", color = Color(0xFFD7E9FF), fontSize = 11.sp)
+            Card(
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF05285F)),
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 6.dp)
+            ) {
+                Text(notice, color = Color.White, fontSize = 10.sp, modifier = Modifier.padding(10.dp))
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("القناة الحالية: $channel • $code", color = Color.White, fontSize = 10.sp, modifier = Modifier.weight(1f))
+                TextButton(onClick = onChannels) { Text("تغيير القناة", color = Color(0xFFBDE7FF), fontSize = 11.sp) }
             }
         }
-        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF05285F)), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
-            Text(notice, color = Color.White, fontSize = 11.sp, modifier = Modifier.padding(11.dp))
-        }
-        Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("القناة الحالية: $channel  •  $code", color = Color.White, fontSize = 12.sp)
-            TextButton(onClick = onChannels) { Text("تغيير القناة", color = Color(0xFFBDE7FF)) }
+    }
+}  TextButton(onClick = onChannels) { Text("تغيير القناة", color = Color(0xFFBDE7FF)) }
         }
     }
 }
