@@ -338,6 +338,7 @@ const server = http.createServer((req, res) => {
 
 async function start() {
   await pool.query(schema);
+  await pool.query("INSERT INTO channels (code, name, kind, visibility) VALUES ($1, $2, $3, $4) ON CONFLICT (code) DO NOTHING", ["101", "القناة العامة", "general", "public"]);
   server.listen(PORT, "0.0.0.0", () => {
     console.log(`Wadeh API listening on port ${PORT}`);
   });
