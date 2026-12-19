@@ -1,8 +1,12 @@
 package com.nidaai.app
 
 import android.os.Bundle
+import android.Manifest
+import android.content.pm.PackageManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -76,6 +80,9 @@ private fun WadehApp() {
     var selectedCode by remember { mutableStateOf("101") }
     var channelType by remember { mutableStateOf("عامة") }
     var isTransmitting by remember { mutableStateOf(false) }
+    var voiceJoined by remember { mutableStateOf(false) }
+    var voiceConnecting by remember { mutableStateOf(false) }
+    var voiceClient by remember { mutableStateOf<WadehVoiceClient?>(null) }
     var notifications by remember { mutableStateOf(true) }
     var speaker by remember { mutableStateOf(true) }
     var channelName by remember { mutableStateOf("") }
@@ -90,7 +97,65 @@ private fun WadehApp() {
     var notice by remember { mutableStateOf("التصميم جاهز للربط بالخدمة الصوتية") }
 
     val go: (WadehPage) -> Unit = { page = it }
-    LaunchedEffect(Unit) {
+
+    val startVoice: () -> Unit = {
+        if (sessionToken.isBlank()) {
+            notice = "سجّل الدخول أولاً لبدء النداء."
+            go(WadehPage.Login)
+        } else if (!voiceConnecting && !voiceJoined) {
+            voiceConnecting = true
+            notice = "جارٍ تجهيز الاتصال الصوتي..."
+            scope.launch {
+                try {
+                    val credentials = WadehApi.rtcToken(sessionToken, selectedCode)
+                    val client = WadehVoiceClient(context) { event ->
+                        when (event) {
+                            "connected" -> {
+                                voiceJoined = true
+                                voiceConnecting = false
+                                notice = "اتصلت بالقناة. اضغط زر النداء لبدء التحدث."
+                            }
+                            "disconnected", "connection_lost" -> {
+                                voiceJoined = false
+                                voiceConnecting = false
+                                isTransmitting = false
+                                notice = "انقطع الاتصال الصوتي. حاول الانضمام مجدداً."
+                            }
+                            "reconnecting" -> notice = "جارٍ إعادة الاتصال الصوتي..."
+                            "participant_joined" -> notice = "انضم مشارك جديد إلى القناة."
+                            "participant_left" -> notice = "غادر أحد المشاركين القناة."
+                            else -> if (event.startsWith("error:")) {
+                                voiceJoined = false
+                                voiceConnecting = false
+                                isTransmitting = false
+                                notice = "تعذر الاتصال الصوتي (" + event.substringAfter(':') + ")."
+                            }
+                        }
+                    }
+                    voiceClient = client
+                    val result = client.join(credentials, speaker)
+                    if (result != 0) {
+                        client.leave()
+                        voiceClient = null
+                        voiceConnecting = false
+                        notice = "تعذر بدء الاتصال الصوتي. رمز الخطأ: " + result
+                    } else {
+                        notice = "يتم الاتصال بالقناة الصوتية..."
+                    }
+                } catch (error: Exception) {
+                    voiceConnecting = false
+                    notice = error.message ?: "تعذر تجهيز الاتصال الصوتي."
+                }
+            }
+        }
+    }
+
+    val microphonePermission = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) startVoice()
+        else notice = "يلزم السماح باستخدام الميكروفون حتى تتمكن من النداء."
+    }    LaunchedEffect(Unit) {
         if (sessionToken.isNotBlank()) {
             try {
                 profileName = WadehApi.currentUser(sessionToken)
@@ -134,10 +199,33 @@ private fun WadehApp() {
     Surface(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing), color = Night) {
         Column(Modifier.fillMaxSize()) {
             when (page) {
-                WadehPage.Home -> HomeScreen(false, notice, selectedChannel, selectedCode, onTransmit = {
+                WadehPage.Home -> HomeScreen(isTransmitting, notice, selectedChannel, selectedCode, onTransmit = {
+                    if (!voiceJoined) {
+                        if (voiceConnecting) {
+                            notice = "انتظر حتى يكتمل الاتصال بالقناة."
+                        } else if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                            startVoice()
+                        } else {
+                            microphonePermission.launch(Manifest.permission.RECORD_AUDIO)
+                        }
+                    } else {
+                        val enable = !isTransmitting
+                        val result = voiceClient?.setMicrophoneEnabled(enable) ?: -1
+                        if (result == 0) {
+                            isTransmitting = enable
+                            notice = if (enable) "الميكروفون مفتوح — أنت تتحدث الآن." else "تم إيقاف إرسال صوتك. ما زلت تستمع إلى القناة."
+                        } else {
+                            notice = "تعذر تغيير حالة الميكروفون."
+                        }
+                    }
+                }, onChannels = {
+                    voiceClient?.leave()
+                    voiceClient = null
+                    voiceJoined = false
+                    voiceConnecting = false
                     isTransmitting = false
-                    notice = "خدمة النداء الصوتي لم تُربط بعد؛ لا يمكن بدء الإرسال حالياً."
-                }, onChannels = { go(WadehPage.Channels) })
+                    go(WadehPage.Channels)
+                })
                 WadehPage.Channels -> ChannelsScreen(channels = channels, loadError = channelError, onBack = { go(WadehPage.Home) }, onCreate = { go(WadehPage.CreateChannel) }, onJoin = { go(WadehPage.JoinChannel) }, onRedeem = { go(WadehPage.RedeemInvite) }, onSelect = { name, code ->
                     selectedChannel = name; selectedCode = code; go(WadehPage.ChannelDetails)
                 })
@@ -147,6 +235,11 @@ private fun WadehApp() {
                 WadehPage.Profile -> ProfileScreen(profileName, onBack = { go(WadehPage.Home) }, onEdit = { go(WadehPage.EditProfile) }, onSettings = { go(WadehPage.Settings) }, onLogin = { go(WadehPage.Login) }, signedIn = signedIn, onLogout = {
                     scope.launch {
                         try {
+                            voiceClient?.leave()
+                            voiceClient = null
+                            voiceJoined = false
+                            voiceConnecting = false
+                            isTransmitting = false
                             if (sessionToken.isNotBlank()) WadehApi.logout(sessionToken)
                         } catch (error: Exception) {
                             notice = error.message ?: "تعذر إنهاء الجلسة على الخادم."
@@ -159,7 +252,7 @@ private fun WadehApp() {
                     }
                 }, onActivity = { go(WadehPage.Activity) }, onNotifications = { go(WadehPage.Notifications) })
                 WadehPage.Settings -> SettingsScreen(notifications, speaker, onBack = { go(WadehPage.Home) },
-                    onNotifications = { notifications = it }, onSpeaker = { speaker = it }, onAudio = { go(WadehPage.AudioSettings) }, onHelp = { go(WadehPage.Help) }, onAbout = { go(WadehPage.About) })
+                    onNotifications = { notifications = it }, onSpeaker = { speaker = it; voiceClient?.setSpeakerEnabled(it) }, onAudio = { go(WadehPage.AudioSettings) }, onHelp = { go(WadehPage.Help) }, onAbout = { go(WadehPage.About) })
                 WadehPage.AudioSettings -> AudioSettingsScreen(speaker, onBack = { go(WadehPage.Settings) }, onSpeaker = { speaker = it })
                 WadehPage.About -> AboutScreen(onBack = { go(WadehPage.Settings) })
                 WadehPage.CreateChannel -> CreateChannelScreen(channelName, channelType, onName = { channelName = it }, onType = { channelType = it },
@@ -405,7 +498,7 @@ private fun HomeScreen(
                 }
             }
             Spacer(Modifier.height(8.dp))
-            Text(if (active) "مؤشر العرض تجريبي — الصوت غير مربوط" else "اضغط لبدء النداء", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+            Text(if (active) "أنت تتحدث الآن عبر القناة" else "اضغط لبدء الإرسال الصوتي", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
             Text("استدعاء واستجابة عبر قناة واضح", color = Color(0xFFD7E9FF), fontSize = 11.sp)
 
             Card(
