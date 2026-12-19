@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 
 private val Night = Color(0xFF031B55)
 private val Panel = Color(0xFF06285F)
@@ -261,7 +262,7 @@ private fun WadehApp() {
                 WadehPage.Channels -> ChannelsScreen(channels = channels, loadError = channelError, onBack = { go(WadehPage.Home) }, onCreate = { go(WadehPage.CreateChannel) }, onJoin = { go(WadehPage.JoinChannel) }, onRedeem = { go(WadehPage.RedeemInvite) }, onSelect = { name, code ->
                     selectedChannel = name; selectedCode = code; go(WadehPage.ChannelDetails)
                 })
-                WadehPage.Conversation -> ConversationScreen(onBack = { go(WadehPage.Home) })
+                WadehPage.Conversation -> ConversationScreen(sessionToken, selectedCode, selectedChannel, onBack = { go(WadehPage.Home) })
                 WadehPage.Statistics -> StatisticsScreen(onBack = { go(WadehPage.Home) })
                 WadehPage.Members -> MembersScreen(selectedChannel, onBack = { go(WadehPage.Home) })
                 WadehPage.Profile -> ProfileScreen(profileName, profileId, profileRole, onBack = { go(WadehPage.Home) }, onEdit = { go(WadehPage.EditProfile) }, onSettings = { go(WadehPage.Settings) }, onLogin = { go(WadehPage.Login) }, onAdmin = { go(WadehPage.Admin) }, onChangePassword = { go(WadehPage.ChangePassword) }, onRecoverySetup = { go(WadehPage.RecoverySetup) }, signedIn = signedIn, onLogout = {
@@ -1203,10 +1204,109 @@ private fun ManageChannelScreen(channel: String, onBack: () -> Unit) {
 }
 
 @Composable
-private fun ConversationScreen(onBack: () -> Unit) {
+private fun ConversationScreen(token: String, channelCode: String, channelName: String, onBack: () -> Unit) {
+    var messages by remember(channelCode) { mutableStateOf<List<WadehMessage>>(emptyList()) }
+    var draft by remember { mutableStateOf("") }
+    var loading by remember { mutableStateOf(false) }
+    var sending by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(token, channelCode) {
+        if (token.isBlank()) {
+            error = "سجّل الدخول لعرض محادثات القنوات."
+        } else {
+            loading = true
+            while (true) {
+                try {
+                    val latestId = messages.lastOrNull()?.id ?: 0L
+                    val incoming = WadehApi.channelMessages(token, channelCode, latestId)
+                    if (incoming.isNotEmpty()) messages = messages + incoming
+                    error = null
+                } catch (exception: Exception) {
+                    error = exception.message ?: "تعذر تحميل رسائل القناة."
+                } finally {
+                    loading = false
+                }
+                delay(7000)
+            }
+        }
+    }
+
     ScreenShell("المحادثة", onBack) {
-        Spacer(Modifier.height(12.dp))
-        EmptyState(Icons.Default.Chat, "لا توجد محادثات بعد", "ستظهر هنا المحادثات النصية المرتبطة بالقنوات والأعضاء بعد تفعيل خدمة المحادثة.")
+        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(channelName, color = Mint, fontWeight = FontWeight.Bold)
+                Text("القناة $channelCode", color = Muted, fontSize = 11.sp)
+            }
+            Text("تحديث تلقائي", color = Muted, fontSize = 10.sp)
+        }
+        error?.let { Text(it, color = Color(0xFFFFB4AB), fontSize = 12.sp, modifier = Modifier.padding(vertical = 6.dp)) }
+        if (messages.isEmpty() && !loading && error == null) {
+            EmptyState(Icons.Default.Chat, "لا توجد رسائل بعد", "ابدأ المحادثة برسالة قصيرة لأعضاء القناة.")
+        }
+        LazyColumn(
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(vertical = 10.dp)
+        ) {
+            items(messages, key = { it.id }) { message ->
+                Card(
+                    Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = Panel),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(message.senderName, color = Mint, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            if (message.senderPublicId.isNotBlank()) {
+                                Spacer(Modifier.width(8.dp))
+                                Text("#${message.senderPublicId}", color = Muted, fontSize = 10.sp)
+                            }
+                        }
+                        Spacer(Modifier.height(5.dp))
+                        Text(message.body, color = Color.White, fontSize = 14.sp)
+                    }
+                }
+            }
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(bottom = 12.dp, top = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OutlinedTextField(
+                value = draft,
+                onValueChange = { if (it.length <= 2000) draft = it },
+                modifier = Modifier.weight(1f),
+                placeholder = { Text("اكتب رسالة لأعضاء القناة") },
+                shape = RoundedCornerShape(14.dp),
+                maxLines = 4
+            )
+            IconButton(
+                enabled = token.isNotBlank() && draft.isNotBlank() && !sending,
+                onClick = {
+                    val textToSend = draft.trim()
+                    if (textToSend.isNotEmpty()) {
+                        sending = true
+                        scope.launch {
+                            try {
+                                val sent = WadehApi.sendChannelMessage(token, channelCode, textToSend)
+                                if (messages.none { it.id == sent.id }) messages = messages + sent
+                                draft = ""
+                                error = null
+                            } catch (exception: Exception) {
+                                error = exception.message ?: "تعذر إرسال الرسالة."
+                            } finally {
+                                sending = false
+                            }
+                        }
+                    }
+                }
+            ) {
+                Icon(Icons.Default.Send, contentDescription = "إرسال الرسالة", tint = if (draft.isNotBlank()) Mint else Muted)
+            }
+        }
     }
 }
 
