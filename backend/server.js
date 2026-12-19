@@ -9,6 +9,7 @@ const handleMembershipRoute = require("./memberships");
 const accountAuth = require("./account-auth");
 const handleMessageRoute = require("./messages");
 const handleChannelMemberRoute = require("./channel-members");
+const handleActivityRoute = require("./activity");
 
 const PORT = Number(process.env.PORT || 10000);
 const DATABASE_URL = process.env.DATABASE_URL;
@@ -279,6 +280,9 @@ async function handle(req, res) {
     );
     return send(res, 200, { statistics: result.rows[0] });
   }
+
+  const activityHandled = await handleActivityRoute({ req, res, url, pool, currentUser, send, readJson });
+  if (activityHandled) return;
 
   const messageHandled = await handleMessageRoute({ req, res, url, pool, currentUser, send, readJson });
   if (messageHandled) return;
