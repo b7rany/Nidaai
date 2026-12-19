@@ -702,8 +702,24 @@ private fun StatCard(title: String, value: String, modifier: Modifier = Modifier
 @Composable
 private fun AboutScreen(onBack: () -> Unit) {
     ScreenShell("حول التطبيق", onBack) {
-        Spacer(Modifier.height(18.dp))
-        EmptyState(Icons.Default.Info, "واضح", "إذا نادى أحد، الكل يسمع ويستجيب!\n\nتطبيق للتواصل السريع والاستجابة عبر القنوات.")
+        Spacer(Modifier.height(16.dp))
+        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel2), shape = RoundedCornerShape(20.dp), border = BorderStroke(1.dp, Color(0xFF258FE0))) {
+            Column(Modifier.fillMaxWidth().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                WadehRadioMark(Modifier.size(104.dp))
+                Spacer(Modifier.height(8.dp))
+                Text("واضح", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                Text("إذا نادى أحد، الكل يسمع ويستجيب", color = Color(0xFFD7E9FF), fontSize = 12.sp, textAlign = TextAlign.Center)
+                Spacer(Modifier.height(18.dp))
+                Text("منصة نداء واستجابة عبر القنوات، صُممت لتسهيل التواصل السريع بين الأفراد والفرق.", color = Color.White, fontSize = 13.sp, textAlign = TextAlign.Center)
+                Spacer(Modifier.height(16.dp))
+                Divider(color = Color(0xFF2C5F9C))
+                Spacer(Modifier.height(12.dp))
+                Text("إصدار تجريبي 0.1.0", color = Color(0xFFB9DFFF), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("إعداد وتصميم: طارق البحراني", color = Muted, fontSize = 11.sp)
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        Text("ملاحظة: الاتصال الصوتي المباشر وبعض خدمات الحساب والقنوات ما زالت قيد الربط والاختبار.", color = Muted, fontSize = 11.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
     }
 }
 
