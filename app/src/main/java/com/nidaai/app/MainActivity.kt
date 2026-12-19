@@ -55,7 +55,7 @@ private val Paper = Color(0xFFEAF4FF)
 private val Ink = Color(0xFF102B49)
 private val Muted = Color(0xFFA9C7E8)
 
-private enum class WadehPage { Home, Channels, Conversation, Statistics, Members, Profile, Settings, AudioSettings, About, CreateChannel, Invite, ChannelDetails, EditProfile, Help, Login, Register, JoinChannel, RedeemInvite, ManageChannel, Activity, Notifications, Recover }
+private enum class WadehPage { Home, Channels, Conversation, Statistics, Members, Profile, Settings, AudioSettings, About, CreateChannel, Invite, ChannelDetails, EditProfile, Help, Login, Register, JoinChannel, RedeemInvite, ManageChannel, Activity, Notifications, Recover, Admin, ChangePassword, RecoverySetup }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -88,6 +88,7 @@ private fun WadehApp() {
     var channelName by remember { mutableStateOf("") }
     var profileName by remember { mutableStateOf(WadehSession.displayName(context).ifBlank { "اسم المستخدم" }) }
     var profileId by remember { mutableStateOf(WadehSession.publicId(context)) }
+    var profileRole by remember { mutableStateOf(WadehSession.accountRole(context)) }
     var sessionToken by remember { mutableStateOf(WadehSession.token(context)) }
     var signedIn by remember { mutableStateOf(sessionToken.isNotBlank()) }
     var accountBusy by remember { mutableStateOf(false) }
@@ -177,9 +178,12 @@ private fun WadehApp() {
     LaunchedEffect(Unit) {
         if (sessionToken.isNotBlank()) {
             try {
-                profileName = WadehApi.currentUser(sessionToken)
+                val currentProfile = WadehApi.currentUser(sessionToken)
+                profileName = currentProfile.displayName
+                profileId = currentProfile.publicId
+                profileRole = currentProfile.accountRole
                 signedIn = true
-                WadehSession.save(context, sessionToken, profileName, WadehSession.publicId(context))
+                WadehSession.save(context, sessionToken, profileName, profileId, profileRole)
             } catch (error: Exception) {
                 if (error is WadehApiException && error.statusCode == 401) {
                     WadehSession.clear(context)
@@ -212,7 +216,8 @@ private fun WadehApp() {
                 sessionToken = result.token
                 profileName = result.displayName
                 profileId = result.publicId
-                WadehSession.save(context, result.token, result.displayName, result.publicId)
+                profileRole = result.accountRole
+                WadehSession.save(context, result.token, result.displayName, result.publicId, result.accountRole)
                 signedIn = true
                 notice = if (register) "تم إنشاء حسابك بنجاح. احفظ معرّفك: ${result.publicId}" else "مرحباً بعودتك. معرّفك: ${result.publicId}"
                 go(WadehPage.Profile)
@@ -259,7 +264,7 @@ private fun WadehApp() {
                 WadehPage.Conversation -> ConversationScreen(onBack = { go(WadehPage.Home) })
                 WadehPage.Statistics -> StatisticsScreen(onBack = { go(WadehPage.Home) })
                 WadehPage.Members -> MembersScreen(selectedChannel, onBack = { go(WadehPage.Home) })
-                WadehPage.Profile -> ProfileScreen(profileName, profileId, onBack = { go(WadehPage.Home) }, onEdit = { go(WadehPage.EditProfile) }, onSettings = { go(WadehPage.Settings) }, onLogin = { go(WadehPage.Login) }, signedIn = signedIn, onLogout = {
+                WadehPage.Profile -> ProfileScreen(profileName, profileId, profileRole, onBack = { go(WadehPage.Home) }, onEdit = { go(WadehPage.EditProfile) }, onSettings = { go(WadehPage.Settings) }, onLogin = { go(WadehPage.Login) }, onAdmin = { go(WadehPage.Admin) }, onChangePassword = { go(WadehPage.ChangePassword) }, onRecoverySetup = { go(WadehPage.RecoverySetup) }, signedIn = signedIn, onLogout = {
                     scope.launch {
                         try {
                             voiceClient?.leave()
@@ -276,6 +281,7 @@ private fun WadehApp() {
                             signedIn = false
                             profileName = "اسم المستخدم"
                             profileId = ""
+                            profileRole = "user"
                         }
                     }
                 }, onActivity = { go(WadehPage.Activity) }, onNotifications = { go(WadehPage.Notifications) })
@@ -322,6 +328,37 @@ private fun WadehApp() {
                     onSwitch = { accountError = null; go(WadehPage.Login) },
                     onRecover = { accountError = null; go(WadehPage.Recover) },
                     onSubmit = { name, publicId, password, questionId, answer -> submitAccount(true, name, publicId, password, questionId, answer) })
+                WadehPage.Admin -> AdminScreen(sessionToken, profileRole, onBack = { go(WadehPage.Profile) })
+                WadehPage.ChangePassword -> ChangePasswordScreen(accountBusy, accountError, onBack = { go(WadehPage.Profile) }, onSubmit = { oldPassword, newPassword ->
+                    accountBusy = true
+                    accountError = null
+                    scope.launch {
+                        try {
+                            WadehApi.changePassword(sessionToken, oldPassword, newPassword)
+                            notice = "تم تغيير كلمة المرور بنجاح."
+                            go(WadehPage.Profile)
+                        } catch (error: Exception) {
+                            accountError = error.message ?: "تعذر تغيير كلمة المرور."
+                        } finally {
+                            accountBusy = false
+                        }
+                    }
+                })
+                WadehPage.RecoverySetup -> RecoverySetupScreen(securityQuestions, accountBusy, accountError, onBack = { go(WadehPage.Profile) }, onSubmit = { questionId, answer ->
+                    accountBusy = true
+                    accountError = null
+                    scope.launch {
+                        try {
+                            WadehApi.setupRecovery(sessionToken, questionId, answer)
+                            notice = "تم حفظ سؤال الاستعادة والإجابة السرية."
+                            go(WadehPage.Profile)
+                        } catch (error: Exception) {
+                            accountError = error.message ?: "تعذر حفظ بيانات الاستعادة."
+                        } finally {
+                            accountBusy = false
+                        }
+                    }
+                })
                 WadehPage.Recover -> RecoverAccountScreen(accountBusy, accountError, onBack = { go(WadehPage.Login) }, onSubmit = { publicId, answer, newPassword ->
                     accountBusy = true
                     accountError = null
@@ -744,7 +781,22 @@ private fun MembersScreen(channel: String, onBack: () -> Unit) {
 }
 
 @Composable
-private fun ProfileScreen(name: String, publicId: String, onBack: () -> Unit, onEdit: () -> Unit, onSettings: () -> Unit, onLogin: () -> Unit, signedIn: Boolean, onLogout: () -> Unit, onActivity: () -> Unit, onNotifications: () -> Unit) {
+private fun ProfileScreen(
+    name: String,
+    publicId: String,
+    accountRole: String,
+    onBack: () -> Unit,
+    onEdit: () -> Unit,
+    onSettings: () -> Unit,
+    onLogin: () -> Unit,
+    onAdmin: () -> Unit,
+    onChangePassword: () -> Unit,
+    onRecoverySetup: () -> Unit,
+    signedIn: Boolean,
+    onLogout: () -> Unit,
+    onActivity: () -> Unit,
+    onNotifications: () -> Unit
+) {
     ScreenShell("حسابي", onBack) {
         Spacer(Modifier.height(12.dp))
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Paper), shape = RoundedCornerShape(18.dp)) {
@@ -760,10 +812,16 @@ private fun ProfileScreen(name: String, publicId: String, onBack: () -> Unit, on
             }
         }
         Spacer(Modifier.height(12.dp))
+        if (signedIn) {
+            ActionRow("تغيير كلمة المرور", "تعيين كلمة مرور رقمية من 4 إلى 10 أرقام", Icons.Default.Lock, onChangePassword)
+            ActionRow("سؤال استعادة الحساب", "إعداد أو تحديث السؤال والإجابة السرية", Icons.Default.Security, onRecoverySetup)
+            if (accountRole == "root_admin" || accountRole == "supervisor") {
+                ActionRow("لوحة الإدارة", if (accountRole == "root_admin") "إدارة الحسابات وتفويض المشرف" else "إدارة الحسابات عند تفعيل التفويض", Icons.Default.AdminPanelSettings, onAdmin)
+            }
+        }
         ActionRow("الإعدادات", "الصوت والإشعارات والمظهر", Icons.Default.Settings, onSettings)
         ActionRow("سجل النشاط", "النداءات والقنوات السابقة", Icons.Default.History, onActivity)
         ActionRow("الإشعارات", "تنبيهات الدعوات والقنوات", Icons.Default.Notifications, onNotifications)
-        ActionRow("الأمان والخصوصية", "إدارة الحساب والجلسات", Icons.Default.Security) {}
     }
 }
 
