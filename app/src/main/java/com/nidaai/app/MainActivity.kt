@@ -3,268 +3,393 @@ package com.nidaai.app
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Groups
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Sos
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.layout.width
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalLayoutDirection
 
-private val Forest = Color(0xFF126B43)
-private val Green = Color(0xFF168653)
-private val Pale = Color(0xFFEAF5EE)
-private val Ink = Color(0xFF173D2B)
-private val Muted = Color(0xFF64756B)
-private val Emergency = Color(0xFFD92727)
+private val Night = Color(0xFF101A22)
+private val Panel = Color(0xFF1B2A34)
+private val Panel2 = Color(0xFF243641)
+private val Mint = Color(0xFFB7EF78)
+private val MintDark = Color(0xFF6FAE47)
+private val Blue = Color(0xFF1689D8)
+private val Red = Color(0xFFE53935)
+private val Paper = Color(0xFFF1E8D9)
+private val Ink = Color(0xFF17242A)
+private val Muted = Color(0xFF9AABB2)
+
+private enum class WadehPage { Home, Channels, Members, Profile, Settings, CreateChannel, Invite, ChannelDetails, EditProfile, Help }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                MaterialTheme {
-                    WadehHome()
-                }
+                MaterialTheme(colorScheme = darkColorScheme(
+                    primary = MintDark, secondary = Blue, background = Night, surface = Panel,
+                    onPrimary = Color.White, onSecondary = Color.White, onBackground = Color.White, onSurface = Color.White
+                )) { WadehApp() }
             }
         }
     }
 }
 
 @Composable
-private fun WadehHome() {
-    val notice = remember { mutableStateOf("الاتصال بالخدمة غير مهيأ بعد") }
+private fun WadehApp() {
+    var page by remember { mutableStateOf(WadehPage.Home) }
+    var selectedChannel by remember { mutableStateOf("القناة العامة") }
+    var selectedCode by remember { mutableStateOf("101") }
+    var channelType by remember { mutableStateOf("عامة") }
+    var isTransmitting by remember { mutableStateOf(false) }
+    var darkMode by remember { mutableStateOf(true) }
+    var notifications by remember { mutableStateOf(true) }
+    var speaker by remember { mutableStateOf(true) }
+    var channelName by remember { mutableStateOf("") }
+    var profileName by remember { mutableStateOf("اسم المستخدم") }
+    var notice by remember { mutableStateOf("التصميم جاهز للربط بالخدمة الصوتية") }
 
-    Surface(
-        modifier = Modifier.fillMaxSize(),
-        color = Color(0xFFF7FAF8)
-    ) {
-        Column(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 22.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Icon(Icons.Default.Info, contentDescription = "معلومات", tint = Forest)
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("واضح", fontSize = 32.sp, fontWeight = FontWeight.Black, color = Forest)
-                    Text("إذا نادى أحد، الكل يسمع ويستجيب!", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Muted)
-                }
-                Icon(Icons.Default.Settings, contentDescription = "الإعدادات", tint = Forest)
+    val go: (WadehPage) -> Unit = { page = it }
+    Surface(Modifier.fillMaxSize(), color = if (darkMode) Night else Color(0xFFE8EFEA)) {
+        Column(Modifier.fillMaxSize()) {
+            when (page) {
+                WadehPage.Home -> HomeScreen(isTransmitting, notice, selectedChannel, selectedCode, onTransmit = {
+                    isTransmitting = !isTransmitting
+                    notice = if (isTransmitting) "انتهى وضع النداء — بانتظار ربط خدمة الصوت" else "بدأ وضع النداء — الميكروفون غير مربوط بعد"
+                }, onChannels = { go(WadehPage.Channels) }, onSettings = { go(WadehPage.Settings) })
+                WadehPage.Channels -> ChannelsScreen(onBack = { go(WadehPage.Home) }, onCreate = { go(WadehPage.CreateChannel) }, onSelect = { name, code ->
+                    selectedChannel = name; selectedCode = code; go(WadehPage.ChannelDetails)
+                })
+                WadehPage.Members -> MembersScreen(selectedChannel, onBack = { go(WadehPage.Home) })
+                WadehPage.Profile -> ProfileScreen(profileName, onBack = { go(WadehPage.Home) }, onEdit = { go(WadehPage.EditProfile) }, onSettings = { go(WadehPage.Settings) })
+                WadehPage.Settings -> SettingsScreen(darkMode, notifications, speaker, onBack = { go(WadehPage.Home) },
+                    onDark = { darkMode = it }, onNotifications = { notifications = it }, onSpeaker = { speaker = it }, onHelp = { go(WadehPage.Help) })
+                WadehPage.CreateChannel -> CreateChannelScreen(channelName, channelType, onName = { channelName = it }, onType = { channelType = it },
+                    onBack = { go(WadehPage.Channels) }, onCreate = {
+                        if (channelName.trim().length >= 2) {
+                            selectedChannel = channelName.trim(); selectedCode = "—"; notice = "تم تجهيز شاشة القناة محلياً — الإنشاء الفعلي يحتاج الخادم"
+                            go(WadehPage.ChannelDetails)
+                        }
+                    })
+                WadehPage.Invite -> InviteScreen(selectedChannel, selectedCode, onBack = { go(WadehPage.ChannelDetails) })
+                WadehPage.ChannelDetails -> ChannelDetailsScreen(selectedChannel, selectedCode, onBack = { go(WadehPage.Channels) },
+                    onMembers = { go(WadehPage.Members) }, onInvite = { go(WadehPage.Invite) })
+                WadehPage.EditProfile -> EditProfileScreen(profileName, onBack = { go(WadehPage.Profile) }, onSave = { profileName = it; go(WadehPage.Profile) })
+                WadehPage.Help -> HelpScreen(onBack = { go(WadehPage.Settings) })
             }
-
-            Spacer(Modifier.height(28.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                StatusCard(
-                    modifier = Modifier.weight(1f),
-                    title = "المتواجدون",
-                    value = "—",
-                    detail = "بانتظار الاتصال",
-                    icon = { Icon(Icons.Default.Groups, null, tint = Green) }
-                )
-                FrequencyCard(modifier = Modifier.weight(1.25f))
-                SignalCard(modifier = Modifier.weight(1f))
+            if (page in listOf(WadehPage.Home, WadehPage.Channels, WadehPage.Members, WadehPage.Profile)) {
+                BottomBar(page, onSelect = go)
             }
-
-            Spacer(Modifier.height(44.dp))
-
-            Button(
-                onClick = { notice.value = "لم يُرسل النداء: خدمة الاستقبال لم تُربط بعد." },
-                modifier = Modifier.size(226.dp),
-                shape = CircleShape,
-                colors = ButtonDefaults.buttonColors(containerColor = Emergency),
-                elevation = ButtonDefaults.buttonElevation(defaultElevation = 10.dp)
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(Icons.Default.Sos, contentDescription = null, modifier = Modifier.size(64.dp), tint = Color.White)
-                    Spacer(Modifier.height(8.dp))
-                    Text("واضح", fontSize = 38.sp, fontWeight = FontWeight.Black, color = Color.White)
-                }
-            }
-
-            Spacer(Modifier.height(30.dp))
-
-            Text(
-                "اضغط لبدء النداء",
-                fontSize = 21.sp,
-                fontWeight = FontWeight.Bold,
-                color = Forest
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "استدعاء واستجابة عبر قناة واضح",
-                fontSize = 13.sp,
-                color = Muted
-            )
-
-            Spacer(Modifier.weight(1f))
-
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = Pale)
-            ) {
-                Text(
-                    text = notice.value,
-                    modifier = Modifier.fillMaxWidth().padding(16.dp),
-                    color = Ink,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium
-                )
-            }
-            Spacer(Modifier.height(18.dp))
-            Text("واضح • أبشر، حاضر، تأمر", color = Forest, fontWeight = FontWeight.Bold)
-        }
-    }
-}
-
-
-@Composable
-private fun SignalCard(modifier: Modifier) {
-    Card(
-        modifier = modifier.height(126.dp),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = Pale)
-    ) {
-        Column(
-            modifier = Modifier.fillMaxSize().padding(9.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Text("إشارة واضح", color = Ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(9.dp))
-            Row(
-                modifier = Modifier.height(25.dp),
-                horizontalArrangement = Arrangement.spacedBy(3.dp),
-                verticalAlignment = Alignment.Bottom
-            ) {
-                repeat(5) { index ->
-                    Box(
-                        Modifier.width(5.dp)
-                            .height((7 + index * 4).dp)
-                            .background(Color(0xFF9BA99F), RoundedCornerShape(2.dp))
-                    )
-                }
-            }
-            Text("غير متصل", color = Forest, fontSize = 15.sp, fontWeight = FontWeight.Black)
-            Text("بانتظار الخدمة", color = Muted, fontSize = 9.sp)
         }
     }
 }
 
 @Composable
-private fun FrequencyCard(modifier: Modifier) {
-    Card(
-        modifier = modifier.height(126.dp),
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFFD7DED0)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
-    ) {
-        Column(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Text("القناة", color = Color(0xFF344638), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(5.dp))
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(5.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF202A20)),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 7.dp, vertical = 5.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(
-                        "101.1",
-                        color = Color(0xFFB9E68A),
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 27.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.sp
-                    )
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        repeat(13) { index ->
-                            Box(
-                                Modifier.width(1.dp)
-                                    .height(if (index % 3 == 0) 6.dp else 3.dp)
-                                    .background(Color(0xFF82966E))
-                            )
+private fun Header(title: String, onBack: (() -> Unit)? = null, trailing: (@Composable () -> Unit)? = null) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, null, tint = Mint) }
+        Column(Modifier.weight(1f)) {
+            Text(title, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
+            Text("واضح • إذا نادى أحد، الكل يسمع ويستجيب!", color = Muted, fontSize = 10.sp)
+        }
+        if (trailing != null) trailing()
+    }
+}
+
+@Composable
+private fun HomeScreen(active: Boolean, notice: String, channel: String, code: String, onTransmit: () -> Unit, onChannels: () -> Unit, onSettings: () -> Unit) {
+    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF172630), Night))).padding(horizontal = 16.dp)) {
+        Header("واضح", trailing = { IconButton(onClick = onSettings) { Icon(Icons.Default.Settings, "الإعدادات", tint = Mint) } })
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            StatusTile("المتواجدون", "—", "بانتظار الخادم", Icons.Default.Groups, Modifier.weight(1f))
+            FrequencyTile(code, channel, Modifier.weight(1.25f))
+            StatusTile("اتصال واضح", "—", "غير متصل", Icons.Default.SignalCellularAlt, Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(24.dp))
+        Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(if (active) "وضع النداء" else "جاهز للاستجابة", color = Mint, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(16.dp))
+                Box(Modifier.size(244.dp).clip(CircleShape).background(Brush.radialGradient(listOf(Color(0xFF4C2023), Color(0xFF171D22), Color(0xFF080D11)))).padding(13.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.fillMaxSize().clip(CircleShape).background(Brush.verticalGradient(listOf(Color(0xFFFF6B61), Red, Color(0xFF8D1515)))), contentAlignment = Alignment.Center) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(if (active) Icons.Default.Stop else Icons.Default.Mic, null, tint = Color.White, modifier = Modifier.size(58.dp))
+                            Text(if (active) "إنهاء النداء" else "اضغط للنداء", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Black)
                         }
                     }
                 }
+                Spacer(Modifier.height(18.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                    repeat(23) { i -> Box(Modifier.width(4.dp).height((9 + ((i * 17) % 30)).dp).clip(CircleShape).background(if (active) Blue else Color(0xFF3C6D7E))) }
+                }
+                Spacer(Modifier.height(14.dp))
+                Text(if (active) "موجات العرض تجريبية — الصوت غير مربوط" else "اضغط لبدء النداء", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text("استدعاء واستجابة عبر قناة واضح", color = Muted, fontSize = 12.sp)
             }
-            Spacer(Modifier.height(5.dp))
-            Text("قناة واضح العامة", color = Color(0xFF52634F), fontSize = 9.sp, fontWeight = FontWeight.Medium)
+        }
+        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+            Text(notice, color = Mint, fontSize = 12.sp, modifier = Modifier.padding(14.dp))
+        }
+        Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("القناة الحالية: $channel", color = Color.White, fontSize = 12.sp)
+            TextButton(onClick = onChannels) { Text("تغيير القناة", color = Mint) }
         }
     }
 }
 
 @Composable
-private fun StatusCard(
-    modifier: Modifier,
-    title: String,
-    value: String,
-    detail: String,
-    icon: @Composable () -> Unit
-) {
-    Card(
-        modifier = modifier.height(126.dp),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = Pale)
-    ) {
-        Column(
-            modifier = Modifier.fillMaxSize().padding(9.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Text(title, color = Ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(5.dp))
-            Box(Modifier.size(25.dp), contentAlignment = Alignment.Center) { icon() }
-            Text(value, color = Forest, fontSize = 19.sp, fontWeight = FontWeight.Black)
-            Text(detail, color = Muted, fontSize = 9.sp)
+private fun StatusTile(title: String, value: String, detail: String, icon: androidx.compose.ui.graphics.vector.ImageVector, modifier: Modifier) {
+    Card(modifier.height(112.dp), colors = CardDefaults.cardColors(containerColor = Panel2), shape = RoundedCornerShape(13.dp), border = BorderStroke(1.dp, Color(0xFF3B535C))) {
+        Column(Modifier.fillMaxSize().padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            Icon(icon, null, tint = Mint, modifier = Modifier.size(22.dp))
+            Text(title, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text(value, color = Mint, fontSize = 22.sp, fontWeight = FontWeight.Black)
+            Text(detail, color = Muted, fontSize = 9.sp, textAlign = TextAlign.Center)
+        }
+    }
+}
+
+@Composable
+private fun FrequencyTile(code: String, channel: String, modifier: Modifier) {
+    Card(modifier.height(112.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFFB8D88B)), shape = RoundedCornerShape(12.dp), border = BorderStroke(3.dp, Color(0xFF405B3B))) {
+        Column(Modifier.fillMaxSize().padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            Text("القناة المحددة", color = Color(0xFF20351C), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text(code, color = Color(0xFF193018), fontSize = 35.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
+            Text(channel, color = Color(0xFF30492B), fontSize = 10.sp, maxLines = 1)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) { repeat(17) { Box(Modifier.width(2.dp).height(if (it % 4 == 0) 7.dp else 3.dp).background(Color(0xFF536B43))) } }
+        }
+    }
+}
+
+@Composable
+private fun BottomBar(current: WadehPage, onSelect: (WadehPage) -> Unit) {
+    NavigationBar(containerColor = Color(0xFF0B1218), contentColor = Mint) {
+        val tabs = listOf(Triple(WadehPage.Home, "الرئيسية", Icons.Default.Home), Triple(WadehPage.Channels, "القنوات", Icons.Default.List), Triple(WadehPage.Members, "المتواجدون", Icons.Default.Groups), Triple(WadehPage.Profile, "حسابي", Icons.Default.Person))
+        tabs.forEach { (target, label, icon) -> NavigationBarItem(selected = current == target, onClick = { onSelect(target) }, icon = { Icon(icon, null) }, label = { Text(label, fontSize = 10.sp) }, colors = NavigationBarItemDefaults.colors(selectedIconColor = Mint, selectedTextColor = Mint, indicatorColor = Panel2, unselectedIconColor = Muted, unselectedTextColor = Muted)) }
+    }
+}
+
+@Composable
+private fun ScreenShell(title: String, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxSize().background(Night)) {
+        Header(title, onBack)
+        Column(Modifier.fillMaxSize().padding(horizontal = 16.dp), content = content)
+    }
+}
+
+@Composable
+private fun ChannelsScreen(onBack: () -> Unit, onCreate: () -> Unit, onSelect: (String, String) -> Unit) {
+    ScreenShell("القنوات", onBack) {
+        var filter by remember { mutableStateOf("الكل") }
+        var query by remember { mutableStateOf("") }
+        OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), placeholder = { Text("ابحث عن قناة") }, leadingIcon = { Icon(Icons.Default.Search, null) }, singleLine = true, shape = RoundedCornerShape(14.dp))
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            listOf("الكل", "عامة", "إنسانية", "خاصة").forEach { label ->
+                FilterChip(selected = filter == label, onClick = { filter = label }, label = { Text(label) }, colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MintDark, selectedLabelColor = Color.White))
+            }
+        }
+        val channels = listOf(Triple("القناة العامة", "101", "عامة"), Triple("الإسعاف والطوارئ", "112", "إنسانية"), Triple("سائقو المياه", "204", "إنسانية"), Triple("الإغاثة والإنقاذ", "305", "إنسانية"), Triple("قناة خاصة", "•••", "خاصة"))
+            .filter { (name, _, type) -> (filter == "الكل" || filter == type) && name.contains(query, true) }
+        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(9.dp), contentPadding = PaddingValues(vertical = 14.dp)) {
+            items(channels) { (name, code, type) ->
+                Card(Modifier.fillMaxWidth().clickable { onSelect(name, code) }, colors = CardDefaults.cardColors(containerColor = Paper), shape = RoundedCornerShape(15.dp)) {
+                    Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(if (type == "خاصة") Icons.Default.Lock else if (type == "إنسانية") Icons.Default.VolunteerActivism else Icons.Default.Public, null, tint = Blue, modifier = Modifier.size(30.dp))
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) { Text(name, color = Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp); Text("قناة $type • العدد الفعلي يظهر بعد الاتصال", color = Color(0xFF657078), fontSize = 10.sp) }
+                        Text(code, color = Ink, fontSize = 20.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Black)
+                        Icon(Icons.Default.ChevronLeft, null, tint = Blue)
+                    }
+                }
+            }
+        }
+        Button(onClick = onCreate, Modifier.fillMaxWidth().padding(bottom = 16.dp), colors = ButtonDefaults.buttonColors(containerColor = Blue), shape = RoundedCornerShape(13.dp)) { Icon(Icons.Default.Add, null); Spacer(Modifier.width(8.dp)); Text("إنشاء قناة جديدة") }
+    }
+}
+
+@Composable
+private fun ChannelDetailsScreen(name: String, code: String, onBack: () -> Unit, onMembers: () -> Unit, onInvite: () -> Unit) {
+    ScreenShell("تفاصيل القناة", onBack) {
+        Spacer(Modifier.height(12.dp))
+        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Paper), shape = RoundedCornerShape(18.dp)) {
+            Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(Icons.Default.Podcasts, null, tint = Blue, modifier = Modifier.size(54.dp))
+                Text(name, color = Ink, fontSize = 21.sp, fontWeight = FontWeight.Black)
+                Text("رقم القناة: $code", color = Ink, fontSize = 17.sp)
+                Text("بيانات الحضور والاتصال ستظهر بعد ربط الخادم", color = Color(0xFF69747A), fontSize = 11.sp, textAlign = TextAlign.Center)
+            }
+        }
+        Spacer(Modifier.height(18.dp))
+        ActionRow("المتواجدون في القناة", "عرض الأعضاء والصلاحيات", Icons.Default.Groups, onMembers)
+        ActionRow("دعوة أعضاء", "رابط دعوة أو رمز QR للقنوات الخاصة", Icons.Default.Share, onInvite)
+        ActionRow("إعدادات القناة", "الاسم والوصف وإدارة الوصول", Icons.Default.Tune) {}
+    }
+}
+
+@Composable
+private fun CreateChannelScreen(name: String, type: String, onName: (String) -> Unit, onType: (String) -> Unit, onBack: () -> Unit, onCreate: () -> Unit) {
+    ScreenShell("إنشاء قناة", onBack) {
+        Spacer(Modifier.height(12.dp))
+        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Paper), shape = RoundedCornerShape(18.dp)) {
+            Column(Modifier.padding(16.dp)) {
+                Text("أنشئ مساحة للتواصل", color = Ink, fontWeight = FontWeight.Black, fontSize = 18.sp)
+                Spacer(Modifier.height(12.dp))
+                OutlinedTextField(name, onName, Modifier.fillMaxWidth(), label = { Text("اسم القناة") }, placeholder = { Text("مثلاً: فريق الإغاثة") }, singleLine = true)
+                Spacer(Modifier.height(12.dp))
+                Text("نوع القناة", color = Ink, fontWeight = FontWeight.Bold)
+                listOf("عامة", "إنسانية", "خاصة").forEach { option ->
+                    Row(Modifier.fillMaxWidth().clickable { onType(option) }.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected = type == option, onClick = { onType(option) })
+                        Text(option, color = Ink)
+                    }
+                }
+                Text(if (type == "خاصة") "الدخول بدعوة أو رمز فقط، وليس بمجرد معرفة الرقم." else "يمكن للمستخدمين العثور على القناة والانضمام وفق صلاحياتها.", color = Color(0xFF68757A), fontSize = 11.sp)
+                Spacer(Modifier.height(14.dp))
+                Button(onClick = onCreate, Modifier.fillMaxWidth(), enabled = name.trim().length >= 2, colors = ButtonDefaults.buttonColors(containerColor = MintDark)) { Text("إنشاء القناة", color = Color.White, fontWeight = FontWeight.Bold) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun InviteScreen(channel: String, code: String, onBack: () -> Unit) {
+    ScreenShell("دعوة إلى القناة", onBack) {
+        Spacer(Modifier.height(18.dp))
+        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Paper), shape = RoundedCornerShape(18.dp)) {
+            Column(Modifier.fillMaxWidth().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(Icons.Default.QrCode2, null, tint = Blue, modifier = Modifier.size(88.dp))
+                Text(channel, color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Black)
+                Text("رقم القناة: $code", color = Ink, fontSize = 16.sp)
+                Spacer(Modifier.height(18.dp))
+                Text("رابط الدعوة سيُنشأ من الخادم بعد تفعيل صلاحيات مالك القناة.", color = Color(0xFF667078), textAlign = TextAlign.Center, fontSize = 12.sp)
+                Spacer(Modifier.height(14.dp))
+                OutlinedButton(onClick = {}, enabled = false, Modifier.fillMaxWidth()) { Icon(Icons.Default.Link, null); Spacer(Modifier.width(8.dp)); Text("إنشاء رابط دعوة — قريباً") }
+                OutlinedButton(onClick = {}, enabled = false, Modifier.fillMaxWidth()) { Icon(Icons.Default.QrCode, null); Spacer(Modifier.width(8.dp)); Text("عرض رمز QR — قريباً") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MembersScreen(channel: String, onBack: () -> Unit) {
+    ScreenShell("المتواجدون", onBack) {
+        Spacer(Modifier.height(10.dp))
+        Text(channel, color = Mint, fontWeight = FontWeight.Bold)
+        Text("لا توجد بيانات حضور حية قبل تشغيل خدمة الاتصال", color = Muted, fontSize = 11.sp)
+        Spacer(Modifier.height(12.dp))
+        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(14.dp)) {
+            Column(Modifier.fillMaxWidth().padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(Icons.Default.Groups, null, tint = Mint, modifier = Modifier.size(48.dp))
+                Text("بانتظار الاتصال بالخادم", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("سيظهر هنا الأعضاء المتصلون فعلياً وأدوارهم داخل القناة.", color = Muted, fontSize = 11.sp, textAlign = TextAlign.Center)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProfileScreen(name: String, onBack: () -> Unit, onEdit: () -> Unit, onSettings: () -> Unit) {
+    ScreenShell("حسابي", onBack) {
+        Spacer(Modifier.height(12.dp))
+        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Paper), shape = RoundedCornerShape(18.dp)) {
+            Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(Icons.Default.AccountCircle, null, tint = Blue, modifier = Modifier.size(86.dp))
+                Text(name, color = Ink, fontSize = 21.sp, fontWeight = FontWeight.Black)
+                Text("لم يتم تسجيل الدخول", color = Color(0xFF667078), fontSize = 12.sp)
+                Spacer(Modifier.height(14.dp))
+                Button(onClick = onEdit, Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Blue)) { Icon(Icons.Default.Edit, null); Spacer(Modifier.width(8.dp)); Text("تعديل الملف الشخصي") }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        ActionRow("الإعدادات", "الصوت والإشعارات والمظهر", Icons.Default.Settings, onSettings)
+        ActionRow("سجل النشاط", "النداءات والقنوات السابقة", Icons.Default.History) {}
+        ActionRow("الأمان والخصوصية", "إدارة الحساب والجلسات", Icons.Default.Security) {}
+    }
+}
+
+@Composable
+private fun EditProfileScreen(current: String, onBack: () -> Unit, onSave: (String) -> Unit) {
+    var name by remember(current) { mutableStateOf(current) }
+    ScreenShell("تعديل الملف الشخصي", onBack) {
+        Spacer(Modifier.height(12.dp))
+        OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("الاسم الظاهر") }, singleLine = true)
+        Spacer(Modifier.height(14.dp))
+        Button(onClick = { if (name.isNotBlank()) onSave(name.trim()) }, Modifier.fillMaxWidth(), enabled = name.isNotBlank()) { Text("حفظ التعديلات") }
+    }
+}
+
+@Composable
+private fun SettingsScreen(dark: Boolean, notifications: Boolean, speaker: Boolean, onBack: () -> Unit, onDark: (Boolean) -> Unit, onNotifications: (Boolean) -> Unit, onSpeaker: (Boolean) -> Unit, onHelp: () -> Unit) {
+    ScreenShell("الإعدادات", onBack) {
+        Spacer(Modifier.height(12.dp))
+        SettingSwitch("الوضع الداكن", "المظهر الليلي للتطبيق", Icons.Default.DarkMode, dark, onDark)
+        SettingSwitch("الإشعارات", "تنبيهات القنوات والدعوات", Icons.Default.Notifications, notifications, onNotifications)
+        SettingSwitch("مكبر الصوت", "تفضيل تشغيل الصوت عبر مكبر الجهاز", Icons.Default.VolumeUp, speaker, onSpeaker)
+        ActionRow("الصوت والنداء", "النغمات ومستوى الصوت", Icons.Default.GraphicEq) {}
+        ActionRow("اللغة", "العربية", Icons.Default.Language) {}
+        ActionRow("المساعدة والدعم", "تعرف على طريقة استخدام واضح", Icons.Default.Help, onHelp)
+        Spacer(Modifier.height(10.dp))
+        Text("واضح — نسخة الواجهات قيد التجهيز", color = Muted, fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
+    }
+}
+
+@Composable
+private fun SettingSwitch(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector, checked: Boolean, onChecked: (Boolean) -> Unit) {
+    Card(Modifier.fillMaxWidth().padding(bottom = 9.dp), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(13.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, tint = Mint)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) { Text(title, color = Color.White, fontWeight = FontWeight.Bold); Text(subtitle, color = Muted, fontSize = 10.sp) }
+            Switch(checked, onCheckedChange = onChecked)
+        }
+    }
+}
+
+@Composable
+private fun ActionRow(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit = {}) {
+    Card(Modifier.fillMaxWidth().padding(bottom = 9.dp).clickable(onClick = onClick), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(13.dp)) {
+        Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, tint = Mint, modifier = Modifier.size(25.dp))
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) { Text(title, color = Color.White, fontWeight = FontWeight.Bold); Text(subtitle, color = Muted, fontSize = 10.sp) }
+            Icon(Icons.Default.ChevronLeft, null, tint = Muted)
+        }
+    }
+}
+
+@Composable
+private fun HelpScreen(onBack: () -> Unit) {
+    ScreenShell("المساعدة", onBack) {
+        Spacer(Modifier.height(12.dp))
+        listOf("اختر قناة عامة أو إنسانية للانضمام إليها.", "القنوات الخاصة لا يدخلها أحد إلا بدعوة من مالكها أو المشرف.", "اضغط زر النداء للتحدث، ثم أنهِ النداء عند الانتهاء.", "ستظهر حالة الاتصال وعدد المتواجدين الحقيقيين عند ربط الخادم.").forEachIndexed { i, item ->
+            Card(Modifier.fillMaxWidth().padding(bottom = 9.dp), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(12.dp)) {
+                Row(Modifier.padding(14.dp), verticalAlignment = Alignment.Top) {
+                    Text("${i + 1}.", color = Mint, fontWeight = FontWeight.Black)
+                    Spacer(Modifier.width(8.dp))
+                    Text(item, color = Color.White, fontSize = 13.sp)
+                }
+            }
         }
     }
 }
