@@ -16,7 +16,7 @@ data class WadehRtcCredentials(
     val expiresIn: Int
 )
 
-data class WadehSecurityQuestion(val id: String, val label: String)
+data class WadehSecurityQuestion(val id: String, val label: String)\ndata class WadehAccountResult(val token: String, val displayName: String, val publicId: String)
 
 data class WadehChannel(
     val code: String,
@@ -36,7 +36,7 @@ class WadehApiException(message: String, val statusCode: Int = 0) : Exception(me
 object WadehSession {
     private const val PREFS = "wadeh_session"
     private const val TOKEN = "bearer_token"
-    private const val DISPLAY_NAME = "display_name"
+    private const val DISPLAY_NAME = "display_name"\n    private const val PUBLIC_ID = "public_id"
 
     fun token(context: Context): String =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(TOKEN, "").orEmpty()
@@ -44,7 +44,7 @@ object WadehSession {
     fun displayName(context: Context): String =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(DISPLAY_NAME, "").orEmpty()
 
-    fun save(context: Context, token: String, displayName: String) {
+    fun save(context: Context, token: String, displayName: String, publicId: String = "") {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString(TOKEN, token)
             .putString(DISPLAY_NAME, displayName)
@@ -105,7 +105,7 @@ object WadehApi {
         }
     }
 
-    suspend fun register(displayName: String, password: String, questionId: String, answer: String): Pair<String, String> {
+    suspend fun register(displayName: String, password: String, questionId: String, answer: String): WadehAccountResult {
         val body = JSONObject()
             .put("display_name", displayName.trim())
             .put("password", password)
