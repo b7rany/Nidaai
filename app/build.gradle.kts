@@ -39,8 +39,5 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
 
-    // ZEGO Express Audio SDK: real-time voice rooms.
-    implementation("im.zego:express-audio:3.25.0")
-
     debugImplementation("androidx.compose.ui:ui-tooling")
 }

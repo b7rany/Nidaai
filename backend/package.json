@@ -1,0 +1,17 @@
+{
+  "name": "wadeh-api",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Backend API for Wadeh channels and service health",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "pg": "8.16.3"
+  }
+}
