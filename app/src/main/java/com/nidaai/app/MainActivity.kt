@@ -37,6 +37,8 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.launch
 
 private val Night = Color(0xFF031B55)
 private val Panel = Color(0xFF06285F)
@@ -67,6 +69,8 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun WadehApp() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var page by remember { mutableStateOf(WadehPage.Home) }
     var selectedChannel by remember { mutableStateOf("القناة العامة") }
     var selectedCode by remember { mutableStateOf("101") }
@@ -75,20 +79,62 @@ private fun WadehApp() {
     var notifications by remember { mutableStateOf(true) }
     var speaker by remember { mutableStateOf(true) }
     var channelName by remember { mutableStateOf("") }
-    var profileName by remember { mutableStateOf("اسم المستخدم") }
-    var signedIn by remember { mutableStateOf(false) }
+    var profileName by remember { mutableStateOf(WadehSession.displayName(context).ifBlank { "اسم المستخدم" }) }
+    var sessionToken by remember { mutableStateOf(WadehSession.token(context)) }
+    var signedIn by remember { mutableStateOf(sessionToken.isNotBlank()) }
+    var accountBusy by remember { mutableStateOf(false) }
+    var accountError by remember { mutableStateOf<String?>(null) }
+    var channels by remember { mutableStateOf<List<WadehChannel>>(emptyList()) }
+    var channelError by remember { mutableStateOf<String?>(null) }
     var inviteToken by remember { mutableStateOf("") }
     var notice by remember { mutableStateOf("التصميم جاهز للربط بالخدمة الصوتية") }
 
     val go: (WadehPage) -> Unit = { page = it }
+    LaunchedEffect(Unit) {
+        if (sessionToken.isNotBlank()) {
+            try {
+                profileName = WadehApi.currentUser(sessionToken)
+                signedIn = true
+                WadehSession.save(context, sessionToken, profileName)
+            } catch (_: Exception) {
+                WadehSession.clear(context)
+                sessionToken = ""
+                signedIn = false
+            }
+        }
+        try {
+            channels = WadehApi.publicChannels()
+            channelError = null
+        } catch (error: Exception) {
+            channelError = error.message ?: "تعذر تحميل القنوات من الخادم."
+        }
+    }
+    val submitAccount: (Boolean, String, String, String) -> Unit = { register, name, phone, password ->
+        accountBusy = true
+        accountError = null
+        scope.launch {
+            try {
+                val result = if (register) WadehApi.register(phone, name, password) else WadehApi.login(phone, password)
+                sessionToken = result.first
+                profileName = result.second
+                WadehSession.save(context, result.first, result.second)
+                signedIn = true
+                go(WadehPage.Profile)
+            } catch (error: Exception) {
+                accountError = error.message ?: "تعذر الاتصال بالخادم."
+            } finally {
+                accountBusy = false
+            }
+        }
+    }
     Surface(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing), color = Night) {
         Column(Modifier.fillMaxSize()) {
             when (page) {
-                WadehPage.Home -> HomeScreen(isTransmitting, notice, selectedChannel, selectedCode, onTransmit = {
-                    isTransmitting = !isTransmitting
-                    notice = if (isTransmitting) "انتهى وضع النداء — بانتظار ربط خدمة الصوت" else "بدأ وضع النداء — الميكروفون غير مربوط بعد"
+                WadehPage.Home -> HomeScreen(false, notice, selectedChannel, selectedCode, onTransmit = {
+                    isTransmitting = false
+                    notice = "خدمة النداء الصوتي لم تُربط بعد؛ لا يمكن بدء الإرسال حالياً."
                 }, onChannels = { go(WadehPage.Channels) })
-                WadehPage.Channels -> ChannelsScreen(onBack = { go(WadehPage.Home) }, onCreate = { go(WadehPage.CreateChannel) }, onJoin = { go(WadehPage.JoinChannel) }, onRedeem = { go(WadehPage.RedeemInvite) }, onSelect = { name, code ->
+                WadehPage.Channels -> ChannelsScreen(channels = channels, onBack = { go(WadehPage.Home) }, onCreate = { go(WadehPage.CreateChannel) }, onJoin = { go(WadehPage.JoinChannel) }, onRedeem = { go(WadehPage.RedeemInvite) }, onSelect = { name, code ->
                     selectedChannel = name; selectedCode = code; go(WadehPage.ChannelDetails)
                 })
                 WadehPage.Conversation -> ConversationScreen(onBack = { go(WadehPage.Home) })
@@ -111,9 +157,22 @@ private fun WadehApp() {
                     onMembers = { go(WadehPage.Members) }, onInvite = { go(WadehPage.Invite) }, onManage = { go(WadehPage.ManageChannel) })
                 WadehPage.EditProfile -> EditProfileScreen(profileName, onBack = { go(WadehPage.Profile) }, onSave = { profileName = it; go(WadehPage.Profile) })
                 WadehPage.Help -> HelpScreen(onBack = { go(WadehPage.Settings) })
-                WadehPage.Login -> AccountScreen(false, onBack = { go(WadehPage.Profile) }, onSwitch = { go(WadehPage.Register) }, onSubmit = { signedIn = true; go(WadehPage.Profile) })
-                WadehPage.Register -> AccountScreen(true, onBack = { go(WadehPage.Profile) }, onSwitch = { go(WadehPage.Login) }, onSubmit = { signedIn = true; go(WadehPage.Profile) })
-                WadehPage.JoinChannel -> JoinChannelScreen(onBack = { go(WadehPage.Channels) }, onJoin = { code -> selectedCode = code; selectedChannel = "قناة $code"; go(WadehPage.ChannelDetails) })
+                WadehPage.Login -> AccountScreen(false, accountBusy, accountError, onBack = { go(WadehPage.Profile) }, onSwitch = { accountError = null; go(WadehPage.Register) }, onSubmit = { name, phone, password -> submitAccount(false, name, phone, password) })
+                WadehPage.Register -> AccountScreen(true, accountBusy, accountError, onBack = { go(WadehPage.Profile) }, onSwitch = { accountError = null; go(WadehPage.Login) }, onSubmit = { name, phone, password -> submitAccount(true, name, phone, password) })
+                WadehPage.JoinChannel -> JoinChannelScreen(onBack = { go(WadehPage.Channels) }, onJoin = { code ->
+                    scope.launch {
+                        try {
+                            val joined = WadehApi.joinPublicChannel(sessionToken, code)
+                            selectedCode = joined.code
+                            selectedChannel = joined.name
+                            if (channels.none { it.code == joined.code }) channels = channels + joined
+                            notice = "تم الانضمام إلى " + joined.name
+                            go(WadehPage.ChannelDetails)
+                        } catch (error: Exception) {
+                            notice = error.message ?: "تعذر الانضمام إلى القناة."
+                        }
+                    }
+                })
                 WadehPage.RedeemInvite -> RedeemInviteScreen(inviteToken, { inviteToken = it }, { go(WadehPage.ChannelDetails) }, { notice = "سيتم التحقق من الدعوة عند ربط الخادم"; go(WadehPage.ChannelDetails) })
                 WadehPage.ManageChannel -> ManageChannelScreen(selectedChannel, { go(WadehPage.ChannelDetails) })
                 WadehPage.Activity -> ActivityScreen({ go(WadehPage.Home) })
@@ -373,7 +432,7 @@ private fun ScreenShell(title: String, onBack: () -> Unit, content: @Composable 
 }
 
 @Composable
-private fun ChannelsScreen(onBack: () -> Unit, onCreate: () -> Unit, onJoin: () -> Unit, onRedeem: () -> Unit, onSelect: (String, String) -> Unit) {
+private fun ChannelsScreen(channels: List<WadehChannel>, onBack: () -> Unit, onCreate: () -> Unit, onJoin: () -> Unit, onRedeem: () -> Unit, onSelect: (String, String) -> Unit) {
     ScreenShell("القنوات", onBack) {
         var filter by remember { mutableStateOf("الكل") }
         var query by remember { mutableStateOf("") }
@@ -384,11 +443,18 @@ private fun ChannelsScreen(onBack: () -> Unit, onCreate: () -> Unit, onJoin: () 
                 FilterChip(selected = filter == label, onClick = { filter = label }, label = { Text(label) }, colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MintDark, selectedLabelColor = Color.White))
             }
         }
-        val channels = listOf(Triple("القناة العامة", "101", "عامة"), Triple("الإسعاف والطوارئ", "112", "إنسانية"), Triple("سائقو المياه", "204", "إنسانية"), Triple("الإغاثة والإنقاذ", "305", "إنسانية"), Triple("قناة خاصة", "•••", "خاصة"))
-            .filter { (name, _, type) -> (filter == "الكل" || filter == type) && name.contains(query, true) }
-        Text("أمثلة توضيحية للواجهة — ستظهر القنوات الفعلية بعد الاتصال بالخادم", color = Muted, fontSize = 10.sp, modifier = Modifier.padding(top = 8.dp))
+        val visibleChannels = channels.filter { channel ->
+            (filter == "الكل" || filter == channel.displayKind) && channel.name.contains(query, true)
+        }
+        Text("القنوات العامة المحمّلة من الخادم", color = Muted, fontSize = 10.sp, modifier = Modifier.padding(top = 8.dp))
+        if (visibleChannels.isEmpty()) {
+            Text(if (channels.isEmpty()) "لا توجد قنوات متاحة حالياً أو تعذر الاتصال بالخادم." else "لا توجد نتائج مطابقة.", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 18.dp))
+        }
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(9.dp), contentPadding = PaddingValues(vertical = 14.dp)) {
-            items(channels) { (name, code, type) ->
+            items(visibleChannels) { channel ->
+                val name = channel.name
+                val code = channel.code
+                val type = channel.displayKind
                 Card(Modifier.fillMaxWidth().clickable { onSelect(name, code) }, colors = CardDefaults.cardColors(containerColor = Paper), shape = RoundedCornerShape(15.dp)) {
                     Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(if (type == "خاصة") Icons.Default.Lock else if (type == "إنسانية") Icons.Default.VolunteerActivism else Icons.Default.Public, null, tint = Blue, modifier = Modifier.size(30.dp))
@@ -618,7 +684,7 @@ private fun HelpScreen(onBack: () -> Unit) {
 
 
 @Composable
-private fun AccountScreen(register: Boolean, onBack: () -> Unit, onSwitch: () -> Unit, onSubmit: () -> Unit) {
+private fun AccountScreen(register: Boolean, busy: Boolean, error: String?, onBack: () -> Unit, onSwitch: () -> Unit, onSubmit: (String, String, String) -> Unit) {
     var name by remember { mutableStateOf("") }; var phone by remember { mutableStateOf("") }; var password by remember { mutableStateOf("") }
     ScreenShell(if (register) "إنشاء حساب" else "تسجيل الدخول", onBack) {
         Spacer(Modifier.height(12.dp))
