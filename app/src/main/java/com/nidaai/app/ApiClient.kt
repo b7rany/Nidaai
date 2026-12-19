@@ -20,6 +20,16 @@ data class WadehSecurityQuestion(val id: String, val label: String)
 data class WadehAccountResult(val token: String, val displayName: String, val publicId: String, val accountRole: String)
 data class WadehUserProfile(val displayName: String, val publicId: String, val accountRole: String)
 data class WadehAdminUser(val publicId: String, val displayName: String, val accountRole: String, val isActive: Boolean)
+data class WadehChannelMember(
+    val publicId: String,
+    val displayName: String,
+    val role: String,
+    val joinedAt: String
+)
+data class WadehChannelMembers(
+    val myRole: String,
+    val members: List<WadehChannelMember>
+)
 data class WadehMessage(
     val id: Long,
     val body: String,
@@ -255,6 +265,38 @@ object WadehApi {
         val result = request("POST", "/api/v1/invitations/redeem", JSONObject().put("token", invitationToken.trim()), token)
         val item = result.getJSONObject("channel")
         return WadehChannel(item.getString("code").trim(), item.getString("name"), item.optString("kind", "private"))
+    }
+
+    suspend fun channelMembers(token: String, channelCode: String): WadehChannelMembers {
+        val result = request("GET", "/api/v1/channels/$channelCode/members", token = token)
+        val array = result.getJSONArray("members")
+        val members = buildList {
+            for (index in 0 until array.length()) {
+                val item = array.getJSONObject(index)
+                add(
+                    WadehChannelMember(
+                        publicId = item.optString("public_id"),
+                        displayName = item.optString("display_name"),
+                        role = item.optString("role", "member"),
+                        joinedAt = item.optString("joined_at")
+                    )
+                )
+            }
+        }
+        return WadehChannelMembers(result.optString("my_role", "member"), members)
+    }
+
+    suspend fun updateChannelMemberRole(token: String, channelCode: String, publicId: String, role: String) {
+        request(
+            "PATCH",
+            "/api/v1/channels/$channelCode/members/$publicId",
+            JSONObject().put("role", role),
+            token
+        )
+    }
+
+    suspend fun removeChannelMember(token: String, channelCode: String, publicId: String) {
+        request("DELETE", "/api/v1/channels/$channelCode/members/$publicId", token = token)
     }
 
     suspend fun channelMessages(token: String, channelCode: String, after: Long = 0): List<WadehMessage> {
