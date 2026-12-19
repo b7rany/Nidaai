@@ -9,21 +9,21 @@
 <rect width="390" height="844" fill="url(#bg)"/>
 <g fill="#178bff" opacity=".18"><circle cx="30" cy="90" r="2"/><circle cx="44" cy="82" r="2"/><circle cx="58" cy="94" r="2"/><circle cx="330" cy="82" r="2"/><circle cx="345" cy="95" r="2"/><circle cx="360" cy="84" r="2"/></g>
 <text x="18" y="28" fill="#fff" font-size="13">16:34</text><text x="300" y="28" fill="#fff" font-size="13">▮▮▮  ◉  82%</text>
-<g transform="translate(28 48)" stroke="#69d7ff" stroke-width="2" fill="#061d4d"><path d="M28 7 L35 -12 L42 -10 L37 12 L48 25 L43 68 L8 68 L4 28 L20 18 Z"/><path d="M13 37h28M13 46h28M13 55h28"/></g>
-<text x="220" y="111" text-anchor="middle" font-size="58" font-weight="bold" fill="#fff" stroke="#4b9dff" stroke-width="1">واضح</text>
-<path d="M157 122 Q218 139 281 121" fill="none" stroke="#ffc400" stroke-width="5" stroke-linecap="round"/>
+<g transform="translate(22 47)" stroke="#8beaff" stroke-width="2.5" fill="#071b43"><path d="M28 12 L20 -8 L14 -11 L18 15" fill="none" stroke-linecap="round"/><rect x="9" y="15" width="42" height="64" rx="8" fill="#071b43" stroke="#8beaff"/><rect x="16" y="23" width="28" height="17" rx="3" fill="#0a5d91"/><path d="M20 29h17M20 34h11" stroke="#c9f8ff" stroke-linecap="round"/><g fill="#c9f8ff" stroke="none"><circle cx="20" cy="50" r="1.7"/><circle cx="27" cy="50" r="1.7"/><circle cx="34" cy="50" r="1.7"/><circle cx="41" cy="50" r="1.7"/><circle cx="20" cy="57" r="1.7"/><circle cx="27" cy="57" r="1.7"/><circle cx="34" cy="57" r="1.7"/><circle cx="41" cy="57" r="1.7"/></g><circle cx="38" cy="70" r="3" fill="#48f5a3" stroke="none"/><path d="M55 34q14 12 0 24M61 27q22 19 0 38" fill="none" stroke="#8beaff" stroke-linecap="round"/></g>
+<text x="205" y="111" text-anchor="middle" font-size="56" font-weight="bold" fill="#fff" stroke="#4b9dff" stroke-width="1">واضح</text>
+<path d="M151 125 Q205 139 260 125" fill="none" stroke="#66ddff" stroke-width="3" stroke-linecap="round"/>
 <text x="214" y="151" text-anchor="middle" font-size="15" fill="#fff">إذا نادى أحد، الكل يسمع ويستجيب!</text>
 <!-- metric cards -->
 <g>
- <rect x="8" y="177" width="119" height="126" rx="17" fill="url(#panel)" stroke="#24e900" stroke-width="2.5"/>
- <g fill="#35f000"><rect x="27" y="220" width="9" height="13" rx="2"/><rect x="41" y="212" width="9" height="21" rx="2"/><rect x="55" y="203" width="9" height="30" rx="2"/><rect x="69" y="194" width="9" height="39" rx="2"/><rect x="83" y="185" width="9" height="48" rx="2"/></g>
- <text x="67" y="259" text-anchor="middle" fill="#fff" font-size="26" font-weight="bold">98%</text><text x="67" y="284" text-anchor="middle" fill="#fff" font-size="16">قوة الإشارة</text>
+ <rect x="8" y="177" width="119" height="126" rx="17" fill="url(#panel)" stroke="#35d7ff" stroke-width="2.5"/>
+ <g fill="#35d7ff"><rect x="27" y="220" width="9" height="13" rx="2"/><rect x="41" y="212" width="9" height="21" rx="2"/><rect x="55" y="203" width="9" height="30" rx="2"/><rect x="69" y="194" width="9" height="39" rx="2"/><rect x="83" y="185" width="9" height="48" rx="2"/></g>
+ <text x="67" y="259" text-anchor="middle" fill="#fff" font-size="26" font-weight="bold">—</text><text x="67" y="284" text-anchor="middle" fill="#fff" font-size="13">الإشارة بعد الاتصال</text>
  <rect x="135" y="177" width="120" height="126" rx="17" fill="url(#panel)" stroke="#12baff" stroke-width="2.5"/>
  <g fill="#ed2638"><circle cx="195" cy="199" r="9"/><circle cx="177" cy="207" r="7"/><circle cx="213" cy="207" r="7"/><path d="M180 231q0-20 15-20t15 20v5h-30zM164 231q0-14 12-14 6 0 9 5-5 7-5 14h-16zM205 222q3-5 9-5 12 0 12 14v5h-16q0-8-5-14z"/></g>
- <text x="195" y="259" text-anchor="middle" fill="#fff" font-size="26" font-weight="bold">24</text><text x="195" y="284" text-anchor="middle" fill="#fff" font-size="16">المتواجدون</text>
+ <text x="195" y="259" text-anchor="middle" fill="#fff" font-size="26" font-weight="bold">—</text><text x="195" y="284" text-anchor="middle" fill="#fff" font-size="13">المتواجدون فعلياً</text>
  <rect x="263" y="177" width="119" height="126" rx="17" fill="url(#panel)" stroke="#12baff" stroke-width="2.5"/>
- <path d="M290 207h10l17-12v45l-17-12h-10z" fill="#fff"/><g fill="none" stroke="#35ef00" stroke-width="4"><path d="M324 203q12 12 0 24M331 197q19 18 0 36M338 191q26 24 0 48"/></g>
- <text x="322" y="259" text-anchor="middle" fill="#fff" font-size="26" font-weight="bold">85%</text><text x="322" y="284" text-anchor="middle" fill="#fff" font-size="16">وضوح الصوت</text>
+ <path d="M290 207h10l17-12v45l-17-12h-10z" fill="#fff"/><g fill="none" stroke="#35d7ff" stroke-width="4"><path d="M324 203q12 12 0 24M331 197q19 18 0 36M338 191q26 24 0 48"/></g>
+ <text x="322" y="259" text-anchor="middle" fill="#fff" font-size="26" font-weight="bold">—</text><text x="322" y="284" text-anchor="middle" fill="#fff" font-size="13">جودة الصوت بعد الربط</text>
 </g>
 <!-- push to talk -->
 <circle cx="195" cy="486" r="121" fill="#00baff" opacity=".22" filter="url(#glow)"/>
@@ -35,7 +35,7 @@
 <g fill="none" stroke="#45baff" stroke-width="7" stroke-linecap="round"><path d="M67 447q-24 39 0 78M51 433q-35 53 0 106M323 447q24 39 0 78M339 433q35 53 0 106"/></g>
 <!-- channel -->
 <rect x="49" y="635" width="292" height="55" rx="19" fill="url(#panel)" stroke="#12baff" stroke-width="2"/>
-<circle cx="104" cy="662" r="8" fill="#22f000"/><text x="205" y="670" text-anchor="middle" fill="#fff" font-size="20" font-weight="bold">القناة الحالية : 1</text>
+<circle cx="104" cy="662" r="8" fill="#35d7ff"/><text x="205" y="670" text-anchor="middle" fill="#fff" font-size="20" font-weight="bold">القناة الحالية : 1</text>
 <!-- bottom nav, RTL: home at right -->
 <rect x="2" y="755" width="386" height="86" rx="17" fill="#001746" stroke="#14baff" stroke-width="2"/>
 <path d="M79 755v86M156 755v86M233 755v86M310 755v86" stroke="#1262b6"/>
