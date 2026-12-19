@@ -884,7 +884,10 @@ private fun MembersScreen(token: String, code: String, channel: String, onBack: 
         }
         error?.let { Text(it, color = Color(0xFFFFB4AB), fontSize = 12.sp, modifier = Modifier.padding(vertical = 8.dp)) }
         result?.let { data ->
-            Text("عدد الأعضاء: ${data.members.size}", color = Color.White, fontWeight = FontWeight.Bold)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("عدد الأعضاء: ${data.members.size}", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("متصلون صوتياً: ${data.onlineCount}", color = Mint, fontWeight = FontWeight.Bold)
+            }
             LazyColumn(
                 Modifier.weight(1f).fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
