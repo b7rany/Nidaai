@@ -287,16 +287,29 @@ module.exports = {
           Object.keys(body || {}).some(key => !["is_active", "display_name"].includes(key))) {
         return send(res, 400, { error: "لا توجد تغييرات صالحة." });
       }
-      const updated = await pool.query(
-        "UPDATE users SET display_name = COALESCE($1, display_name), is_active = COALESCE($2, is_active), updated_at = NOW() WHERE public_id = $3 AND account_role = 'user' RETURNING public_id, display_name, account_role, is_active",
-        [updates.display_name || null, typeof updates.is_active === "boolean" ? updates.is_active : null, targetId]
-      );
-      if (!updated.rowCount) return send(res, 404, { error: "الحساب غير موجود." });
-      await pool.query(
-        "INSERT INTO admin_audit_log (actor_user_id, action, target_public_id, details) VALUES ($1, 'user_account_updated', $2, $3)",
-        [actor.id, targetId, JSON.stringify(updates)]
-      );
-      return send(res, 200, { user: updated.rows[0] });
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        const updated = await client.query(
+          "UPDATE users SET display_name = COALESCE($1, display_name), is_active = COALESCE($2, is_active), updated_at = NOW() WHERE public_id = $3 AND account_role = 'user' RETURNING public_id, display_name, account_role, is_active",
+          [updates.display_name || null, typeof updates.is_active === "boolean" ? updates.is_active : null, targetId]
+        );
+        if (!updated.rowCount) {
+          await client.query("ROLLBACK");
+          return send(res, 404, { error: "الحساب غير موجود." });
+        }
+        await client.query(
+          "INSERT INTO admin_audit_log (actor_user_id, action, target_public_id, details) VALUES ($1, 'user_account_updated', $2, $3)",
+          [actor.id, targetId, JSON.stringify(updates)]
+        );
+        await client.query("COMMIT");
+        return send(res, 200, { user: updated.rows[0] });
+      } catch (error) {
+        await client.query("ROLLBACK");
+        throw error;
+      } finally {
+        client.release();
+      }
     }
 
     if (req.method === "GET" && path === "/api/v2/admin/audit") {
@@ -317,15 +330,26 @@ module.exports = {
       }
       const body = await readJson(req);
       if (typeof body?.enabled !== "boolean") return send(res, 400, { error: "حالة التفويض غير صحيحة." });
-      const updated = await pool.query(
-        "UPDATE admin_delegation SET enabled = $1, enabled_at = CASE WHEN $1 THEN NOW() ELSE enabled_at END, enabled_by = CASE WHEN $1 THEN $2 ELSE enabled_by END, revoked_at = CASE WHEN $1 THEN revoked_at ELSE NOW() END, revoked_by = CASE WHEN $1 THEN revoked_by ELSE $2 END WHERE id = 1 RETURNING enabled, enabled_at, revoked_at",
-        [body.enabled, actor.id]
-      );
-      await pool.query(
-        "INSERT INTO admin_audit_log (actor_user_id, action, target_public_id, details) VALUES ($1, $2, '999', $3)",
-        [actor.id, body.enabled ? "supervisor_delegation_enabled" : "supervisor_delegation_revoked", JSON.stringify({ enabled: body.enabled })]
-      );
-      return send(res, 200, { delegation: updated.rows[0] });
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        const updated = await client.query(
+          "UPDATE admin_delegation SET enabled = $1, enabled_at = CASE WHEN $1 THEN NOW() ELSE enabled_at END, enabled_by = CASE WHEN $1 THEN $2 ELSE enabled_by END, revoked_at = CASE WHEN $1 THEN revoked_at ELSE NOW() END, revoked_by = CASE WHEN $1 THEN revoked_by ELSE $2 END WHERE id = 1 RETURNING enabled, enabled_at, revoked_at",
+          [body.enabled, actor.id]
+        );
+        if (!updated.rowCount) throw new Error("سجل تفويض الإدارة غير مهيأ.");
+        await client.query(
+          "INSERT INTO admin_audit_log (actor_user_id, action, target_public_id, details) VALUES ($1, $2, '999', $3)",
+          [actor.id, body.enabled ? "supervisor_delegation_enabled" : "supervisor_delegation_revoked", JSON.stringify({ enabled: body.enabled })]
+        );
+        await client.query("COMMIT");
+        return send(res, 200, { delegation: updated.rows[0] });
+      } catch (error) {
+        await client.query("ROLLBACK");
+        throw error;
+      } finally {
+        client.release();
+      }
     }
 
     if (req.method === "GET" && path === "/api/v2/admin/delegation") {
