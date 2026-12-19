@@ -26,7 +26,6 @@ const pool = new Pool({
 
 const schema = require("./schema");
 
-
 function send(res, status, payload) {
   const body = JSON.stringify(payload);
   res.writeHead(status, {
