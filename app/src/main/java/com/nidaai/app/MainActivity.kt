@@ -1651,18 +1651,104 @@ private fun AboutScreen(onBack: () -> Unit) {
 }
 
 @Composable
-private fun ActivityScreen(onBack: () -> Unit) {
+private fun ActivityScreen(token: String, onBack: () -> Unit) {
+    var entries by remember(token) { mutableStateOf<List<WadehActivityEntry>>(emptyList()) }
+    var loading by remember(token) { mutableStateOf(true) }
+    var error by remember(token) { mutableStateOf<String?>(null) }
+    var refresh by remember { mutableStateOf(0) }
+    LaunchedEffect(token, refresh) {
+        loading = true
+        try {
+            entries = WadehApi.activity(token)
+            error = null
+        } catch (exception: Exception) {
+            error = exception.message ?: "تعذر تحميل سجل النشاط."
+        } finally {
+            loading = false
+        }
+    }
     ScreenShell("سجل النشاط", onBack) {
-        Spacer(Modifier.height(12.dp))
-        EmptyState(Icons.Default.History, "لا يوجد سجل بعد", "سيظهر هنا سجل النداءات والانضمام والمغادرة بعد تفعيل الخدمة.")
+        Spacer(Modifier.height(10.dp))
+        if (loading) CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally), color = Mint)
+        error?.let { Text(it, color = Color(0xFFFFB4AB), fontSize = 12.sp) }
+        OutlinedButton(onClick = { refresh++ }, modifier = Modifier.fillMaxWidth()) { Text("تحديث السجل") }
+        if (!loading && entries.isEmpty() && error == null) {
+            EmptyState(Icons.Default.History, "لا يوجد نشاط بعد", "ستظهر هنا جلسات الاتصال والنداءات والرسائل المسجلة.")
+        }
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 8.dp)) {
+            items(entries, key = { it.id }) { entry ->
+                val label = when (entry.eventType) {
+                    "voice_joined" -> "انضمام إلى الاتصال الصوتي"
+                    "voice_left" -> "مغادرة الاتصال الصوتي"
+                    "push_to_talk_started" -> "بدء النداء"
+                    "push_to_talk_stopped" -> "إنهاء النداء"
+                    "channel_joined" -> "انضمام إلى قناة"
+                    "channel_left" -> "مغادرة قناة"
+                    "message_sent" -> "إرسال رسالة"
+                    else -> entry.eventType
+                }
+                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(13.dp)) {
+                    Column(Modifier.padding(13.dp)) {
+                        Text(label, color = Color.White, fontWeight = FontWeight.Bold)
+                        if (entry.channelName.isNotBlank() || entry.channelCode.isNotBlank()) Text("\${entry.channelName} • \${entry.channelCode}", color = Mint, fontSize = 11.sp)
+                        Text(entry.createdAt, color = Muted, fontSize = 10.sp)
+                    }
+                }
+            }
+        }
     }
 }
 
 @Composable
-private fun NotificationsScreen(onBack: () -> Unit) {
+private fun NotificationsScreen(token: String, onBack: () -> Unit) {
+    var entries by remember(token) { mutableStateOf<List<WadehNotification>>(emptyList()) }
+    var loading by remember(token) { mutableStateOf(true) }
+    var error by remember(token) { mutableStateOf<String?>(null) }
+    var refresh by remember { mutableStateOf(0) }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(token, refresh) {
+        loading = true
+        try {
+            entries = WadehApi.notifications(token)
+            error = null
+        } catch (exception: Exception) {
+            error = exception.message ?: "تعذر تحميل الإشعارات."
+        } finally {
+            loading = false
+        }
+    }
     ScreenShell("الإشعارات", onBack) {
-        Spacer(Modifier.height(12.dp))
-        EmptyState(Icons.Default.NotificationsNone, "لا توجد إشعارات", "ستظهر هنا تنبيهات الدعوات والقنوات والنداءات.")
+        Spacer(Modifier.height(10.dp))
+        if (loading) CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally), color = Mint)
+        error?.let { Text(it, color = Color(0xFFFFB4AB), fontSize = 12.sp) }
+        OutlinedButton(onClick = { refresh++ }, modifier = Modifier.fillMaxWidth()) { Text("تحديث الإشعارات") }
+        if (!loading && entries.isEmpty() && error == null) {
+            EmptyState(Icons.Default.NotificationsNone, "لا توجد إشعارات", "ستظهر هنا تنبيهات الرسائل الجديدة في قنواتك.")
+        }
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 8.dp)) {
+            items(entries, key = { it.id }) { entry ->
+                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = if (entry.isRead) Panel else Panel2), shape = RoundedCornerShape(13.dp)) {
+                    Column(Modifier.padding(13.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(entry.title, color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                            if (!entry.isRead) Text("جديد", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Text(entry.body, color = Color(0xFFD5E9FF), fontSize = 12.sp)
+                        Text(entry.createdAt, color = Muted, fontSize = 10.sp)
+                        if (!entry.isRead) TextButton(onClick = {
+                            scope.launch {
+                                try {
+                                    WadehApi.markNotificationRead(token, entry.id)
+                                    entries = entries.map { if (it.id == entry.id) it.copy(isRead = true) else it }
+                                } catch (exception: Exception) {
+                                    error = exception.message ?: "تعذر تحديث الإشعار."
+                                }
+                            }
+                        }) { Text("تحديد كمقروء") }
+                    }
+                }
+            }
+        }
     }
 }
 
