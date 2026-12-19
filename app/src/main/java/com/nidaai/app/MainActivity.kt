@@ -56,7 +56,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 MaterialTheme {
-                    NidaaiHome()
+                    WadehHome()
                 }
             }
         }
@@ -64,7 +64,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun NidaaiHome() {
+private fun WadehHome() {
     val notice = remember { mutableStateOf("الاتصال بالخدمة غير مهيأ بعد") }
 
     Surface(
@@ -82,8 +82,8 @@ private fun NidaaiHome() {
             ) {
                 Icon(Icons.Default.Info, contentDescription = "معلومات", tint = Forest)
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("ندائي", fontSize = 32.sp, fontWeight = FontWeight.Black, color = Forest)
-                    Text("معاً لنصل إلى من يحتاجنا", fontSize = 13.sp, color = Muted)
+                    Text("واضح", fontSize = 32.sp, fontWeight = FontWeight.Black, color = Forest)
+                    Text("تطلب.. ونلبي", fontSize = 13.sp, color = Muted)
                 }
                 Icon(Icons.Default.Settings, contentDescription = "الإعدادات", tint = Forest)
             }
@@ -105,7 +105,7 @@ private fun NidaaiHome() {
                     modifier = Modifier.weight(1.25f),
                     title = "القناة",
                     value = "101.1",
-                    detail = "قناة النداء العامة",
+                    detail = "قناة واضح العامة",
                     icon = {}
                 )
                 StatusCard(
@@ -129,7 +129,7 @@ private fun NidaaiHome() {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(Icons.Default.Sos, contentDescription = null, modifier = Modifier.size(64.dp), tint = Color.White)
                     Spacer(Modifier.height(8.dp))
-                    Text("نداء", fontSize = 38.sp, fontWeight = FontWeight.Black, color = Color.White)
+                    Text("واضح", fontSize = 38.sp, fontWeight = FontWeight.Black, color = Color.White)
                 }
             }
 
@@ -143,7 +143,7 @@ private fun NidaaiHome() {
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                "سيتم تحديد موقعك وإرسال نداء الاستغاثة",
+                "سيتم تحديد موقعك وإرسال طلب المساعدة",
                 fontSize = 13.sp,
                 color = Muted
             )
@@ -164,7 +164,7 @@ private fun NidaaiHome() {
                 )
             }
             Spacer(Modifier.height(18.dp))
-            Text("ندائي • أملٌ في زمن الحاجة", color = Forest, fontWeight = FontWeight.Bold)
+            Text("واضح • أبشر، حاضر، تأمر", color = Forest, fontWeight = FontWeight.Bold)
         }
     }
 }
