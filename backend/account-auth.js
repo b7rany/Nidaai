@@ -44,6 +44,13 @@ module.exports = {
       ALTER TABLE users DROP CONSTRAINT IF EXISTS users_account_role_check;
       ALTER TABLE users ADD CONSTRAINT users_account_role_check
         CHECK (account_role IN ('user', 'root_admin', 'supervisor'));
+      ALTER TABLE users DROP CONSTRAINT IF EXISTS users_reserved_ids_role_check;
+      ALTER TABLE users ADD CONSTRAINT users_reserved_ids_role_check
+        CHECK (
+          (account_role = 'user' AND (public_id IS NULL OR public_id NOT IN ('000', '999')))
+          OR (account_role = 'root_admin' AND public_id = '000')
+          OR (account_role = 'supervisor' AND public_id = '999')
+        );
       WITH numbered_legacy AS (
         SELECT id, ROW_NUMBER() OVER (ORDER BY id) AS rn
           FROM users
