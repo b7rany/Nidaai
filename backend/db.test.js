@@ -31,6 +31,10 @@ test("PostgreSQL schema is valid, repeatable, and enforces E.164 phone numbers",
     assert.ok(migration.fields.length >= 4, "numbered account migration columns exist");
     const delegation = await client.query("SELECT enabled FROM admin_delegation WHERE id = 1");
     assert.equal(delegation.rowCount, 1, "the supervisor delegation record is initialized");
+    for (const table of ["user_activity", "user_notifications", "voice_sessions", "voice_presence"]) {
+      const exists = await client.query("SELECT to_regclass($1) AS table_name", ["public." + table]);
+      assert.ok(exists.rows[0].table_name, table + " migration table exists");
+    }
 
     await client.query("BEGIN");
     try {
