@@ -264,7 +264,7 @@ private fun WadehApp() {
                 })
                 WadehPage.Conversation -> ConversationScreen(sessionToken, selectedCode, selectedChannel, onBack = { go(WadehPage.Home) })
                 WadehPage.Statistics -> StatisticsScreen(onBack = { go(WadehPage.Home) })
-                WadehPage.Members -> MembersScreen(selectedChannel, onBack = { go(WadehPage.Home) })
+                WadehPage.Members -> MembersScreen(sessionToken, selectedCode, selectedChannel, onBack = { go(WadehPage.ChannelDetails) })
                 WadehPage.Profile -> ProfileScreen(profileName, profileId, profileRole, onBack = { go(WadehPage.Home) }, onEdit = { go(WadehPage.EditProfile) }, onSettings = { go(WadehPage.Settings) }, onLogin = { go(WadehPage.Login) }, onAdmin = { go(WadehPage.Admin) }, onChangePassword = { go(WadehPage.ChangePassword) }, onRecoverySetup = { go(WadehPage.RecoverySetup) }, signedIn = signedIn, onLogout = {
                     scope.launch {
                         try {
@@ -765,18 +765,161 @@ private fun InviteScreen(channel: String, code: String, onBack: () -> Unit) {
 }
 
 @Composable
-private fun MembersScreen(channel: String, onBack: () -> Unit) {
-    ScreenShell("المتواجدون", onBack) {
-        Spacer(Modifier.height(10.dp))
-        Text(channel, color = Mint, fontWeight = FontWeight.Bold)
-        Text("لا توجد بيانات حضور حية قبل تشغيل خدمة الاتصال", color = Muted, fontSize = 11.sp)
-        Spacer(Modifier.height(12.dp))
-        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(14.dp)) {
-            Column(Modifier.fillMaxWidth().padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(Icons.Default.Groups, null, tint = Mint, modifier = Modifier.size(48.dp))
-                Text("بانتظار الاتصال بالخادم", color = Color.White, fontWeight = FontWeight.Bold)
-                Text("سيظهر هنا الأعضاء المتصلون فعلياً وأدوارهم داخل القناة.", color = Muted, fontSize = 11.sp, textAlign = TextAlign.Center)
+private fun MembersScreen(token: String, code: String, channel: String, onBack: () -> Unit) {
+    var result by remember(code) { mutableStateOf<WadehChannelMembers?>(null) }
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var busyPublicId by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+
+    suspend fun refreshMembers() {
+        loading = true
+        try {
+            result = WadehApi.channelMembers(token, code)
+            error = null
+        } catch (exception: Exception) {
+            error = exception.message ?: "تعذر تحميل أعضاء القناة."
+        } finally {
+            loading = false
+        }
+    }
+
+    LaunchedEffect(token, code) {
+        if (token.isBlank()) {
+            error = "سجّل الدخول لعرض أعضاء القناة."
+            loading = false
+        } else {
+            refreshMembers()
+        }
+    }
+
+    ScreenShell("أعضاء القناة", onBack) {
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(channel, color = Mint, fontWeight = FontWeight.Bold)
+                Text("القناة $code", color = Muted, fontSize = 11.sp)
             }
+            IconButton(onClick = { scope.launch { refreshMembers() } }, enabled = !loading) {
+                Icon(Icons.Default.Refresh, contentDescription = "تحديث الأعضاء", tint = Mint)
+            }
+        }
+        Text(
+            when (result?.myRole) {
+                "owner" -> "أنت مالك القناة: يمكنك تعيين المشرفين وإزالة الأعضاء."
+                "moderator" -> "أنت مشرف: يمكنك إزالة الأعضاء العاديين."
+                else -> "قائمة أعضاء القناة وصلاحياتهم."
+            },
+            color = Muted,
+            fontSize = 11.sp,
+            modifier = Modifier.padding(bottom = 10.dp)
+        )
+        if (loading && result == null) {
+            CircularProgressIndicator(color = Mint, modifier = Modifier.align(Alignment.CenterHorizontally))
+        }
+        error?.let { Text(it, color = Color(0xFFFFB4AB), fontSize = 12.sp, modifier = Modifier.padding(vertical = 8.dp)) }
+        result?.let { data ->
+            Text("عدد الأعضاء: ${data.members.size}", color = Color.White, fontWeight = FontWeight.Bold)
+            LazyColumn(
+                Modifier.weight(1f).fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(vertical = 12.dp)
+            ) {
+                items(data.members, key = { it.publicId }) { member ->
+                    Card(
+                        Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = Panel),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    if (member.role == "owner") Icons.Default.VerifiedUser else if (member.role == "moderator") Icons.Default.Security else Icons.Default.Person,
+                                    contentDescription = null,
+                                    tint = Mint
+                                )
+                                Spacer(Modifier.width(9.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(member.displayName, color = Color.White, fontWeight = FontWeight.Bold)
+                                    Text("#${member.publicId}", color = Muted, fontSize = 11.sp)
+                                }
+                                Text(
+                                    when (member.role) {
+                                        "owner" -> "المالك"
+                                        "moderator" -> "مشرف"
+                                        else -> "عضو"
+                                    },
+                                    color = if (member.role == "member") Muted else Mint,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            if (data.myRole == "owner" && member.role != "owner") {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            busyPublicId = member.publicId
+                                            scope.launch {
+                                                try {
+                                                    WadehApi.updateChannelMemberRole(token, code, member.publicId, if (member.role == "moderator") "member" else "moderator")
+                                                    refreshMembers()
+                                                } catch (exception: Exception) {
+                                                    error = exception.message ?: "تعذر تحديث صلاحية العضو."
+                                                } finally {
+                                                    busyPublicId = ""
+                                                }
+                                            }
+                                        },
+                                        enabled = busyPublicId.isBlank(),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Text(if (member.role == "moderator") "إلغاء الإشراف" else "تعيين مشرف")
+                                    }
+                                    OutlinedButton(
+                                        onClick = {
+                                            busyPublicId = member.publicId
+                                            scope.launch {
+                                                try {
+                                                    WadehApi.removeChannelMember(token, code, member.publicId)
+                                                    refreshMembers()
+                                                } catch (exception: Exception) {
+                                                    error = exception.message ?: "تعذر إزالة العضو."
+                                                } finally {
+                                                    busyPublicId = ""
+                                                }
+                                            }
+                                        },
+                                        enabled = busyPublicId.isBlank(),
+                                        modifier = Modifier.weight(1f),
+                                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFFB4AB))
+                                    ) { Text("إزالة العضو") }
+                                }
+                            } else if (data.myRole == "moderator" && member.role == "member") {
+                                OutlinedButton(
+                                    onClick = {
+                                        busyPublicId = member.publicId
+                                        scope.launch {
+                                            try {
+                                                WadehApi.removeChannelMember(token, code, member.publicId)
+                                                refreshMembers()
+                                            } catch (exception: Exception) {
+                                                error = exception.message ?: "تعذر إزالة العضو."
+                                            } finally {
+                                                busyPublicId = ""
+                                            }
+                                        }
+                                    },
+                                    enabled = busyPublicId.isBlank(),
+                                    modifier = Modifier.fillMaxWidth(),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFFB4AB))
+                                ) { Text("إزالة العضو") }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (result?.members?.isEmpty() == true) {
+            Text("لا يوجد أعضاء في هذه القناة حالياً.", color = Muted)
         }
     }
 }
