@@ -132,7 +132,6 @@ private fun Header(title: String, onBack: (() -> Unit)? = null, trailing: (@Comp
         }
         Column(Modifier.weight(1f)) {
             Text(title, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
-            Text("واضح • إذا نادى أحد، الكل يسمع ويستجيب!", color = Color(0xFFD7E9FF), fontSize = 10.sp)
         }
         trailing?.invoke()
     }
@@ -163,14 +162,34 @@ private fun HomeScreen(
                 .padding(horizontal = horizontalPadding),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Header("واضح")
+            Spacer(Modifier.height(if (compact) 4.dp else 8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    Icons.Default.Radio,
+                    contentDescription = "جهاز لاسلكي",
+                    tint = Color(0xFF8FE8FF),
+                    modifier = Modifier.size(if (compact) 34.dp else 40.dp)
+                )
+                Spacer(Modifier.width(9.dp))
+                Text(
+                    "واضح",
+                    color = Color.White,
+                    fontSize = if (compact) 30.sp else 36.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 1.sp
+                )
+            }
             Text(
-                "إذا نادى أحد، الكل يسمع ويستجيب!",
-                color = Color.White,
+                "إذا نادى أحد، الكل يسمع ويستجيب",
+                color = Color(0xFFD7E9FF),
                 fontSize = titleSize,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().padding(bottom = if (compact) 8.dp else 12.dp)
+                modifier = Modifier.fillMaxWidth().padding(top = 3.dp, bottom = if (compact) 8.dp else 12.dp)
             )
 
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
