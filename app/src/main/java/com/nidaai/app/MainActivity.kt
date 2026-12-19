@@ -628,8 +628,10 @@ private fun AccountScreen(register: Boolean, onBack: () -> Unit, onSwitch: () ->
                 if (register) { OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("الاسم الظاهر") }, singleLine = true) }
                 OutlinedTextField(phone, { phone = it }, Modifier.fillMaxWidth(), label = { Text("رقم الهاتف مع مفتاح الدولة") }, singleLine = true)
                 OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth(), label = { Text("كلمة المرور") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
-                Text("واجهة الحساب جاهزة شكلياً؛ لا ترسل بياناتك قبل تفعيل الاتصال الآمن بالخادم.", color = Color(0xFF68757A), fontSize = 11.sp)
-                Button(onClick = onSubmit, Modifier.fillMaxWidth(), enabled = phone.isNotBlank() && password.length >= 8 && (!register || name.trim().length >= 2)) { Text(if (register) "إنشاء الحساب" else "دخول") }
+                Text("التسجيل وتسجيل الدخول لم يُربطا بالخادم الآمن بعد. لن تُرسل بياناتك ولن يُنشأ حساب تجريبي.", color = Color(0xFF68757A), fontSize = 11.sp)
+                Button(onClick = onSubmit, Modifier.fillMaxWidth(), enabled = false) {
+                    Text(if (register) "إنشاء الحساب — غير متاح بعد" else "تسجيل الدخول — غير متاح بعد")
+                }
                 TextButton(onClick = onSwitch, Modifier.align(Alignment.CenterHorizontally)) { Text(if (register) "لدي حساب بالفعل" else "إنشاء حساب جديد") }
             }
         }
