@@ -77,7 +77,14 @@ module.exports = {
       "CREATE TABLE IF NOT EXISTS admin_delegation (id SMALLINT PRIMARY KEY CHECK (id = 1), enabled BOOLEAN NOT NULL DEFAULT FALSE, enabled_at TIMESTAMPTZ, enabled_by BIGINT REFERENCES users(id), revoked_at TIMESTAMPTZ, revoked_by BIGINT REFERENCES users(id));",
       "INSERT INTO admin_delegation (id, enabled) VALUES (1, FALSE) ON CONFLICT (id) DO NOTHING;",
       "CREATE TABLE IF NOT EXISTS admin_audit_log (id BIGSERIAL PRIMARY KEY, actor_user_id BIGINT REFERENCES users(id) ON DELETE SET NULL, action VARCHAR(80) NOT NULL, target_public_id CHAR(3), details JSONB NOT NULL DEFAULT '{}'::jsonb, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW());",
-      "CREATE INDEX IF NOT EXISTS admin_audit_log_created_idx ON admin_audit_log(created_at DESC);"
+      "CREATE INDEX IF NOT EXISTS admin_audit_log_created_idx ON admin_audit_log(created_at DESC);",
+      "CREATE TABLE IF NOT EXISTS user_activity (id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE, event_type VARCHAR(48) NOT NULL, channel_code CHAR(3), metadata JSONB NOT NULL DEFAULT '{}'::jsonb, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW());",
+      "CREATE INDEX IF NOT EXISTS user_activity_user_created_idx ON user_activity(user_id, created_at DESC);",
+      "CREATE TABLE IF NOT EXISTS user_notifications (id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE, notification_type VARCHAR(48) NOT NULL, title VARCHAR(120) NOT NULL, body VARCHAR(500) NOT NULL, is_read BOOLEAN NOT NULL DEFAULT FALSE, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW());",
+      "CREATE INDEX IF NOT EXISTS user_notifications_user_created_idx ON user_notifications(user_id, created_at DESC);",
+      "CREATE TABLE IF NOT EXISTS voice_sessions (id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE, channel_id BIGINT NOT NULL REFERENCES channels(id) ON DELETE CASCADE, started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), ended_at TIMESTAMPTZ, duration_seconds INTEGER CHECK (duration_seconds IS NULL OR duration_seconds >= 0));",
+      "CREATE INDEX IF NOT EXISTS voice_sessions_started_idx ON voice_sessions(started_at DESC);",
+      "CREATE TABLE IF NOT EXISTS voice_presence (user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE, channel_id BIGINT NOT NULL REFERENCES channels(id) ON DELETE CASCADE, last_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), PRIMARY KEY (user_id, channel_id));"
     ].join("\n");
     await pool.query(migration);
 
