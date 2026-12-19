@@ -234,6 +234,7 @@ private fun ChannelsScreen(onBack: () -> Unit, onCreate: () -> Unit, onJoin: () 
             }
         }
         OutlinedButton(onClick = onJoin, Modifier.fillMaxWidth().padding(bottom = 8.dp)) { Icon(Icons.Default.Login, null); Spacer(Modifier.width(8.dp)); Text("الانضمام برقم القناة") }
+        OutlinedButton(onClick = onRedeem, Modifier.fillMaxWidth().padding(bottom = 8.dp)) { Icon(Icons.Default.VpnKey, null); Spacer(Modifier.width(8.dp)); Text("لدي رمز دعوة") }
         Button(onClick = onCreate, Modifier.fillMaxWidth().padding(bottom = 16.dp), colors = ButtonDefaults.buttonColors(containerColor = Blue), shape = RoundedCornerShape(13.dp)) { Icon(Icons.Default.Add, null); Spacer(Modifier.width(8.dp)); Text("إنشاء قناة جديدة") }
     }
 }
