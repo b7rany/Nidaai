@@ -238,6 +238,7 @@ async function handle(req, res) {
   if (url.pathname === "/api/v1/auth/login" && req.method === "POST") {
     if (!authRateAllowed(req)) return send(res, 429, { error: "محاولات كثيرة. حاول بعد قليل." });
     const body = await readJson(req);
+    if (!body || typeof body !== "object" || Array.isArray(body)) return send(res, 400, { error: "بيانات الطلب غير صحيحة." });
     const phone = String(body.phone_e164 || "").trim();
     const password = typeof body.password === "string" ? body.password : "";
     if (!/^\\+[1-9][0-9]{7,14}$/.test(phone) || password.length < 1 || password.length > 128) {
