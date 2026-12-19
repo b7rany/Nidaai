@@ -96,10 +96,14 @@ private fun WadehApp() {
                 profileName = WadehApi.currentUser(sessionToken)
                 signedIn = true
                 WadehSession.save(context, sessionToken, profileName)
-            } catch (_: Exception) {
-                WadehSession.clear(context)
-                sessionToken = ""
-                signedIn = false
+            } catch (error: Exception) {
+                if (error is WadehApiException && error.statusCode == 401) {
+                    WadehSession.clear(context)
+                    sessionToken = ""
+                    signedIn = false
+                } else {
+                    channelError = error.message ?: "تعذر التحقق من الجلسة حالياً."
+                }
             }
         }
         try {
