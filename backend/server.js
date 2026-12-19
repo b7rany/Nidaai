@@ -267,6 +267,19 @@ async function handle(req, res) {
     });
   }
 
+  if (req.method === "GET" && url.pathname === "/api/v1/stats") {
+    const user = await currentUser(req);
+    if (!user) return send(res, 401, { error: "يلزم تسجيل الدخول لعرض الإحصائيات." });
+    const result = await pool.query(
+      `SELECT
+         (SELECT COUNT(*)::int FROM users WHERE public_id IS NOT NULL AND is_active = TRUE) AS active_accounts,
+         (SELECT COUNT(*)::int FROM channels WHERE is_active = TRUE) AS active_channels,
+         (SELECT COUNT(*)::int FROM channel_messages) AS total_messages,
+         (SELECT COUNT(*)::int FROM channel_members m JOIN users u ON u.id = m.user_id WHERE u.is_active = TRUE) AS channel_memberships`
+    );
+    return send(res, 200, { statistics: result.rows[0] });
+  }
+
   const messageHandled = await handleMessageRoute({ req, res, url, pool, currentUser, send, readJson });
   if (messageHandled) return;
 
