@@ -1826,14 +1826,17 @@ private fun NotificationsScreen(token: String, onBack: () -> Unit) {
     var refresh by remember { mutableStateOf(0) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(token, refresh) {
-        loading = true
-        try {
-            entries = WadehApi.notifications(token)
-            error = null
-        } catch (exception: Exception) {
-            error = exception.message ?: "تعذر تحميل الإشعارات."
-        } finally {
-            loading = false
+        while (true) {
+            loading = true
+            try {
+                entries = WadehApi.notifications(token)
+                error = null
+            } catch (exception: Exception) {
+                error = exception.message ?: "تعذر تحميل الإشعارات."
+            } finally {
+                loading = false
+            }
+            delay(15000)
         }
     }
     ScreenShell("الإشعارات", onBack) {
