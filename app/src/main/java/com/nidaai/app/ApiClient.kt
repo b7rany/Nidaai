@@ -17,7 +17,9 @@ data class WadehRtcCredentials(
 )
 
 data class WadehSecurityQuestion(val id: String, val label: String)
-data class WadehAccountResult(val token: String, val displayName: String, val publicId: String)
+data class WadehAccountResult(val token: String, val displayName: String, val publicId: String, val accountRole: String)
+data class WadehUserProfile(val displayName: String, val publicId: String, val accountRole: String)
+data class WadehAdminUser(val publicId: String, val displayName: String, val accountRole: String, val isActive: Boolean)
 
 data class WadehChannel(
     val code: String,
@@ -39,6 +41,7 @@ object WadehSession {
     private const val TOKEN = "bearer_token"
     private const val DISPLAY_NAME = "display_name"
     private const val PUBLIC_ID = "public_id"
+    private const val ACCOUNT_ROLE = "account_role"
 
     fun token(context: Context): String =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(TOKEN, "").orEmpty()
@@ -49,11 +52,15 @@ object WadehSession {
     fun publicId(context: Context): String =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(PUBLIC_ID, "").orEmpty()
 
-    fun save(context: Context, token: String, displayName: String, publicId: String = "") {
+    fun accountRole(context: Context): String =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(ACCOUNT_ROLE, "user").orEmpty()
+
+    fun save(context: Context, token: String, displayName: String, publicId: String = "", accountRole: String = "user") {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString(TOKEN, token)
             .putString(DISPLAY_NAME, displayName)
             .putString(PUBLIC_ID, publicId)
+            .putString(ACCOUNT_ROLE, accountRole)
             .apply()
     }
 
@@ -111,12 +118,7 @@ object WadehApi {
         }
     }
 
-    suspend fun register(
-        displayName: String,
-        password: String,
-        questionId: String,
-        answer: String
-    ): WadehAccountResult {
+    suspend fun register(displayName: String, password: String, questionId: String, answer: String): WadehAccountResult {
         val body = JSONObject()
             .put("display_name", displayName.trim())
             .put("password", normalizeDigits(password))
@@ -127,7 +129,8 @@ object WadehApi {
         return WadehAccountResult(
             result.getString("token"),
             user.getString("display_name"),
-            user.getString("public_id").trim()
+            user.getString("public_id").trim(),
+            user.optString("account_role", "user")
         )
     }
 
@@ -140,7 +143,8 @@ object WadehApi {
         return WadehAccountResult(
             result.getString("token"),
             user.getString("display_name"),
-            user.getString("public_id").trim()
+            user.getString("public_id").trim(),
+            user.optString("account_role", "user")
         )
     }
 
@@ -155,8 +159,68 @@ object WadehApi {
         )
     }
 
-    suspend fun currentUser(token: String): String =
-        request("GET", "/api/v1/auth/me", token = token).getJSONObject("user").getString("display_name")
+    suspend fun setupRecovery(token: String, questionId: String, answer: String) {
+        request(
+            "POST",
+            "/api/v2/auth/recovery-setup",
+            JSONObject().put("secret_question_id", questionId).put("secret_answer", answer.trim()),
+            token
+        )
+    }
+
+    suspend fun changePassword(token: String, oldPassword: String, newPassword: String) {
+        request(
+            "POST",
+            "/api/v2/auth/password",
+            JSONObject()
+                .put("old_password", normalizeDigits(oldPassword))
+                .put("new_password", normalizeDigits(newPassword)),
+            token
+        )
+    }
+
+    suspend fun currentUser(token: String): WadehUserProfile {
+        val user = request("GET", "/api/v1/auth/me", token = token).getJSONObject("user")
+        return WadehUserProfile(
+            user.optString("display_name"),
+            user.optString("public_id").trim(),
+            user.optString("account_role", "user")
+        )
+    }
+
+    suspend fun adminUsers(token: String): List<WadehAdminUser> {
+        val array = request("GET", "/api/v2/admin/users", token = token).getJSONArray("users")
+        return buildList {
+            for (index in 0 until array.length()) {
+                val item = array.getJSONObject(index)
+                add(
+                    WadehAdminUser(
+                        item.getString("public_id").trim(),
+                        item.getString("display_name"),
+                        item.optString("account_role", "user"),
+                        item.optBoolean("is_active", true)
+                    )
+                )
+            }
+        }
+    }
+
+    suspend fun adminDelegationEnabled(token: String): Boolean =
+        request("GET", "/api/v2/admin/delegation", token = token)
+            .getJSONObject("delegation").optBoolean("enabled", false)
+
+    suspend fun setAdminDelegation(token: String, enabled: Boolean) {
+        request("POST", "/api/v2/admin/delegation", JSONObject().put("enabled", enabled), token)
+    }
+
+    suspend fun updateAdminUser(token: String, publicId: String, active: Boolean) {
+        request(
+            "PATCH",
+            "/api/v2/admin/users/$publicId",
+            JSONObject().put("is_active", active),
+            token
+        )
+    }
 
     suspend fun publicChannels(): List<WadehChannel> {
         val array: JSONArray = request("GET", "/api/v1/channels").getJSONArray("channels")
