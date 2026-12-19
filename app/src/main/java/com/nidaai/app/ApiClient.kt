@@ -200,18 +200,14 @@ object WadehApi {
         )
     }
 
-    suspend fun updateProfile(token: String, displayName: String): WadehUserProfile {
+    suspend fun updateProfile(token: String, displayName: String): String {
         val user = request(
             "PATCH",
             "/api/v2/auth/profile",
             JSONObject().put("display_name", displayName.trim()),
             token
         ).getJSONObject("user")
-        return WadehUserProfile(
-            displayName = user.optString("display_name"),
-            publicId = user.optString("public_id"),
-            accountRole = "user"
-        )
+        return user.optString("display_name")
     }
 
     suspend fun changePassword(token: String, oldPassword: String, newPassword: String) {
