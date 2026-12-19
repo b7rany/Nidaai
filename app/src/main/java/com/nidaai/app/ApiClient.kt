@@ -37,6 +37,12 @@ data class WadehMessage(
     val senderPublicId: String,
     val createdAt: String
 )
+data class WadehStatistics(
+    val activeAccounts: Int,
+    val activeChannels: Int,
+    val totalMessages: Int,
+    val channelMemberships: Int
+)
 
 data class WadehChannel(
     val code: String,
@@ -244,6 +250,16 @@ object WadehApi {
             "/api/v2/admin/users/$publicId",
             JSONObject().put("is_active", active),
             token
+        )
+    }
+
+    suspend fun statistics(token: String): WadehStatistics {
+        val result = request("GET", "/api/v1/stats", token = token).getJSONObject("statistics")
+        return WadehStatistics(
+            activeAccounts = result.optInt("active_accounts"),
+            activeChannels = result.optInt("active_channels"),
+            totalMessages = result.optInt("total_messages"),
+            channelMemberships = result.optInt("channel_memberships")
         )
     }
 
