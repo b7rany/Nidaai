@@ -34,15 +34,15 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 private val Night = Color(0xFF031B55)
 private val Panel = Color(0xFF06285F)
 private val Panel2 = Color(0xFF0A397B)
-private val Mint = Color(0xFF27E900)
-private val MintDark = Color(0xFF1689D8)
+private val Mint = Color(0xFF35D7FF)
+private val MintDark = Color(0xFF0874E8)
 private val Blue = Color(0xFF1689D8)
 private val Red = Color(0xFFE53935)
-private val Paper = Color(0xFFF1E8D9)
-private val Ink = Color(0xFF17242A)
-private val Muted = Color(0xFF9AABB2)
+private val Paper = Color(0xFFEAF4FF)
+private val Ink = Color(0xFF102B49)
+private val Muted = Color(0xFFA9C7E8)
 
-private enum class WadehPage { Home, Channels, Conversation, Statistics, Members, Profile, Settings, About, CreateChannel, Invite, ChannelDetails, EditProfile, Help, Login, Register, JoinChannel, RedeemInvite, ManageChannel, Activity, Notifications }
+private enum class WadehPage { Home, Channels, Conversation, Statistics, Members, Profile, Settings, AudioSettings, About, CreateChannel, Invite, ChannelDetails, EditProfile, Help, Login, Register, JoinChannel, RedeemInvite, ManageChannel, Activity, Notifications }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -90,7 +90,8 @@ private fun WadehApp() {
                 WadehPage.Members -> MembersScreen(selectedChannel, onBack = { go(WadehPage.Home) })
                 WadehPage.Profile -> ProfileScreen(profileName, onBack = { go(WadehPage.Home) }, onEdit = { go(WadehPage.EditProfile) }, onSettings = { go(WadehPage.Settings) }, onLogin = { go(WadehPage.Login) }, signedIn = signedIn, onActivity = { go(WadehPage.Activity) }, onNotifications = { go(WadehPage.Notifications) })
                 WadehPage.Settings -> SettingsScreen(darkMode, notifications, speaker, onBack = { go(WadehPage.Home) },
-                    onDark = { darkMode = it }, onNotifications = { notifications = it }, onSpeaker = { speaker = it }, onHelp = { go(WadehPage.Help) }, onAbout = { go(WadehPage.About) })
+                    onDark = { darkMode = it }, onNotifications = { notifications = it }, onSpeaker = { speaker = it }, onAudio = { go(WadehPage.AudioSettings) }, onHelp = { go(WadehPage.Help) }, onAbout = { go(WadehPage.About) })
+                WadehPage.AudioSettings -> AudioSettingsScreen(speaker, onBack = { go(WadehPage.Settings) }, onSpeaker = { speaker = it })
                 WadehPage.About -> AboutScreen(onBack = { go(WadehPage.Settings) })
                 WadehPage.CreateChannel -> CreateChannelScreen(channelName, channelType, onName = { channelName = it }, onType = { channelType = it },
                     onBack = { go(WadehPage.Channels) }, onCreate = {
@@ -210,8 +211,8 @@ private fun HomeScreen(
                                     )
                                 }
                             }
-                            Text("98%", color = Mint, fontSize = if (compact) 18.sp else 21.sp, fontWeight = FontWeight.Black)
-                            Text("قوة الإشارة", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            Text("—", color = Mint, fontSize = if (compact) 18.sp else 21.sp, fontWeight = FontWeight.Black)
+                            Text("الإشارة بعد الاتصال", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                         }
                     }
                     Card(
@@ -226,8 +227,8 @@ private fun HomeScreen(
                             verticalArrangement = Arrangement.Center
                         ) {
                             Icon(Icons.Default.Groups, contentDescription = null, tint = Red, modifier = Modifier.size(if (compact) 23.dp else 27.dp))
-                            Text("24", color = Color.White, fontSize = if (compact) 18.sp else 21.sp, fontWeight = FontWeight.Black)
-                            Text("المتواجدون", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            Text("—", color = Color.White, fontSize = if (compact) 18.sp else 21.sp, fontWeight = FontWeight.Black)
+                            Text("المتواجدون فعلياً", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                         }
                     }
                     Card(
@@ -242,8 +243,8 @@ private fun HomeScreen(
                             verticalArrangement = Arrangement.Center
                         ) {
                             Icon(Icons.Default.VolumeUp, contentDescription = null, tint = Color.White, modifier = Modifier.size(if (compact) 22.dp else 25.dp))
-                            Text("85%", color = Color.White, fontSize = if (compact) 18.sp else 21.sp, fontWeight = FontWeight.Black)
-                            Text("وضوح الصوت", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            Text("—", color = Color.White, fontSize = if (compact) 18.sp else 21.sp, fontWeight = FontWeight.Black)
+                            Text("جودة الصوت بعد الربط", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                         }
                     }
                 }
@@ -510,18 +511,18 @@ private fun EditProfileScreen(current: String, onBack: () -> Unit, onSave: (Stri
 }
 
 @Composable
-private fun SettingsScreen(dark: Boolean, notifications: Boolean, speaker: Boolean, onBack: () -> Unit, onDark: (Boolean) -> Unit, onNotifications: (Boolean) -> Unit, onSpeaker: (Boolean) -> Unit, onHelp: () -> Unit, onAbout: () -> Unit) {
+private fun SettingsScreen(dark: Boolean, notifications: Boolean, speaker: Boolean, onBack: () -> Unit, onDark: (Boolean) -> Unit, onNotifications: (Boolean) -> Unit, onSpeaker: (Boolean) -> Unit, onAudio: () -> Unit, onHelp: () -> Unit, onAbout: () -> Unit) {
     ScreenShell("الإعدادات", onBack) {
         Spacer(Modifier.height(12.dp))
         SettingSwitch("الوضع الداكن", "المظهر الليلي للتطبيق", Icons.Default.DarkMode, dark, onDark)
         SettingSwitch("الإشعارات", "تنبيهات القنوات والدعوات", Icons.Default.Notifications, notifications, onNotifications)
         SettingSwitch("مكبر الصوت", "تفضيل تشغيل الصوت عبر مكبر الجهاز", Icons.Default.VolumeUp, speaker, onSpeaker)
-        ActionRow("الصوت والنداء", "النغمات ومستوى الصوت", Icons.Default.GraphicEq) {}
-        ActionRow("اللغة", "العربية", Icons.Default.Language) {}
+        ActionRow("الصوت والنداء", "إعدادات الميكروفون ومكبر الصوت", Icons.Default.GraphicEq, onAudio)
+        SettingInfoRow("اللغة", "العربية — اللغة المتاحة حالياً", Icons.Default.Language)
         ActionRow("المساعدة والدعم", "تعرف على طريقة استخدام واضح", Icons.Default.Help, onHelp)
         ActionRow("حول التطبيق", "معلومات عن واضح والإصدار", Icons.Default.Info, onAbout)
         Spacer(Modifier.height(10.dp))
-        Text("واضح — نسخة الواجهات قيد التجهيز", color = Muted, fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
+        Text("واضح • تواصل أسرع واستجابة أوضح", color = Muted, fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
     }
 }
 
