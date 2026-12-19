@@ -100,8 +100,9 @@ The initial administrator accounts are created only if their reserved IDs do not
 - `POST /api/v2/auth/login` — `public_id`, `password`.
 - `POST /api/v2/auth/recover` — `public_id`, `secret_answer`, `new_password`.
 - `POST /api/v2/auth/password` — authenticated `old_password`, `new_password`.
+- `POST /api/v2/auth/recovery-setup` — authenticated `secret_question_id`, `secret_answer` for configuring or updating recovery details.
 - `GET /api/v2/admin/delegation` and `POST /api/v2/admin/delegation` — root-only enable/revoke operation.
 - `GET /api/v2/admin/users` and `PATCH /api/v2/admin/users/:publicId` — list, activate/deactivate, or rename ordinary accounts; IDs 000 and 999 are protected.
 - `GET /api/v2/admin/audit` — latest 200 administrative audit events.
 
-The Android registration, login, and recovery screens now use API v2. Existing phone-based accounts are retained and assigned the available public IDs during migration; their existing password remains valid for their first numbered-ID login, after which they can change it to a 4–10 digit password. New registrations remain unavailable until the Render environment variables and owner-approved security questions are configured. Do not consider the rollout complete until Render deployment and real-device account flows are tested.
+The Android registration, login, recovery, password-change, recovery-setup, and administrator screens now use API v2. The root dashboard can enable/revoke supervisor delegation; authorized administrators can list and activate/deactivate ordinary accounts. Existing phone-based accounts are retained and assigned the available public IDs during migration; their existing password remains valid for their first numbered-ID login, after which they can change it to a 4–10 digit password. New registrations remain unavailable until the Render environment variables and owner-approved security questions are configured. Do not consider the rollout complete until Render deployment and real-device account flows are tested.
