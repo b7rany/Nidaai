@@ -3,6 +3,9 @@ package com.nidaai.app
 import android.os.Bundle
 import android.Manifest
 import android.content.pm.PackageManager
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -751,6 +754,7 @@ private fun InviteScreen(token: String, channel: String, code: String, onBack: (
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     ScreenShell("دعوة إلى القناة", onBack) {
         Spacer(Modifier.height(18.dp))
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Paper), shape = RoundedCornerShape(18.dp)) {
@@ -764,6 +768,17 @@ private fun InviteScreen(token: String, channel: String, code: String, onBack: (
                     Spacer(Modifier.height(14.dp))
                     Text("رمز الدعوة — انسخه وشاركه مع الأعضاء:", color = Ink, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     Text(invitation, color = Blue, fontSize = 13.sp, textAlign = TextAlign.Center)
+                    OutlinedButton(
+                        onClick = {
+                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            clipboard.setPrimaryClip(ClipData.newPlainText("Wadeh invitation", invitation))
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Default.ContentCopy, null)
+                        Spacer(Modifier.width(8.dp))
+                        Text("نسخ رمز الدعوة")
+                    }
                     Text("احتفظ بالرمز؛ لن يُعرض مرة أخرى بعد مغادرة هذه الشاشة.", color = Color(0xFF667078), fontSize = 10.sp, textAlign = TextAlign.Center)
                 }
                 error?.let { Text(it, color = Color(0xFFB3261E), fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp)) }
