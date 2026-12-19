@@ -10,7 +10,7 @@ android {
 
     defaultConfig {
         val apiBaseUrl = providers.gradleProperty("WADEH_API_BASE_URL").orElse("https://wadeh-api.onrender.com").get()
-        buildConfigField("String", "API_BASE_URL", "\\"$apiBaseUrl\\"")
+        buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
         applicationId = "com.nidaai.app"
         minSdk = 23
         targetSdk = 35
