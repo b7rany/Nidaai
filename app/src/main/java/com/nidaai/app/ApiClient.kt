@@ -1,0 +1,125 @@
+package com.nidaai.app
+
+import android.content.Context
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+
+data class WadehChannel(
+    val code: String,
+    val name: String,
+    val kind: String
+) {
+    val displayKind: String
+        get() = when (kind) {
+            "humanitarian" -> "إنسانية"
+            "private" -> "خاصة"
+            else -> "عامة"
+        }
+}
+
+class WadehApiException(message: String, val statusCode: Int = 0) : Exception(message)
+
+object WadehSession {
+    private const val PREFS = "wadeh_session"
+    private const val TOKEN = "bearer_token"
+    private const val DISPLAY_NAME = "display_name"
+
+    fun token(context: Context): String =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(TOKEN, "").orEmpty()
+
+    fun displayName(context: Context): String =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(DISPLAY_NAME, "").orEmpty()
+
+    fun save(context: Context, token: String, displayName: String) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString(TOKEN, token)
+            .putString(DISPLAY_NAME, displayName)
+            .apply()
+    }
+
+    fun clear(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply()
+    }
+}
+
+object WadehApi {
+    private val baseUrl: String
+        get() = BuildConfig.API_BASE_URL.trimEnd('/')
+
+    private suspend fun request(
+        method: String,
+        path: String,
+        body: JSONObject? = null,
+        token: String? = null
+    ): JSONObject = withContext(Dispatchers.IO) {
+        if (baseUrl.isBlank()) throw WadehApiException("عنوان الخادم غير مضبوط على نسخة التطبيق.")
+        val connection = (URL(baseUrl + path).openConnection() as HttpURLConnection).apply {
+            requestMethod = method
+            connectTimeout = 15000
+            readTimeout = 20000
+            setRequestProperty("Accept", "application/json")
+            token?.takeIf { it.isNotBlank() }?.let { setRequestProperty("Authorization", "Bearer $it") }
+            if (body != null) {
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            }
+        }
+        try {
+            if (body != null) {
+                connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            }
+            val status = connection.responseCode
+            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+            val raw = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+            val json = if (raw.isBlank()) JSONObject() else JSONObject(raw)
+            if (status !in 200..299) {
+                throw WadehApiException(json.optString("error").ifBlank { "تعذر إكمال الطلب إلى الخادم." }, status)
+            }
+            json
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    suspend fun register(phoneE164: String, displayName: String, password: String): Pair<String, String> {
+        val body = JSONObject()
+            .put("phone_e164", phoneE164.trim())
+            .put("display_name", displayName.trim())
+            .put("password", password)
+        val result = request("POST", "/api/v1/auth/register", body)
+        return result.getString("token") to result.getJSONObject("user").getString("display_name")
+    }
+
+    suspend fun login(phoneE164: String, password: String): Pair<String, String> {
+        val body = JSONObject().put("phone_e164", phoneE164.trim()).put("password", password)
+        val result = request("POST", "/api/v1/auth/login", body)
+        return result.getString("token") to result.getJSONObject("user").getString("display_name")
+    }
+
+    suspend fun currentUser(token: String): String =
+        request("GET", "/api/v1/auth/me", token = token).getJSONObject("user").getString("display_name")
+
+    suspend fun publicChannels(): List<WadehChannel> {
+        val array: JSONArray = request("GET", "/api/v1/channels").getJSONArray("channels")
+        return buildList {
+            for (index in 0 until array.length()) {
+                val item = array.getJSONObject(index)
+                add(WadehChannel(item.getString("code").trim(), item.getString("name"), item.optString("kind", "general")))
+            }
+        }
+    }
+
+    suspend fun joinPublicChannel(token: String, code: String): WadehChannel {
+        val result = request("POST", "/api/v1/channels/$code/join", JSONObject(), token)
+        val item = result.getJSONObject("channel")
+        return WadehChannel(item.getString("code").trim(), item.getString("name"), item.optString("kind", "general"))
+    }
+
+    suspend fun logout(token: String) {
+        request("POST", "/api/v1/auth/logout", JSONObject(), token)
+    }
+}
