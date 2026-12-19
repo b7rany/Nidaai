@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.BluetoothSearching
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Settings
@@ -42,6 +41,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.width
 import androidx.compose.ui.unit.sp
 
 private val Forest = Color(0xFF126B43)
@@ -97,19 +97,13 @@ private fun WadehHome() {
             ) {
                 StatusCard(
                     modifier = Modifier.weight(1f),
-                    title = "الاتصال",
-                    value = "غير متصل",
-                    detail = "بانتظار الخدمة",
-                    icon = { Icon(Icons.Default.BluetoothSearching, null, tint = Green) }
-                )
-                FrequencyCard(modifier = Modifier.weight(1.25f))
-                StatusCard(
-                    modifier = Modifier.weight(1f),
-                    title = "المستجيبون",
+                    title = "المتواجدون",
                     value = "—",
-                    detail = "غير متاح حالياً",
+                    detail = "بانتظار الاتصال",
                     icon = { Icon(Icons.Default.Groups, null, tint = Green) }
                 )
+                FrequencyCard(modifier = Modifier.weight(1.25f))
+                SignalCard(modifier = Modifier.weight(1f))
             }
 
             Spacer(Modifier.height(44.dp))
@@ -131,14 +125,14 @@ private fun WadehHome() {
             Spacer(Modifier.height(30.dp))
 
             Text(
-                "اضغط لطلب المساعدة",
+                "اضغط لبدء النداء",
                 fontSize = 21.sp,
                 fontWeight = FontWeight.Bold,
                 color = Forest
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                "سيتم تحديد موقعك وإرسال طلب المساعدة",
+                "استدعاء واستجابة عبر قناة واضح",
                 fontSize = 13.sp,
                 color = Muted
             )
@@ -160,6 +154,40 @@ private fun WadehHome() {
             }
             Spacer(Modifier.height(18.dp))
             Text("واضح • أبشر، حاضر، تأمر", color = Forest, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+
+@Composable
+private fun SignalCard(modifier: Modifier) {
+    Card(
+        modifier = modifier.height(126.dp),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = Pale)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(9.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Text("إشارة واضح", color = Ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(9.dp))
+            Row(
+                modifier = Modifier.height(25.dp),
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                verticalAlignment = Alignment.Bottom
+            ) {
+                repeat(5) { index ->
+                    Box(
+                        Modifier.width(5.dp)
+                            .height((7 + index * 4).dp)
+                            .background(Color(0xFF9BA99F), RoundedCornerShape(2.dp))
+                    )
+                }
+            }
+            Text("غير متصل", color = Forest, fontSize = 15.sp, fontWeight = FontWeight.Black)
+            Text("بانتظار الخدمة", color = Muted, fontSize = 9.sp)
         }
     }
 }
