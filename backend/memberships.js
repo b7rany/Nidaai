@@ -114,7 +114,7 @@ module.exports = async function handleMembershipRoute({ req, res, url, pool, cur
     return true;
   }
 
-  const invitationMatch = path.match(/^\/api\/v1\/channels\/([0-9]+)\/invitations$/);
+  const invitationMatch = path.match(/^\/api\/v1\/channels\/([0-9]{3})\/invitations$/);
   if (req.method === "POST" && invitationMatch) {
     const user = await currentUser(req);
     if (!authenticated(user)) {
@@ -133,8 +133,8 @@ module.exports = async function handleMembershipRoute({ req, res, url, pool, cur
       `SELECT c.id, c.visibility, m.role
          FROM channels c
          JOIN channel_members m ON m.channel_id = c.id
-        WHERE c.id = $1 AND m.user_id = $2 AND c.is_active = TRUE`,
-      [Number(invitationMatch[1]), user.id]
+        WHERE c.code = $1 AND m.user_id = $2 AND c.is_active = TRUE`,
+      [invitationMatch[1], user.id]
     );
     if (!access.rowCount || access.rows[0].visibility !== "private" ||
         !["owner", "moderator"].includes(access.rows[0].role)) {
