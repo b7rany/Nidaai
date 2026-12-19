@@ -32,6 +32,14 @@ test("the six owner-approved recovery questions are available by default", () =>
   assert.equal(questions.length, 6);
 });
 
+test("invalid recovery-question configuration safely falls back to the six built-in questions", () => {
+  process.env.SECURITY_QUESTIONS_JSON = "{invalid";
+  assert.equal(configuredQuestions().length, 6);
+  process.env.SECURITY_QUESTIONS_JSON = "[]";
+  assert.equal(configuredQuestions().length, 6);
+  delete process.env.SECURITY_QUESTIONS_JSON;
+});
+
 test("public IDs are selected by users and exclude reserved administrator IDs", () => {
   assert.equal(accountAuth.validPublicId("001"), true);
   assert.equal(accountAuth.validPublicId("527"), true);
