@@ -11,6 +11,14 @@ services:
       - key: NODE_VERSION
         value: 22
       - key: DATABASE_URL
-        sync: false
+        fromDatabase:
+          name: wadeh-db
+          property: connectionString
       - key: ADMIN_API_KEY
-        sync: false
+        generateValue: true
+
+databases:
+  - name: wadeh-db
+    databaseName: wadeh
+    user: wadeh
+    plan: free
