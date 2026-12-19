@@ -14,6 +14,19 @@ test("PostgreSQL schema is valid, repeatable, and enforces E.164 phone numbers",
     await client.query(schema);
     await accountAuth.bootstrap(pool, async () => "test-hash");
     await accountAuth.bootstrap(pool, async () => "test-hash");
+
+    // A legacy phone account must receive the next free public ID, not collide
+    // with an already-created numbered account when bootstrap runs again.
+    await client.query(
+      "INSERT INTO users (public_id, display_name, password_hash, account_role) VALUES ('001', 'حساب مرقم', 'test-hash', 'user')"
+    );
+    const legacy = await client.query(
+      "INSERT INTO users (phone_e164, display_name, password_hash, legacy_phone_account) VALUES ($1, $2, $3, TRUE) RETURNING id",
+      ["+967700000099", "حساب قديم", "test-hash"]
+    );
+    await accountAuth.bootstrap(pool, async () => "test-hash");
+    const migratedLegacy = await client.query("SELECT public_id FROM users WHERE id = $1", [legacy.rows[0].id]);
+    assert.equal(migratedLegacy.rows[0].public_id, "002", "legacy accounts are assigned the next free ID without collisions");
     const migration = await client.query("SELECT public_id, secret_question_id, secret_answer_hash, legacy_phone_account FROM users LIMIT 0");
     assert.ok(migration.fields.length >= 4, "numbered account migration columns exist");
     const delegation = await client.query("SELECT enabled FROM admin_delegation WHERE id = 1");
