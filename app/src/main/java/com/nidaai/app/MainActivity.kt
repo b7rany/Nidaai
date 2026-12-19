@@ -1318,7 +1318,7 @@ private fun AccountScreen(
                 Button(
                     onClick = { onSubmit(name, publicId, password, selectedQuestion, answer) },
                     Modifier.fillMaxWidth(),
-                    enabled = !busy && (if (register) publicId.length == 3 && publicId.toIntOrNull() in 1..998 && password.length in 4..10 && name.trim().length >= 2 && selectedQuestion.isNotBlank() && answer.trim().length >= 2 && questions.isNotEmpty() else publicId.length == 3 && password.isNotBlank())
+                    enabled = !busy && (if (register) publicId.length == 3 && (publicId.toIntOrNull()?.let { it in 1..998 } == true) && password.length in 4..10 && name.trim().length >= 2 && selectedQuestion.isNotBlank() && answer.trim().length >= 2 && questions.isNotEmpty() else publicId.length == 3 && password.isNotBlank())
                 ) { Text(if (busy) "جارٍ الاتصال..." else if (register) "إنشاء الحساب" else "دخول") }
                 TextButton(onClick = onSwitch, Modifier.align(Alignment.CenterHorizontally)) { Text(if (register) "لدي حساب بالفعل" else "إنشاء حساب جديد") }
             }
