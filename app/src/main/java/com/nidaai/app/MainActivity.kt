@@ -107,6 +107,9 @@ private fun WadehApp() {
             notice = "جارٍ تجهيز الاتصال الصوتي..."
             scope.launch {
                 try {
+                    if (selectedCode == "101") {
+                        WadehApi.joinPublicChannel(sessionToken, selectedCode)
+                    }
                     val credentials = WadehApi.rtcToken(sessionToken, selectedCode)
                     val client = WadehVoiceClient(context) { event ->
                         when (event) {
