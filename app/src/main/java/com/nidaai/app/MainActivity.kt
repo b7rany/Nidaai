@@ -1775,7 +1775,7 @@ private fun ActivityScreen(token: String, onBack: () -> Unit) {
     var refresh by remember { mutableStateOf(0) }
     LaunchedEffect(token, refresh) {
         while (true) {
-            loading = true
+            if (entries.isEmpty()) loading = true
             try {
                 entries = WadehApi.activity(token)
                 error = null
@@ -1830,7 +1830,7 @@ private fun NotificationsScreen(token: String, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     LaunchedEffect(token, refresh) {
         while (true) {
-            loading = true
+            if (entries.isEmpty()) loading = true
             try {
                 entries = WadehApi.notifications(token)
                 error = null
