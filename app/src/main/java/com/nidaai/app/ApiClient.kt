@@ -261,6 +261,16 @@ object WadehApi {
         return WadehChannel(item.getString("code").trim(), item.getString("name"), item.optString("kind", "private"))
     }
 
+    suspend fun createChannelInvitation(token: String, channelCode: String): String {
+        val result = request(
+            "POST",
+            "/api/v1/channels/$channelCode/invitations",
+            JSONObject().put("expires_in_hours", 24).put("max_uses", 10),
+            token
+        )
+        return result.getJSONObject("invitation").getString("token")
+    }
+
     suspend fun redeemInvitation(token: String, invitationToken: String): WadehChannel {
         val result = request("POST", "/api/v1/invitations/redeem", JSONObject().put("token", invitationToken.trim()), token)
         val item = result.getJSONObject("channel")
