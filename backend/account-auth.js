@@ -38,10 +38,23 @@ module.exports = {
       ALTER TABLE users ADD COLUMN IF NOT EXISTS public_id CHAR(3);
       ALTER TABLE users ADD COLUMN IF NOT EXISTS secret_question_id VARCHAR(32);
       ALTER TABLE users ADD COLUMN IF NOT EXISTS secret_answer_hash TEXT;
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS legacy_phone_account BOOLEAN NOT NULL DEFAULT FALSE;
+      UPDATE users SET legacy_phone_account = TRUE WHERE phone_e164 IS NOT NULL AND public_id IS NULL;
       UPDATE users SET account_role = 'user' WHERE account_role = 'admin' AND public_id IS NULL;
       ALTER TABLE users DROP CONSTRAINT IF EXISTS users_account_role_check;
       ALTER TABLE users ADD CONSTRAINT users_account_role_check
         CHECK (account_role IN ('user', 'root_admin', 'supervisor'));
+      WITH numbered_legacy AS (
+        SELECT id, ROW_NUMBER() OVER (ORDER BY id) AS rn
+          FROM users
+         WHERE public_id IS NULL AND legacy_phone_account = TRUE
+         ORDER BY id
+         LIMIT 998
+      )
+      UPDATE users u
+         SET public_id = LPAD(numbered_legacy.rn::text, 3, '0')
+        FROM numbered_legacy
+       WHERE u.id = numbered_legacy.id;
       CREATE UNIQUE INDEX IF NOT EXISTS users_public_id_unique
         ON users(public_id) WHERE public_id IS NOT NULL;
       CREATE TABLE IF NOT EXISTS admin_delegation (
@@ -149,15 +162,15 @@ module.exports = {
       const body = await readJson(req);
       const publicId = String(body?.public_id || "").trim();
       const password = typeof body?.password === "string" ? body.password : "";
-      if (!/^[0-9]{3}$/.test(publicId) || !validPassword(password)) {
+      if (!/^[0-9]{3}$/.test(publicId) || password.length < 1 || password.length > 128) {
         return send(res, 400, { error: "المعرّف أو كلمة المرور غير صحيحة." });
       }
       const found = await pool.query(
-        "SELECT id, public_id, display_name, account_role, password_hash FROM users WHERE public_id = $1 AND is_active = TRUE",
+        "SELECT id, public_id, display_name, account_role, password_hash, legacy_phone_account FROM users WHERE public_id = $1 AND is_active = TRUE",
         [publicId]
       );
       const user = found.rows[0];
-      if (!user || !(await checkPassword(password, user.password_hash))) {
+      if (!user || (!user.legacy_phone_account && !validPassword(password)) || !(await checkPassword(password, user.password_hash))) {
         return send(res, 401, { error: "المعرّف أو كلمة المرور غير صحيحة." });
       }
       const client = await pool.connect();
