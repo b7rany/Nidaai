@@ -178,7 +178,7 @@ private fun WadehApp() {
             try {
                 profileName = WadehApi.currentUser(sessionToken)
                 signedIn = true
-                WadehSession.save(context, sessionToken, profileName)
+                WadehSession.save(context, sessionToken, profileName, WadehSession.publicId(context))
             } catch (error: Exception) {
                 if (error is WadehApiException && error.statusCode == 401) {
                     WadehSession.clear(context)
@@ -208,10 +208,11 @@ private fun WadehApp() {
         scope.launch {
             try {
                 val result = if (register) WadehApi.register(name, password, questionId, answer) else WadehApi.login(publicId, password)
-                sessionToken = result.first
-                profileName = result.second
-                WadehSession.save(context, result.first, result.second)
+                sessionToken = result.token
+                profileName = result.displayName
+                WadehSession.save(context, result.token, result.displayName, result.publicId)
                 signedIn = true
+                notice = if (register) "تم إنشاء حسابك بنجاح. احفظ معرّفك: ${result.publicId}" else "مرحباً بعودتك. معرّفك: ${result.publicId}"
                 go(WadehPage.Profile)
             } catch (error: Exception) {
                 accountError = error.message ?: "تعذر الاتصال بالخادم."
