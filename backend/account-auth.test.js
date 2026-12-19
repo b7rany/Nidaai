@@ -1,6 +1,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { validPassword, normalizeAnswer, configuredQuestions } = require("./account-auth");
+const { Readable } = require("node:stream");
+const accountAuth = require("./account-auth");
+const { validPassword, normalizeAnswer, configuredQuestions } = accountAuth;
 
 test("numbered-account passwords accept only 4 to 10 digits", () => {
   assert.equal(validPassword("1234"), true);
@@ -31,12 +33,57 @@ test("the six owner-approved recovery questions are available by default", () =>
 });
 
 test("public IDs are selected by users and exclude reserved administrator IDs", () => {
-  const { validPublicId } = require("./account-auth");
-  assert.equal(validPublicId("001"), true);
-  assert.equal(validPublicId("527"), true);
-  assert.equal(validPublicId("998"), true);
-  assert.equal(validPublicId("000"), false);
-  assert.equal(validPublicId("999"), false);
-  assert.equal(validPublicId("12"), false);
-  assert.equal(validPublicId("12A"), false);
+  assert.equal(accountAuth.validPublicId("001"), true);
+  assert.equal(accountAuth.validPublicId("527"), true);
+  assert.equal(accountAuth.validPublicId("998"), true);
+  assert.equal(accountAuth.validPublicId("000"), false);
+  assert.equal(accountAuth.validPublicId("999"), false);
+  assert.equal(accountAuth.validPublicId("12"), false);
+  assert.equal(accountAuth.validPublicId("12A"), false);
+});
+
+test("registration returns HTTP 409 and the Arabic conflict message for an occupied public ID", async () => {
+  const statements = [];
+  const client = {
+    async query(sql) {
+      statements.push(sql.trim());
+      if (sql.includes("SELECT 1 FROM users WHERE public_id")) {
+        return { rowCount: 1, rows: [{ "?column?": 1 }] };
+      }
+      return { rowCount: 0, rows: [] };
+    },
+    release() {}
+  };
+  const req = Readable.from([Buffer.from(JSON.stringify({
+    public_id: "527",
+    display_name: "مستخدم تجريبي",
+    password: "123456",
+    secret_question_id: "primary_school",
+    secret_answer: "مدرسة النور"
+  }))]);
+  req.method = "POST";
+  req.socket = { remoteAddress: "127.0.0.1" };
+  const response = {};
+  let sent;
+  const handled = await accountAuth.handle({
+    req,
+    res: response,
+    url: new URL("http://localhost/api/v2/auth/register"),
+    pool: { async connect() { return client; } },
+    currentUser: async () => null,
+    send(_res, status, body) { sent = { status, body }; return sent; },
+    async readJson(stream) {
+      const chunks = [];
+      for await (const chunk of stream) chunks.push(chunk);
+      return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    },
+    makePasswordHash: async value => "hash:" + value,
+    checkPassword: async () => false,
+    createSession: async () => "unused",
+    ensureDefaultChannelMembership: async () => {},
+    authRateAllowed: () => true
+  });
+  assert.equal(handled.status, 409);
+  assert.equal(sent.body.error, "هذا المعرّف مستخدم من شخص آخر. اختر معرّفاً مختلفاً.");
+  assert.ok(statements.includes("ROLLBACK"), "duplicate registration transaction is rolled back");
 });
