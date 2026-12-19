@@ -121,17 +121,37 @@ private fun WadehApp() {
 
 @Composable
 private fun Header(title: String, onBack: (() -> Unit)? = null, trailing: (@Composable () -> Unit)? = null) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, null, tint = Mint) }
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (onBack != null) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.Default.ArrowBack, contentDescription = "رجوع", tint = Mint)
+            }
+        }
         Column(Modifier.weight(1f)) {
             Text(title, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
-            Text("واضح • إذا نادى أحد، الكل يسمع@Composable
-private fun HomeScreen(active: Boolean, notice: String, channel: String, code: String, onTransmit: () -> Unit, onChannels: () -> Unit) {
+            Text("واضح • إذا نادى أحد، الكل يسمع ويستجيب!", color = Color(0xFFD7E9FF), fontSize = 10.sp)
+        }
+        trailing?.invoke()
+    }
+}
+
+@Composable
+private fun HomeScreen(
+    active: Boolean,
+    notice: String,
+    channel: String,
+    code: String,
+    onTransmit: () -> Unit,
+    onChannels: () -> Unit
+) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val compact = maxHeight < 700.dp || maxWidth < 360.dp
         val horizontalPadding = if (maxWidth < 360.dp) 10.dp else 14.dp
         val tileHeight = if (compact) 88.dp else 108.dp
-        val buttonSize = minOf(maxWidth * 0.66f, if (compact) maxHeight * 0.29f else maxHeight * 0.34f)
+        val buttonSize = (if (compact) maxHeight * 0.29f else maxHeight * 0.34f)
             .coerceIn(164.dp, 244.dp)
         val titleSize = if (maxWidth < 360.dp) 11.sp else 13.sp
 
@@ -152,6 +172,7 @@ private fun HomeScreen(active: Boolean, notice: String, channel: String, code: S
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(bottom = if (compact) 8.dp else 12.dp)
             )
+
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Card(
@@ -160,9 +181,18 @@ private fun HomeScreen(active: Boolean, notice: String, channel: String, code: S
                         shape = RoundedCornerShape(14.dp),
                         border = BorderStroke(2.dp, Mint)
                     ) {
-                        Column(Modifier.fillMaxSize().padding(5.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                        Column(
+                            Modifier.fillMaxSize().padding(5.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
                             Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.Bottom) {
-                                repeat(5) { i -> Box(Modifier.width(6.dp).height((10 + i * 6).dp).clip(RoundedCornerShape(2.dp)).background(Mint)) }
+                                repeat(5) { i ->
+                                    Box(
+                                        Modifier.width(6.dp).height((10 + i * 6).dp)
+                                            .clip(RoundedCornerShape(2.dp)).background(Mint)
+                                    )
+                                }
                             }
                             Text("98%", color = Mint, fontSize = if (compact) 18.sp else 21.sp, fontWeight = FontWeight.Black)
                             Text("قوة الإشارة", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
@@ -174,8 +204,12 @@ private fun HomeScreen(active: Boolean, notice: String, channel: String, code: S
                         shape = RoundedCornerShape(14.dp),
                         border = BorderStroke(2.dp, Blue)
                     ) {
-                        Column(Modifier.fillMaxSize().padding(5.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                            Icon(Icons.Default.Groups, null, tint = Red, modifier = Modifier.size(if (compact) 23.dp else 27.dp))
+                        Column(
+                            Modifier.fillMaxSize().padding(5.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Icon(Icons.Default.Groups, contentDescription = null, tint = Red, modifier = Modifier.size(if (compact) 23.dp else 27.dp))
                             Text("24", color = Color.White, fontSize = if (compact) 18.sp else 21.sp, fontWeight = FontWeight.Black)
                             Text("المتواجدون", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                         }
@@ -186,20 +220,27 @@ private fun HomeScreen(active: Boolean, notice: String, channel: String, code: S
                         shape = RoundedCornerShape(14.dp),
                         border = BorderStroke(2.dp, Blue)
                     ) {
-                        Column(Modifier.fillMaxSize().padding(5.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                            Icon(Icons.Default.VolumeUp, null, tint = Color.White, modifier = Modifier.size(if (compact) 22.dp else 25.dp))
+                        Column(
+                            Modifier.fillMaxSize().padding(5.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Icon(Icons.Default.VolumeUp, contentDescription = null, tint = Color.White, modifier = Modifier.size(if (compact) 22.dp else 25.dp))
                             Text("85%", color = Color.White, fontSize = if (compact) 18.sp else 21.sp, fontWeight = FontWeight.Black)
                             Text("وضوح الصوت", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                         }
                     }
                 }
             }
+
             Spacer(Modifier.height(if (compact) 12.dp else 18.dp))
             Text(if (active) "وضع النداء" else "جاهز للاستجابة", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(if (compact) 8.dp else 12.dp))
+
             Box(
                 Modifier.size(buttonSize).clip(CircleShape)
                     .background(Brush.radialGradient(listOf(Color(0xFF20B9FF), Color(0xFF064BBA), Color(0xFF03143B))))
+                    .clickable(onClick = onTransmit)
                     .padding(if (compact) 10.dp else 13.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -210,7 +251,7 @@ private fun HomeScreen(active: Boolean, notice: String, channel: String, code: S
                     contentAlignment = Alignment.Center
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(if (active) Icons.Default.Stop else Icons.Default.Mic, null, tint = Color.White, modifier = Modifier.size(if (compact) 44.dp else 56.dp))
+                        Icon(if (active) Icons.Default.Stop else Icons.Default.Mic, contentDescription = null, tint = Color.White, modifier = Modifier.size(if (compact) 44.dp else 56.dp))
                         Text(
                             if (active) "إنهاء النداء" else "اضغط للنداء",
                             color = Color.White,
@@ -221,13 +262,21 @@ private fun HomeScreen(active: Boolean, notice: String, channel: String, code: S
                     }
                 }
             }
+
             Spacer(Modifier.height(if (compact) 10.dp else 14.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                repeat(23) { i -> Box(Modifier.width(4.dp).height((7 + ((i * 17) % 24)).dp).clip(CircleShape).background(if (active) Color(0xFF35D7FF) else Color(0xFF79BDF4))) }
+                repeat(23) { i ->
+                    Box(
+                        Modifier.width(4.dp).height((7 + ((i * 17) % 24)).dp)
+                            .clip(CircleShape)
+                            .background(if (active) Color(0xFF35D7FF) else Color(0xFF79BDF4))
+                    )
+                }
             }
             Spacer(Modifier.height(8.dp))
-            Text(if (active) "موجات العرض تجريبية — الصوت غير مربوط" else "اضغط لبدء النداء", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+            Text(if (active) "مؤشر العرض تجريبي — الصوت غير مربوط" else "اضغط لبدء النداء", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
             Text("استدعاء واستجابة عبر قناة واضح", color = Color(0xFFD7E9FF), fontSize = 11.sp)
+
             Card(
                 colors = CardDefaults.cardColors(containerColor = Color(0xFF05285F)),
                 shape = RoundedCornerShape(14.dp),
@@ -241,11 +290,10 @@ private fun HomeScreen(active: Boolean, notice: String, channel: String, code: S
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text("القناة الحالية: $channel • $code", color = Color.White, fontSize = 10.sp, modifier = Modifier.weight(1f))
-                TextButton(onClick = onChannels) { Text("تغيير القناة", color = Color(0xFFBDE7FF), fontSize = 11.sp) }
+                TextButton(onClick = onChannels) {
+                    Text("تغيير القناة", color = Color(0xFFBDE7FF), fontSize = 11.sp)
+                }
             }
-        }
-    }
-}  TextButton(onClick = onChannels) { Text("تغيير القناة", color = Color(0xFFBDE7FF)) }
         }
     }
 }
