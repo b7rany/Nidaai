@@ -297,7 +297,7 @@ private fun InviteScreen(channel: String, code: String, onBack: () -> Unit) {
                 Text("رابط الدعوة سيُنشأ من الخادم بعد تفعيل صلاحيات مالك القناة.", color = Color(0xFF667078), textAlign = TextAlign.Center, fontSize = 12.sp)
                 Spacer(Modifier.height(14.dp))
                 OutlinedButton(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.Link, null); Spacer(Modifier.width(8.dp)); Text("إنشاء رابط دعوة — قريباً") }
-                OutlinedButton(onClick = {}, enabled = false, Modifier.fillMaxWidth()) { Icon(Icons.Default.QrCode, null); Spacer(Modifier.width(8.dp)); Text("عرض رمز QR — قريباً") }
+                OutlinedButton(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.QrCode, null); Spacer(Modifier.width(8.dp)); Text("عرض رمز QR — قريباً") }
             }
         }
     }
