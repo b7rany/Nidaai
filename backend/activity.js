@@ -14,6 +14,13 @@ function clampLimit(value, fallback = 50) {
 }
 
 module.exports = async function handleActivityRoute({ req, res, url, pool, currentUser, send, readJson }) {
+  const path = url.pathname;
+  const handled =
+    (req.method === "GET" && ["/api/v1/activity", "/api/v1/notifications"].includes(path)) ||
+    (req.method === "PATCH" && /^\/api\/v1\/notifications\/[0-9]+\/read$/.test(path)) ||
+    (req.method === "POST" && ["/api/v1/voice/presence", "/api/v1/activity/events"].includes(path));
+  if (!handled) return false;
+
   const user = await currentUser(req);
   if (!user) {
     send(res, 401, { error: "يلزم تسجيل الدخول." });
