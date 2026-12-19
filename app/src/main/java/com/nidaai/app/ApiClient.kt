@@ -16,7 +16,8 @@ data class WadehRtcCredentials(
     val expiresIn: Int
 )
 
-data class WadehSecurityQuestion(val id: String, val label: String)\ndata class WadehAccountResult(val token: String, val displayName: String, val publicId: String)
+data class WadehSecurityQuestion(val id: String, val label: String)
+data class WadehAccountResult(val token: String, val displayName: String, val publicId: String)
 
 data class WadehChannel(
     val code: String,
@@ -36,7 +37,8 @@ class WadehApiException(message: String, val statusCode: Int = 0) : Exception(me
 object WadehSession {
     private const val PREFS = "wadeh_session"
     private const val TOKEN = "bearer_token"
-    private const val DISPLAY_NAME = "display_name"\n    private const val PUBLIC_ID = "public_id"
+    private const val DISPLAY_NAME = "display_name"
+    private const val PUBLIC_ID = "public_id"
 
     fun token(context: Context): String =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(TOKEN, "").orEmpty()
@@ -44,10 +46,14 @@ object WadehSession {
     fun displayName(context: Context): String =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(DISPLAY_NAME, "").orEmpty()
 
+    fun publicId(context: Context): String =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(PUBLIC_ID, "").orEmpty()
+
     fun save(context: Context, token: String, displayName: String, publicId: String = "") {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString(TOKEN, token)
             .putString(DISPLAY_NAME, displayName)
+            .putString(PUBLIC_ID, publicId)
             .apply()
     }
 
@@ -105,27 +111,45 @@ object WadehApi {
         }
     }
 
-    suspend fun register(displayName: String, password: String, questionId: String, answer: String): WadehAccountResult {
+    suspend fun register(
+        displayName: String,
+        password: String,
+        questionId: String,
+        answer: String
+    ): WadehAccountResult {
         val body = JSONObject()
             .put("display_name", displayName.trim())
             .put("password", password)
             .put("secret_question_id", questionId)
             .put("secret_answer", answer.trim())
         val result = request("POST", "/api/v2/auth/register", body)
-        return result.getString("token") to result.getJSONObject("user").getString("display_name")
+        val user = result.getJSONObject("user")
+        return WadehAccountResult(
+            result.getString("token"),
+            user.getString("display_name"),
+            user.getString("public_id").trim()
+        )
     }
 
-    suspend fun login(publicId: String, password: String): Pair<String, String> {
-        val body = JSONObject().put("public_id", publicId.trim()).put("password", password)
+    suspend fun login(publicId: String, password: String): WadehAccountResult {
+        val body = JSONObject()
+            .put("public_id", normalizeDigits(publicId.trim()))
+            .put("password", password)
         val result = request("POST", "/api/v2/auth/login", body)
-        return result.getString("token") to result.getJSONObject("user").getString("display_name")
+        val user = result.getJSONObject("user")
+        return WadehAccountResult(
+            result.getString("token"),
+            user.getString("display_name"),
+            user.getString("public_id").trim()
+        )
     }
 
     suspend fun recoverAccount(publicId: String, answer: String, newPassword: String) {
         request(
             "POST",
             "/api/v2/auth/recover",
-            JSONObject().put("public_id", publicId.trim())
+            JSONObject()
+                .put("public_id", normalizeDigits(publicId.trim()))
                 .put("secret_answer", answer.trim())
                 .put("new_password", newPassword)
         )
@@ -180,5 +204,17 @@ object WadehApi {
 
     suspend fun logout(token: String) {
         request("POST", "/api/v1/auth/logout", JSONObject(), token)
+    }
+
+    private fun normalizeDigits(value: String): String = buildString {
+        value.forEach { char ->
+            append(
+                when (char) {
+                    in '٠'..'٩' -> ('0'.code + (char.code - '٠'.code)).toChar()
+                    in '۰'..'۹' -> ('0'.code + (char.code - '۰'.code)).toChar()
+                    else -> char
+                }
+            )
+        }
     }
 }
