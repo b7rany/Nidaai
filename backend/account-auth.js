@@ -8,9 +8,20 @@ function validPassword(value) {
   return typeof value === "string" && /^[0-9]{4,10}$/.test(value);
 }
 
+const DEFAULT_SECURITY_QUESTIONS = [
+  { id: "primary_school", label: "ما اسم مدرستك الابتدائية؟" },
+  { id: "first_teacher", label: "ما اسم أول معلم تتذكره؟" },
+  { id: "childhood_friend", label: "ما اسم صديق طفولتك؟" },
+  { id: "birth_city", label: "ما المدينة التي وُلدت فيها؟" },
+  { id: "childhood_nickname", label: "ما لقبك في طفولتك؟" },
+  { id: "first_street", label: "ما اسم أول شارع سكنت فيه؟" }
+];
+
 function configuredQuestions() {
+  const configured = process.env.SECURITY_QUESTIONS_JSON;
+  if (!configured || !configured.trim()) return DEFAULT_SECURITY_QUESTIONS;
   try {
-    const parsed = JSON.parse(process.env.SECURITY_QUESTIONS_JSON || "[]");
+    const parsed = JSON.parse(configured);
     if (!Array.isArray(parsed)) return [];
     return parsed.filter(item =>
       item &&
