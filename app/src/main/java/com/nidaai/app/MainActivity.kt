@@ -168,11 +168,8 @@ private fun HomeScreen(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    Icons.Default.Radio,
-                    contentDescription = "جهاز لاسلكي",
-                    tint = Color(0xFF8FE8FF),
-                    modifier = Modifier.size(if (compact) 34.dp else 40.dp)
+                WadehRadioMark(
+                    modifier = Modifier.size(if (compact) 42.dp else 50.dp)
                 )
                 Spacer(Modifier.width(9.dp))
                 Text(
