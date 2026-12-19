@@ -11,7 +11,6 @@ const handleMessageRoute = require("./messages");
 const handleChannelMemberRoute = require("./channel-members");
 
 const PORT = Number(process.env.PORT || 10000);
-const ADMIN_API_KEY = process.env.ADMIN_API_KEY || "";
 const DATABASE_URL = process.env.DATABASE_URL;
 
 if (!DATABASE_URL) {
@@ -40,14 +39,6 @@ function send(res, status, payload) {
     "x-content-type-options": "nosniff"
   });
   res.end(body);
-}
-
-function authorized(req) {
-  if (!ADMIN_API_KEY) return false;
-  const supplied = String(req.headers["x-admin-key"] || "");
-  const a = Buffer.from(supplied);
-  const b = Buffer.from(ADMIN_API_KEY);
-  return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
 async function readJson(req) {
@@ -304,9 +295,10 @@ async function handle(req, res) {
   if (membershipHandled) return;
 
   if (url.pathname.startsWith("/api/v1/admin/")) {
-    if (!(await adminAuthorized(req)) && !authorized(req)) {
-      return send(res, ADMIN_API_KEY ? 401 : 503, {
-        error: ADMIN_API_KEY ? "مفتاح الإدارة غير صحيح." : "لم يتم إعداد مفتاح إدارة الخادم."
+    const adminActor = await currentUser(req);
+    if (!accountAuth.hasAdminAccess(adminActor)) {
+      return send(res, adminActor ? 403 : 401, {
+        error: adminActor ? "لا تملك صلاحية إدارة القنوات." : "يلزم تسجيل الدخول بحساب إداري مفوض."
       });
     }
 
@@ -326,6 +318,10 @@ async function handle(req, res) {
         const result = await pool.query(
           "INSERT INTO channels (code, name, kind, visibility) VALUES ($1, $2, $3, $4) RETURNING id, code, name, kind, visibility, is_active",
           [code, name, kind, visibility]
+        );
+        await pool.query(
+          "INSERT INTO admin_audit_log (actor_user_id, action, details) VALUES ($1, 'channel_created', $2)",
+          [adminActor.id, JSON.stringify({ code, name, kind, visibility })]
         );
         return send(res, 201, { channel: result.rows[0] });
       } catch (error) {
@@ -349,6 +345,10 @@ async function handle(req, res) {
           values
         );
         if (!result.rowCount) return send(res, 404, { error: "القناة غير موجودة." });
+        await pool.query(
+          "INSERT INTO admin_audit_log (actor_user_id, action, details) VALUES ($1, 'channel_updated', $2)",
+          [adminActor.id, JSON.stringify({ channel_id: Number(match[1]), changes: checked.value })]
+        );
         return send(res, 200, { channel: result.rows[0] });
       } catch (error) {
         if (error.code === "23505") return send(res, 409, { error: "رقم القناة مستخدم بالفعل." });
