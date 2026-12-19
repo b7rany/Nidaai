@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { Pool } = require("pg");
 const schema = require("./schema");
+const accountAuth = require("./account-auth");
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 
@@ -11,6 +12,12 @@ test("PostgreSQL schema is valid, repeatable, and enforces E.164 phone numbers",
   try {
     await client.query(schema);
     await client.query(schema);
+    await accountAuth.bootstrap(pool, async () => "test-hash");
+    await accountAuth.bootstrap(pool, async () => "test-hash");
+    const migration = await client.query("SELECT public_id, secret_question_id, secret_answer_hash, legacy_phone_account FROM users LIMIT 0");
+    assert.ok(migration.fields.length >= 4, "numbered account migration columns exist");
+    const delegation = await client.query("SELECT enabled FROM admin_delegation WHERE id = 1");
+    assert.equal(delegation.rowCount, 1, "the supervisor delegation record is initialized");
 
     await client.query("BEGIN");
     try {
