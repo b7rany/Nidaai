@@ -386,6 +386,7 @@ private fun ChannelsScreen(onBack: () -> Unit, onCreate: () -> Unit, onJoin: () 
         }
         val channels = listOf(Triple("القناة العامة", "101", "عامة"), Triple("الإسعاف والطوارئ", "112", "إنسانية"), Triple("سائقو المياه", "204", "إنسانية"), Triple("الإغاثة والإنقاذ", "305", "إنسانية"), Triple("قناة خاصة", "•••", "خاصة"))
             .filter { (name, _, type) -> (filter == "الكل" || filter == type) && name.contains(query, true) }
+        Text("أمثلة توضيحية للواجهة — ستظهر القنوات الفعلية بعد الاتصال بالخادم", color = Muted, fontSize = 10.sp, modifier = Modifier.padding(top = 8.dp))
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(9.dp), contentPadding = PaddingValues(vertical = 14.dp)) {
             items(channels) { (name, code, type) ->
                 Card(Modifier.fillMaxWidth().clickable { onSelect(name, code) }, colors = CardDefaults.cardColors(containerColor = Paper), shape = RoundedCornerShape(15.dp)) {
@@ -686,11 +687,11 @@ private fun StatisticsScreen(onBack: () -> Unit) {
     ScreenShell("الإحصائيات", onBack) {
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            StatCard("النداءات", "0", Modifier.weight(1f))
-            StatCard("القنوات", "0", Modifier.weight(1f))
+            StatCard("النداءات", "—", Modifier.weight(1f))
+            StatCard("القنوات", "—", Modifier.weight(1f))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            StatCard("مدة التحدث", "0 د", Modifier.weight(1f))
+            StatCard("مدة التحدث", "—", Modifier.weight(1f))
             StatCard("المتواجدون", "—", Modifier.weight(1f))
         }
         Text("ستُعرض الإحصائيات الحقيقية بعد ربط التطبيق بالخادم وخدمة الصوت.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 12.dp))
