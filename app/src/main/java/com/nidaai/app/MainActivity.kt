@@ -121,6 +121,17 @@ private fun WadehApp() {
                                 isTransmitting = false
                                 notice = "انقطع الاتصال الصوتي. حاول الانضمام مجدداً."
                             }
+                            "token_will_expire", "token_expired" -> {
+                                scope.launch {
+                                    try {
+                                        val refreshed = WadehApi.rtcToken(sessionToken, selectedCode)
+                                        val result = voiceClient?.renewToken(refreshed.token) ?: -1
+                                        notice = if (result == 0) "تم تجديد صلاحية الاتصال الصوتي." else "تعذر تجديد رمز الاتصال الصوتي."
+                                    } catch (error: Exception) {
+                                        notice = error.message ?: "تعذر تجديد رمز الاتصال الصوتي."
+                                    }
+                                }
+                            }
                             "reconnecting" -> notice = "جارٍ إعادة الاتصال الصوتي..."
                             "participant_joined" -> notice = "انضم مشارك جديد إلى القناة."
                             "participant_left" -> notice = "غادر أحد المشاركين القناة."
