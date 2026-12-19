@@ -38,6 +38,7 @@ module.exports = {
       ALTER TABLE users ADD COLUMN IF NOT EXISTS public_id CHAR(3);
       ALTER TABLE users ADD COLUMN IF NOT EXISTS secret_question_id VARCHAR(32);
       ALTER TABLE users ADD COLUMN IF NOT EXISTS secret_answer_hash TEXT;
+      UPDATE users SET account_role = 'user' WHERE account_role = 'admin' AND public_id IS NULL;
       ALTER TABLE users DROP CONSTRAINT IF EXISTS users_account_role_check;
       ALTER TABLE users ADD CONSTRAINT users_account_role_check
         CHECK (account_role IN ('user', 'root_admin', 'supervisor'));
@@ -215,6 +216,63 @@ module.exports = {
         [user.id]
       );
       return send(res, 200, { status: "password_reset" });
+    }
+
+
+    if (req.method === "GET" && path === "/api/v2/admin/users") {
+      const actor = await currentUser(req);
+      if (!actor) return send(res, 401, { error: "يلزم تسجيل الدخول." });
+      if (!(actor.public_id === "000" || (actor.public_id === "999" && actor.is_delegated))) {
+        return send(res, 403, { error: "غير مصرح." });
+      }
+      const result = await pool.query(
+        "SELECT public_id, display_name, account_role, is_active, created_at, updated_at FROM users WHERE public_id IS NOT NULL ORDER BY public_id"
+      );
+      return send(res, 200, { users: result.rows });
+    }
+
+    const userAdminMatch = path.match(/^\/api\/v2\/admin\/users\/([0-9]{3})$/);
+    if (req.method === "PATCH" && userAdminMatch) {
+      const actor = await currentUser(req);
+      if (!actor) return send(res, 401, { error: "يلزم تسجيل الدخول." });
+      const targetId = userAdminMatch[1];
+      if (!(actor.public_id === "000" || (actor.public_id === "999" && actor.is_delegated))) {
+        return send(res, 403, { error: "غير مصرح." });
+      }
+      if (targetId === "000" || targetId === "999") {
+        return send(res, 403, { error: "الحسابان الإداريان المحجوزان لا يُعدّلان من هذه الشاشة." });
+      }
+      const body = await readJson(req);
+      const updates = {};
+      if (typeof body?.is_active === "boolean") updates.is_active = body.is_active;
+      if (typeof body?.display_name === "string" && body.display_name.trim().length >= 2 && body.display_name.trim().length <= 60) {
+        updates.display_name = body.display_name.trim();
+      }
+      if (!Object.keys(updates).length || Object.keys(body || {}).some(key => !["is_active", "display_name"].includes(key))) {
+        return send(res, 400, { error: "لا توجد تغييرات صالحة." });
+      }
+      const updated = await pool.query(
+        "UPDATE users SET display_name = COALESCE($1, display_name), is_active = COALESCE($2, is_active), updated_at = NOW() WHERE public_id = $3 AND account_role = 'user' RETURNING public_id, display_name, account_role, is_active",
+        [updates.display_name || null, typeof updates.is_active === "boolean" ? updates.is_active : null, targetId]
+      );
+      if (!updated.rowCount) return send(res, 404, { error: "الحساب غير موجود." });
+      await pool.query(
+        "INSERT INTO admin_audit_log (actor_user_id, action, target_public_id, details) VALUES ($1, 'user_account_updated', $2, $3)",
+        [actor.id, targetId, JSON.stringify(updates)]
+      );
+      return send(res, 200, { user: updated.rows[0] });
+    }
+
+    if (req.method === "GET" && path === "/api/v2/admin/audit") {
+      const actor = await currentUser(req);
+      if (!actor) return send(res, 401, { error: "يلزم تسجيل الدخول." });
+      if (actor.public_id !== "000" && !(actor.public_id === "999" && actor.is_delegated)) {
+        return send(res, 403, { error: "غير مصرح." });
+      }
+      const result = await pool.query(
+        "SELECT l.action, l.target_public_id, l.details, l.created_at, u.public_id AS actor_public_id, u.display_name AS actor_name FROM admin_audit_log l LEFT JOIN users u ON u.id = l.actor_user_id ORDER BY l.created_at DESC LIMIT 200"
+      );
+      return send(res, 200, { entries: result.rows });
     }
 
     if (req.method === "POST" && path === "/api/v2/admin/delegation") {
