@@ -1,5 +1,7 @@
 const http = require("node:http");
 const crypto = require("node:crypto");
+const { promisify } = require("node:util");
+const scrypt = promisify(crypto.scrypt);
 const { Pool } = require("pg");
 const { validateChannel, validateChannelUpdate } = require("./lib");
 
@@ -134,6 +136,63 @@ async function readJson(req) {
   }
 }
 
+const authAttempts = new Map();
+const SESSION_DAYS = 30;
+
+function authRateAllowed(req) {
+  const key = req.socket.remoteAddress || "unknown";
+  const now = Date.now();
+  const current = authAttempts.get(key);
+  if (!current || current.resetAt <= now) {
+    authAttempts.set(key, { count: 1, resetAt: now + 15 * 60 * 1000 });
+    return true;
+  }
+  if (current.count >= 8) return false;
+  current.count += 1;
+  return true;
+}
+
+async function makePasswordHash(password) {
+  const salt = crypto.randomBytes(16);
+  const derived = await scrypt(password, salt, 64, { N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 });
+  return `scrypt$16384$8$1${salt.toString("hex")}${derived.toString("hex")}`;
+}
+
+async function checkPassword(password, encoded) {
+  const parts = String(encoded || "").split("$");
+  if (parts.length !== 6 || parts[0] !== "scrypt") return false;
+  const [, n, r, p, saltHex, hashHex] = parts;
+  if (n !== "16384" || r !== "8" || p !== "1" || !/^[a-f0-9]{32}$/.test(saltHex) || !/^[a-f0-9]{128}$/.test(hashHex)) return false;
+  const expected = Buffer.from(hashHex, "hex");
+  const actual = await scrypt(password, Buffer.from(saltHex, "hex"), expected.length, { N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 });
+  return crypto.timingSafeEqual(actual, expected);
+}
+
+async function createSession(client, userId) {
+  const token = crypto.randomBytes(32).toString("base64url");
+  const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
+  await client.query(
+    "INSERT INTO user_sessions (user_id, token_hash, expires_at) VALUES ($1, $2, NOW() + ($3 * INTERVAL '1 day'))",
+    [userId, tokenHash, SESSION_DAYS]
+  );
+  return token;
+}
+
+async function currentUser(req) {
+  const header = String(req.headers.authorization || "");
+  const match = header.match(/^Bearer ([A-Za-z0-9_-]{40,60})$/);
+  if (!match) return null;
+  const tokenHash = crypto.createHash("sha256").update(match[1]).digest("hex");
+  const result = await pool.query(
+    `SELECT u.id, u.phone_e164, u.display_name, u.account_role
+       FROM user_sessions s JOIN users u ON u.id = s.user_id
+      WHERE s.token_hash = $1 AND s.revoked_at IS NULL AND s.expires_at > NOW()
+        AND u.is_active = TRUE`,
+    [tokenHash]
+  );
+  return result.rows[0] || null;
+}
+
 async function handle(req, res) {
   const url = new URL(req.url, "http://localhost");
 
@@ -144,6 +203,76 @@ async function handle(req, res) {
     } catch {
       return send(res, 503, { status: "unavailable", service: "wadeh-api", database: "disconnected" });
     }
+  }
+
+  if (url.pathname === "/api/v1/auth/register" && req.method === "POST") {
+    if (!authRateAllowed(req)) return send(res, 429, { error: "محاولات كثيرة. حاول بعد قليل." });
+    const body = await readJson(req);
+    const phone = String(body.phone_e164 || "").trim();
+    const displayName = typeof body.display_name === "string" ? body.display_name.trim() : "";
+    const password = typeof body.password === "string" ? body.password : "";
+    if (!/^\\+[1-9][0-9]{7,14}$/.test(phone) || displayName.length < 2 || displayName.length > 60 || password.length < 10 || password.length > 128) {
+      return send(res, 400, { error: "تحقق من رقم الهاتف والاسم وكلمة المرور (10 أحرف على الأقل)." });
+    }
+    const passwordHash = await makePasswordHash(password);
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      const inserted = await client.query(
+        "INSERT INTO users (phone_e164, display_name, password_hash) VALUES ($1, $2, $3) RETURNING id, phone_e164, display_name, account_role",
+        [phone, displayName, passwordHash]
+      );
+      const token = await createSession(client, inserted.rows[0].id);
+      await client.query("COMMIT");
+      return send(res, 201, { user: inserted.rows[0], token, token_type: "Bearer", expires_in: SESSION_DAYS * 86400 });
+    } catch (error) {
+      await client.query("ROLLBACK");
+      if (error.code === "23505") return send(res, 409, { error: "تعذر إنشاء الحساب بهذه البيانات." });
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  if (url.pathname === "/api/v1/auth/login" && req.method === "POST") {
+    if (!authRateAllowed(req)) return send(res, 429, { error: "محاولات كثيرة. حاول بعد قليل." });
+    const body = await readJson(req);
+    const phone = String(body.phone_e164 || "").trim();
+    const password = typeof body.password === "string" ? body.password : "";
+    if (!/^\\+[1-9][0-9]{7,14}$/.test(phone) || password.length < 1 || password.length > 128) {
+      return send(res, 400, { error: "رقم الهاتف أو كلمة المرور غير صحيحة." });
+    }
+    const found = await pool.query(
+      "SELECT id, phone_e164, display_name, account_role, password_hash FROM users WHERE phone_e164 = $1 AND is_active = TRUE",
+      [phone]
+    );
+    const user = found.rows[0];
+    const valid = await checkPassword(password, user?.password_hash);
+    if (!user || !valid) return send(res, 401, { error: "رقم الهاتف أو كلمة المرور غير صحيحة." });
+    const client = await pool.connect();
+    try {
+      const token = await createSession(client, user.id);
+      return send(res, 200, {
+        user: { id: user.id, phone_e164: user.phone_e164, display_name: user.display_name, account_role: user.account_role },
+        token, token_type: "Bearer", expires_in: SESSION_DAYS * 86400
+      });
+    } finally {
+      client.release();
+    }
+  }
+
+  if (url.pathname === "/api/v1/auth/me" && req.method === "GET") {
+    const user = await currentUser(req);
+    return user ? send(res, 200, { user }) : send(res, 401, { error: "يلزم تسجيل الدخول." });
+  }
+
+  if (url.pathname === "/api/v1/auth/logout" && req.method === "POST") {
+    const header = String(req.headers.authorization || "");
+    const match = header.match(/^Bearer ([A-Za-z0-9_-]{40,60})$/);
+    if (!match) return send(res, 401, { error: "يلزم تسجيل الدخول." });
+    const tokenHash = crypto.createHash("sha256").update(match[1]).digest("hex");
+    await pool.query("UPDATE user_sessions SET revoked_at = NOW() WHERE token_hash = $1 AND revoked_at IS NULL", [tokenHash]);
+    return send(res, 200, { status: "logged_out" });
   }
 
   if (req.method === "GET" && url.pathname === "/api/v1/channels") {
