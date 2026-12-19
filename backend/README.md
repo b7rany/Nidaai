@@ -79,7 +79,7 @@ The numbered-account API is being introduced alongside the legacy phone-based AP
 - Public accounts receive unique IDs from `001` through `998`.
 - `000` is reserved for the root administrator; `999` is reserved for the supervisor.
 - User passwords are numeric and 4–10 digits. Passwords and recovery answers are stored as scrypt hashes.
-- Recovery uses the selected secret question and answer. The question list is supplied through `SECURITY_QUESTIONS_JSON` as a JSON array of `{"id":"...","label":"..." }` objects.
+- Recovery uses the selected secret question and answer. The six owner-approved questions are built in by default; `SECURITY_QUESTIONS_JSON` may optionally override them.
 - The root administrator can enable or revoke supervisor delegation. The change is timestamped in `admin_audit_log`.
 - When delegation is enabled, supervisor 999 can use the existing administrative channel endpoints. The root account 000 remains protected and cannot be modified through supervisor delegation.
 
@@ -89,7 +89,7 @@ Configure these in the Render dashboard, never in source code:
 
 - `ROOT_ADMIN_PASSWORD`: the initial numeric password for 000.
 - `SUPERVISOR_ADMIN_PASSWORD`: the initial numeric password for 999.
-- `SECURITY_QUESTIONS_JSON`: the question choices approved by the app owner.
+- `SECURITY_QUESTIONS_JSON` (optional): overrides the six built-in owner-approved recovery questions.
 
 The initial administrator accounts are created only if their reserved IDs do not already exist. Restarting the service does not reset an existing administrator password. Changing passwords later uses `POST /api/v2/auth/password`.
 
@@ -105,4 +105,4 @@ The initial administrator accounts are created only if their reserved IDs do not
 - `GET /api/v2/admin/users` and `PATCH /api/v2/admin/users/:publicId` — list, activate/deactivate, or rename ordinary accounts; IDs 000 and 999 are protected.
 - `GET /api/v2/admin/audit` — latest 200 administrative audit events.
 
-The Android registration, login, recovery, password-change, recovery-setup, and administrator screens now use API v2. The root dashboard can enable/revoke supervisor delegation; authorized administrators can list and activate/deactivate ordinary accounts. Existing phone-based accounts are retained and assigned the available public IDs during migration; their existing password remains valid for their first numbered-ID login, after which they can change it to a 4–10 digit password. New registrations remain unavailable until the Render environment variables and owner-approved security questions are configured. Do not consider the rollout complete until Render deployment and real-device account flows are tested.
+The Android registration, login, recovery, password-change, recovery-setup, and administrator screens now use API v2. The root dashboard can enable/revoke supervisor delegation; authorized administrators can list and activate/deactivate ordinary accounts. Existing phone-based accounts are retained and assigned the available public IDs during migration; their existing password remains valid for their first numbered-ID login, after which they can change it to a 4–10 digit password. New registrations require the two administrator password variables so the reserved accounts can be provisioned; the six approved recovery questions are available by default. Do not consider the rollout complete until Render deployment and real-device account flows are tested.
