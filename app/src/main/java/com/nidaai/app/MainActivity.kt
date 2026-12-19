@@ -38,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -101,13 +102,7 @@ private fun WadehHome() {
                     detail = "بانتظار الخدمة",
                     icon = { Icon(Icons.Default.BluetoothSearching, null, tint = Green) }
                 )
-                StatusCard(
-                    modifier = Modifier.weight(1.25f),
-                    title = "القناة",
-                    value = "101.1",
-                    detail = "قناة واضح العامة",
-                    icon = {}
-                )
+                FrequencyCard(modifier = Modifier.weight(1.25f))
                 StatusCard(
                     modifier = Modifier.weight(1f),
                     title = "المستجيبون",
@@ -165,6 +160,56 @@ private fun WadehHome() {
             }
             Spacer(Modifier.height(18.dp))
             Text("واضح • أبشر، حاضر، تأمر", color = Forest, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+private fun FrequencyCard(modifier: Modifier) {
+    Card(
+        modifier = modifier.height(126.dp),
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFFD7DED0)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Text("القناة", color = Color(0xFF344638), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(5.dp))
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(5.dp),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF202A20)),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 7.dp, vertical = 5.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        "101.1",
+                        color = Color(0xFFB9E68A),
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 27.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.sp
+                    )
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        repeat(13) { index ->
+                            Box(
+                                Modifier.width(1.dp)
+                                    .height(if (index % 3 == 0) 6.dp else 3.dp)
+                                    .background(Color(0xFF82966E))
+                            )
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(5.dp))
+            Text("قناة واضح العامة", color = Color(0xFF52634F), fontSize = 9.sp, fontWeight = FontWeight.Medium)
         }
     }
 }
