@@ -20,6 +20,7 @@ data class WadehSecurityQuestion(val id: String, val label: String)
 data class WadehAccountResult(val token: String, val displayName: String, val publicId: String, val accountRole: String)
 data class WadehUserProfile(val displayName: String, val publicId: String, val accountRole: String)
 data class WadehAdminUser(val publicId: String, val displayName: String, val accountRole: String, val isActive: Boolean)
+data class WadehAdminChannel(val id: Long, val code: String, val name: String, val kind: String, val visibility: String, val isActive: Boolean)
 data class WadehAuditEntry(val action: String, val targetPublicId: String, val actorPublicId: String, val actorName: String, val createdAt: String)
 data class WadehChannelMember(
     val publicId: String,
@@ -245,6 +246,37 @@ object WadehApi {
                 )
             }
         }
+    }
+
+    suspend fun adminChannels(token: String): List<WadehAdminChannel> {
+        val array = request("GET", "/api/v1/admin/channels", token = token).getJSONArray("channels")
+        return buildList {
+            for (index in 0 until array.length()) {
+                val item = array.getJSONObject(index)
+                add(WadehAdminChannel(
+                    id = item.getLong("id"),
+                    code = item.getString("code").trim(),
+                    name = item.getString("name"),
+                    kind = item.optString("kind", "general"),
+                    visibility = item.optString("visibility", "public"),
+                    isActive = item.optBoolean("is_active", true)
+                ))
+            }
+        }
+    }
+
+    suspend fun createAdminChannel(token: String, code: String, name: String, kind: String, visibility: String) {
+        request("POST", "/api/v1/admin/channels",
+            JSONObject().put("code", code.trim()).put("name", name.trim()).put("kind", kind).put("visibility", visibility),
+            token
+        )
+    }
+
+    suspend fun updateAdminChannel(token: String, id: Long, name: String? = null, active: Boolean? = null) {
+        val body = JSONObject()
+        name?.let { body.put("name", it.trim()) }
+        active?.let { body.put("is_active", it) }
+        request("PATCH", "/api/v1/admin/channels/$id", body, token)
     }
 
     suspend fun adminAudit(token: String): List<WadehAuditEntry> {
