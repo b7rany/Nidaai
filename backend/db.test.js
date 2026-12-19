@@ -51,18 +51,22 @@ test("PostgreSQL schema is valid, repeatable, and enforces E.164 phone numbers",
       );
       assert.equal(duplicateMembership.rowCount, 0, "default channel membership is idempotent");
 
+      await client.query("SAVEPOINT invalid_reserved_id");
       await assert.rejects(
         client.query(
           "INSERT INTO users (public_id, display_name, password_hash, account_role) VALUES ('000', 'حساب غير مصرح', 'test-hash', 'user')"
         ),
         error => error.code === "23514"
       );
+      await client.query("ROLLBACK TO SAVEPOINT invalid_reserved_id");
+      await client.query("SAVEPOINT invalid_public_id_format");
       await assert.rejects(
         client.query(
           "INSERT INTO users (public_id, display_name, password_hash, account_role) VALUES ('12A', 'معرّف غير صالح', 'test-hash', 'user')"
         ),
         error => error.code === "23514"
       );
+      await client.query("ROLLBACK TO SAVEPOINT invalid_public_id_format");
 
       await assert.rejects(
         client.query(
