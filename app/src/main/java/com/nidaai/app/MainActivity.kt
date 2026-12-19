@@ -94,7 +94,7 @@ private fun WadehApp() {
     var channels by remember { mutableStateOf<List<WadehChannel>>(emptyList()) }
     var channelError by remember { mutableStateOf<String?>(null) }
     var inviteToken by remember { mutableStateOf("") }
-    var notice by remember { mutableStateOf("التصميم جاهز للربط بالخدمة الصوتية") }
+    var notice by remember { mutableStateOf("سجّل الدخول وانضم إلى قناة لبدء الاتصال الصوتي.") }
 
     val go: (WadehPage) -> Unit = { page = it }
 
@@ -751,20 +751,20 @@ private fun AudioSettingsScreen(speaker: Boolean, onBack: () -> Unit, onSpeaker:
                 WadehRadioMark(Modifier.size(82.dp))
                 Spacer(Modifier.height(8.dp))
                 Text("إعدادات الاتصال الصوتي", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Black)
-                Text("سيتم تفعيل الإرسال والاستقبال بعد ربط مزود الاتصال الصوتي.", color = Color(0xFFD5E9FF), fontSize = 12.sp, textAlign = TextAlign.Center)
+                Text("يمكنك الاستماع إلى القناة بعد الاتصال، وفتح الميكروفون عند الضغط على زر النداء.", color = Color(0xFFD5E9FF), fontSize = 12.sp, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(12.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.CloudOff, null, tint = Color(0xFFFFD166))
                     Spacer(Modifier.width(7.dp))
-                    Text("خدمة الصوت غير مربوطة حالياً", color = Color(0xFFFFD166), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Text("خدمة الصوت مهيأة — بانتظار مفاتيح Agora على الخادم", color = Color(0xFFFFD166), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 }
             }
         }
         Spacer(Modifier.height(14.dp))
         SettingSwitch("مكبر الصوت", "تفضيل إخراج الصوت عبر مكبر الجهاز", Icons.Default.VolumeUp, speaker, onSpeaker)
-        SettingInfoRow("الميكروفون", "يتطلب إذن التسجيل وربط خدمة الصوت", Icons.Default.Mic)
-        SettingInfoRow("اختبار الاتصال", "سيصبح متاحاً بعد إعداد مزود الصوت", Icons.Default.GraphicEq)
-        Text("لن نعرض مؤشرات اتصال أو جودة صوت وهمية؛ ستظهر القيم الحقيقية عند تشغيل الخدمة.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
+        SettingInfoRow("الميكروفون", "يتطلب السماح باستخدام الميكروفون", Icons.Default.Mic)
+        SettingInfoRow("اختبار الاتصال", "يبدأ اختبار الاتصال عند الانضمام إلى قناة", Icons.Default.GraphicEq)
+        Text("لن نعرض مؤشرات إشارة أو جودة صوت وهمية؛ ستظهر القيم الحقيقية بعد تفعيل الخدمة واختبارها.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
     }
 }
 
@@ -938,7 +938,7 @@ private fun AboutScreen(onBack: () -> Unit) {
             }
         }
         Spacer(Modifier.height(14.dp))
-        Text("ملاحظة: الاتصال الصوتي المباشر وبعض خدمات الحساب والقنوات ما زالت قيد الربط والاختبار.", color = Muted, fontSize = 11.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        Text("ملاحظة: الاتصال الصوتي مدمج برمجياً، ويتطلب تفعيل مفاتيح Agora على الخادم واختباره بين جهازين قبل اعتماده.", color = Muted, fontSize = 11.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
     }
 }
 
