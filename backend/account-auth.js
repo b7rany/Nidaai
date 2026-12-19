@@ -8,6 +8,11 @@ function validPassword(value) {
   return typeof value === "string" && /^[0-9]{4,10}$/.test(value);
 }
 
+function validPublicId(value) {
+  return typeof value === "string" && /^[0-9]{3}$/.test(value) &&
+    value !== "000" && value !== "999";
+}
+
 const DEFAULT_SECURITY_QUESTIONS = [
   { id: "primary_school", label: "ما اسم مدرستك الابتدائية؟" },
   { id: "first_teacher", label: "ما اسم أول معلم تتذكره؟" },
@@ -46,6 +51,7 @@ function hasAdminAccess(user) {
 
 module.exports = {
   validPassword,
+  validPublicId,
   normalizeAnswer,
   configuredQuestions,
 
@@ -105,27 +111,25 @@ module.exports = {
       if (!authRateAllowed(req)) return send(res, 429, { error: "محاولات كثيرة. حاول بعد قليل." });
       const body = await readJson(req);
       const name = typeof body?.display_name === "string" ? body.display_name.trim() : "";
+      const publicId = String(body?.public_id || "").trim();
       const password = body?.password;
       const questionId = String(body?.secret_question_id || "");
       const answer = normalizeAnswer(body?.secret_answer);
       const question = configuredQuestions().find(item => item.id === questionId);
-      if (name.length < 2 || name.length > 60 || !validPassword(password) ||
+      if (name.length < 2 || name.length > 60 || !validPublicId(publicId) || !validPassword(password) ||
           !question || answer.length < 2 || answer.length > 80) {
-        return send(res, 400, { error: "تحقق من الاسم وكلمة المرور الرقمية والسؤال والإجابة السرية." });
+        return send(res, 400, { error: "اختر معرّفاً من 001 إلى 998، وتحقق من الاسم وكلمة المرور والسؤال والإجابة." });
       }
 
       const client = await pool.connect();
       try {
         await client.query("BEGIN");
         await client.query("SELECT pg_advisory_xact_lock(73190421)");
-        const allocated = await client.query(
-          "SELECT candidate::text AS public_id FROM generate_series(1, 998) AS seq(candidate) WHERE NOT EXISTS (SELECT 1 FROM users WHERE public_id = LPAD(candidate::text, 3, '0')) ORDER BY candidate LIMIT 1"
-        );
-        if (!allocated.rowCount) {
+        const existing = await client.query("SELECT 1 FROM users WHERE public_id = $1", [publicId]);
+        if (existing.rowCount) {
           await client.query("ROLLBACK");
-          return send(res, 503, { error: "اكتمل عدد الحسابات المتاحة حالياً." });
+          return send(res, 409, { error: "هذا المعرّف مستخدم من شخص آخر. اختر معرّفاً مختلفاً." });
         }
-        const publicId = allocated.rows[0].public_id.padStart(3, "0");
         const [passwordHash, answerHash] = await Promise.all([
           makePasswordHash(password),
           makePasswordHash(answer)
@@ -140,7 +144,7 @@ module.exports = {
         return send(res, 201, { user: inserted.rows[0], token, token_type: "Bearer" });
       } catch (error) {
         await client.query("ROLLBACK");
-        if (error.code === "23505") return send(res, 409, { error: "تعذر تخصيص المعرّف. أعد المحاولة." });
+        if (error.code === "23505") return send(res, 409, { error: "هذا المعرّف مستخدم من شخص آخر. اختر معرّفاً مختلفاً." });
         throw error;
       } finally {
         client.release();
