@@ -97,9 +97,9 @@ module.exports = async function handleActivityRoute({ req, res, url, pool, curre
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
-      if (action === "join") {
-        await client.query(
-          "INSERT INTO voice_sessions (user_id, channel_id, started_at) VALUES ($1, $2, NOW())",
+      if (action === "join" || action === "heartbeat") {
+        const activeSession = await client.query(
+          "SELECT id FROM voice_sessions WHERE user_id = $1 AND channel_id = $2 AND ended_at IS NULL ORDER BY started_at DESC LIMIT 1 FOR UPDATE",
           [user.id, channelId]
         );
         await client.query(
@@ -108,24 +108,17 @@ module.exports = async function handleActivityRoute({ req, res, url, pool, curre
            ON CONFLICT (user_id, channel_id) DO UPDATE SET last_seen_at = NOW()`,
           [user.id, channelId]
         );
-        await client.query(
-          "INSERT INTO user_activity (user_id, event_type, channel_code) VALUES ($1, 'voice_joined', $2)",
-          [user.id, code]
-        );
-      } else if (action === "heartbeat") {
-        const presence = await client.query(
-          "UPDATE voice_presence SET last_seen_at = NOW() WHERE user_id = $1 AND channel_id = $2 RETURNING user_id",
-          [user.id, channelId]
-        );
-        if (!presence.rowCount) {
-          await client.query(
-            "INSERT INTO voice_presence (user_id, channel_id, last_seen_at) VALUES ($1, $2, NOW()) ON CONFLICT (user_id, channel_id) DO UPDATE SET last_seen_at = NOW()",
-            [user.id, channelId]
-          );
+        if (!activeSession.rowCount) {
           await client.query(
             "INSERT INTO voice_sessions (user_id, channel_id, started_at) VALUES ($1, $2, NOW())",
             [user.id, channelId]
           );
+          if (action === "join") {
+            await client.query(
+              "INSERT INTO user_activity (user_id, event_type, channel_code) VALUES ($1, 'voice_joined', $2)",
+              [user.id, code]
+            );
+          }
         }
       } else if (action === "leave") {
         await client.query(
@@ -138,10 +131,15 @@ module.exports = async function handleActivityRoute({ req, res, url, pool, curre
           [user.id, code]
         );
       } else if (action === "talk_start" || action === "talk_stop") {
-        await client.query(
-          "UPDATE voice_presence SET last_seen_at = NOW() WHERE user_id = $1 AND channel_id = $2",
+        const presence = await client.query(
+          "UPDATE voice_presence SET last_seen_at = NOW() WHERE user_id = $1 AND channel_id = $2 RETURNING user_id",
           [user.id, channelId]
         );
+        if (!presence.rowCount) {
+          await client.query("ROLLBACK");
+          send(res, 409, { error: "يجب الاتصال بالقناة الصوتية قبل بدء أو إيقاف النداء." });
+          return true;
+        }
         await client.query(
           "INSERT INTO user_activity (user_id, event_type, channel_code) VALUES ($1, $2, $3)",
           [user.id, action === "talk_start" ? "push_to_talk_started" : "push_to_talk_stopped", code]
