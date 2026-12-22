@@ -94,12 +94,12 @@ async function checkPassword(password, encoded) {
   return crypto.timingSafeEqual(actual, expected);
 }
 
-async function createSession(client, userId) {
+async function createSession(client, userId, guestCode = null) {
   const token = crypto.randomBytes(32).toString("base64url");
   const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
   await client.query(
-    "INSERT INTO user_sessions (user_id, token_hash, expires_at) VALUES ($1, $2, NOW() + ($3 * INTERVAL '1 day'))",
-    [userId, tokenHash, SESSION_DAYS]
+    "INSERT INTO user_sessions (user_id, token_hash, expires_at, guest_code) VALUES ($1, $2, NOW() + ($3 * INTERVAL '1 day'), $4)",
+    [userId, tokenHash, SESSION_DAYS, guestCode]
   );
   return token;
 }
@@ -121,7 +121,8 @@ async function currentUser(req) {
   if (!match) return null;
   const tokenHash = crypto.createHash("sha256").update(match[1]).digest("hex");
   const result = await pool.query(
-    `SELECT u.id, u.phone_e164, u.display_name, u.account_role
+    `SELECT u.id, COALESCE(s.guest_code, u.user_code) AS user_code, u.display_name, u.account_role,
+            (s.guest_code IS NOT NULL) AS guest
        FROM user_sessions s JOIN users u ON u.id = s.user_id
       WHERE s.token_hash = $1 AND s.revoked_at IS NULL AND s.expires_at > NOW()
         AND u.is_active = TRUE`,
@@ -142,66 +143,46 @@ async function handle(req, res) {
     }
   }
 
-  if (url.pathname === "/api/v1/auth/register" && req.method === "POST") {
+  if (url.pathname === "/api/v1/auth/guest" && req.method === "POST") {
     if (!authRateAllowed(req)) return send(res, 429, { error: "محاولات كثيرة. حاول بعد قليل." });
-    const body = await readJson(req);
-    if (!body || typeof body !== "object" || Array.isArray(body)) return send(res, 400, { error: "بيانات الطلب غير صحيحة." });
-    const phone = String(body.phone_e164 || "").trim();
-    const displayName = typeof body.display_name === "string" ? body.display_name.trim() : "";
-    const password = typeof body.password === "string" ? body.password : "";
-    const recoveryQuestion = typeof body.recovery_question === "string" ? body.recovery_question.trim() : "";
-    const recoveryAnswer = typeof body.recovery_answer === "string" ? body.recovery_answer.trim() : "";
-    const termsAccepted = body.terms_accepted === true;
-    const allowedQuestions = new Set(["ما اسم مدرستك الأولى؟", "ما اسم أول معلم لك؟", "ما اسم صديق الطفولة؟", "ما مدينة ميلادك؟", "ما لقبك في الطفولة؟", "ما اسم أول شارع سكنت فيه؟"]);
-    if (!(phone.startsWith("+") && /^[1-9][0-9]{7,14}$/.test(phone.slice(1))) || displayName.length < 2 || displayName.length > 60 || password.length < 10 || password.length > 128 || !allowedQuestions.has(recoveryQuestion) || recoveryAnswer.length < 2 || recoveryAnswer.length > 120 || !termsAccepted) {
-      return send(res, 400, { error: "تحقق من رقم الهاتف والاسم وكلمة المرور والسؤال السري وإجابته." });
-    }
-    const passwordHash = await makePasswordHash(password);
-    const recoveryAnswerHash = await makePasswordHash(recoveryAnswer.toLocaleLowerCase("ar"));
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
-      const inserted = await client.query(
-        "INSERT INTO users (phone_e164, display_name, password_hash, recovery_question, recovery_answer_hash, terms_accepted_at) VALUES ($1, $2, $3, $4, $5, NOW()) RETURNING id, phone_e164, display_name, account_role",
-        [phone, displayName, passwordHash, recoveryQuestion, recoveryAnswerHash]
+      // Serialize allocation so two guests cannot receive the same currently active ID.
+      await client.query("SELECT pg_advisory_xact_lock(731902)");
+      const available = await client.query(
+        `SELECT candidate::text AS guest_code
+           FROM generate_series(10, 99) AS candidate
+          WHERE NOT EXISTS (
+            SELECT 1 FROM user_sessions s
+             WHERE s.guest_code = candidate::text
+               AND s.revoked_at IS NULL AND s.expires_at > NOW()
+          )
+          ORDER BY random()
+          LIMIT 1`
       );
-      const token = await createSession(client, inserted.rows[0].id);
-      await ensureDefaultChannelMembership(client, inserted.rows[0].id);
-      await client.query("COMMIT");
-      return send(res, 201, { user: inserted.rows[0], token, token_type: "Bearer", expires_in: SESSION_DAYS * 86400 });
-    } catch (error) {
-      await client.query("ROLLBACK");
-      if (error.code === "23505") return send(res, 409, { error: "تعذر إنشاء الحساب بهذه البيانات." });
-      throw error;
-    } finally {
-      client.release();
-    }
-  }
-
-  if (url.pathname === "/api/v1/auth/login" && req.method === "POST") {
-    if (!authRateAllowed(req)) return send(res, 429, { error: "محاولات كثيرة. حاول بعد قليل." });
-    const body = await readJson(req);
-    if (!body || typeof body !== "object" || Array.isArray(body)) return send(res, 400, { error: "بيانات الطلب غير صحيحة." });
-    const phone = String(body.phone_e164 || "").trim();
-    const password = typeof body.password === "string" ? body.password : "";
-    if (!(phone.startsWith("+") && /^[1-9][0-9]{7,14}$/.test(phone.slice(1))) || password.length < 1 || password.length > 128) {
-      return send(res, 400, { error: "رقم الهاتف أو كلمة المرور غير صحيحة." });
-    }
-    const found = await pool.query(
-      "SELECT id, phone_e164, display_name, account_role, password_hash FROM users WHERE phone_e164 = $1 AND is_active = TRUE",
-      [phone]
-    );
-    const user = found.rows[0];
-    const valid = await checkPassword(password, user?.password_hash);
-    if (!user || !valid) return send(res, 401, { error: "رقم الهاتف أو كلمة المرور غير صحيحة." });
-    const client = await pool.connect();
-    try {
-      const token = await createSession(client, user.id);
+      if (!available.rows[0]) {
+        await client.query("ROLLBACK");
+        return send(res, 503, { error: "جميع أرقام الضيوف مشغولة حالياً. حاول بعد قليل." });
+      }
+      const guestCode = available.rows[0].guest_code;
+      const randomPassword = crypto.randomBytes(32).toString("hex");
+      const passwordHash = await makePasswordHash(randomPassword);
+      const inserted = await client.query(
+        "INSERT INTO users (display_name, password_hash, account_role) VALUES ($1, $2, 'user') RETURNING id, display_name, account_role",
+        [`ضيف ${guestCode}`, passwordHash]
+      );
+      const user = inserted.rows[0];
+      const token = await createSession(client, user.id, guestCode);
       await ensureDefaultChannelMembership(client, user.id);
-      return send(res, 200, {
-        user: { id: user.id, phone_e164: user.phone_e164, display_name: user.display_name, account_role: user.account_role },
+      await client.query("COMMIT");
+      return send(res, 201, {
+        user: { id: user.id, user_code: guestCode, display_name: user.display_name, account_role: user.account_role, guest: true },
         token, token_type: "Bearer", expires_in: SESSION_DAYS * 86400
       });
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
     } finally {
       client.release();
     }

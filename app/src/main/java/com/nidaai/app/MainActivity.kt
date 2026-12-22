@@ -1,6 +1,12 @@
 package com.nidaai.app
 
 import android.os.Bundle
+import android.media.AudioManager
+import android.media.ToneGenerator
+import android.media.MediaPlayer
+import android.os.Build
+import android.os.VibrationEffect
+import android.os.Vibrator
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.ComponentActivity
@@ -16,6 +22,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -43,6 +51,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.launch
+import kotlin.math.abs
+import kotlin.math.sin
 
 private val Night = Color(0xFF031B55)
 private val Panel = Color(0xFF06285F)
@@ -55,7 +65,45 @@ private val Paper = Color(0xFFEAF4FF)
 private val Ink = Color(0xFF102B49)
 private val Muted = Color(0xFFA9C7E8)
 
-private enum class WadehPage { Home, Channels, Conversation, Statistics, Members, Profile, Settings, AudioSettings, About, CreateChannel, Invite, ChannelDetails, EditProfile, Help, Login, Register, JoinChannel, RedeemInvite, ManageChannel, Activity, Notifications }
+private fun setVoiceKeepAlive(context: android.content.Context, enabled: Boolean) {
+    val intent = android.content.Intent(context, VoiceKeepAliveService::class.java)
+    if (enabled) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(intent)
+        else context.startService(intent)
+    } else {
+        context.stopService(intent)
+    }
+}
+
+private fun playPttSound(context: android.content.Context, resourceName: String, fallback: ToneGenerator, fallbackTone: Int) {
+    val resourceId = context.resources.getIdentifier(resourceName, "raw", context.packageName)
+    if (resourceId == 0) {
+        fallback.startTone(fallbackTone, 120)
+        return
+    }
+    runCatching {
+        MediaPlayer.create(context, resourceId)?.apply {
+            setOnCompletionListener { player -> player.release() }
+            start()
+        } ?: fallback.startTone(fallbackTone, 120)
+    }.onFailure { fallback.startTone(fallbackTone, 120) }
+}
+
+@Suppress("DEPRECATION")
+private fun vibratePtt(context: android.content.Context) {
+    val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        context.getSystemService(android.os.VibratorManager::class.java)?.defaultVibrator
+    } else {
+        context.getSystemService(android.content.Context.VIBRATOR_SERVICE) as? Vibrator
+    } ?: return
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        vibrator.vibrate(VibrationEffect.createOneShot(35, VibrationEffect.DEFAULT_AMPLITUDE))
+    } else {
+        vibrator.vibrate(35)
+    }
+}
+
+private enum class WadehPage { Home, Channels, Conversation, Statistics, Members, Profile, Settings, AudioSettings, About, CreateChannel, Invite, ChannelDetails, EditProfile, Help, Login, JoinChannel, RedeemInvite, ManageChannel, Activity, Notifications }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -75,18 +123,30 @@ class MainActivity : ComponentActivity() {
 private fun WadehApp() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val settingsPrefs = remember { context.getSharedPreferences("wadeh_settings", android.content.Context.MODE_PRIVATE) }
+    var pttSoundsEnabled by remember { mutableStateOf(settingsPrefs.getBoolean("ptt_sounds", true)) }
+    var vibrationEnabled by remember { mutableStateOf(settingsPrefs.getBoolean("ptt_vibration", false)) }
+    var receiveVolume by remember { mutableIntStateOf(settingsPrefs.getInt("receive_volume", 50)) }
+    var microphoneSensitivity by remember { mutableIntStateOf(settingsPrefs.getInt("mic_sensitivity", 38)) }
+    var dataSaverEnabled by remember { mutableStateOf(settingsPrefs.getBoolean("data_saver", false)) }
     var page by remember { mutableStateOf(WadehPage.Home) }
     var selectedChannel by remember { mutableStateOf("القناة العامة") }
     var selectedCode by remember { mutableStateOf("101") }
     var channelType by remember { mutableStateOf("عامة") }
     var isTransmitting by remember { mutableStateOf(false) }
+    var voiceParticipants by remember { mutableIntStateOf(0) }
+    var audioLevel by remember { mutableIntStateOf(0) }
+    var networkQuality by remember { mutableStateOf("غير متصل") }
+    val toneGenerator = remember { ToneGenerator(AudioManager.STREAM_MUSIC, 90) }
+    DisposableEffect(Unit) { onDispose { toneGenerator.release() } }
     var voiceJoined by remember { mutableStateOf(false) }
     var voiceConnecting by remember { mutableStateOf(false) }
     var voiceClient by remember { mutableStateOf<WadehVoiceClient?>(null) }
-    var notifications by remember { mutableStateOf(true) }
+    var notifications by remember { mutableStateOf(settingsPrefs.getBoolean("notifications_enabled", true)) }
     var speaker by remember { mutableStateOf(true) }
     var channelName by remember { mutableStateOf("") }
     var profileName by remember { mutableStateOf(WadehSession.displayName(context).ifBlank { "اسم المستخدم" }) }
+    var accountCode by remember { mutableStateOf("") }
     var sessionToken by remember { mutableStateOf(WadehSession.token(context)) }
     var signedIn by remember { mutableStateOf(sessionToken.isNotBlank()) }
     var accountBusy by remember { mutableStateOf(false) }
@@ -116,12 +176,17 @@ private fun WadehApp() {
                             "connected" -> {
                                 voiceJoined = true
                                 voiceConnecting = false
-                                notice = "اتصلت بالقناة. اضغط زر النداء لبدء التحدث."
+                                runCatching { setVoiceKeepAlive(context, true) }
+                                notice = "اتصلت بالقناة. اضغط باستمرار للتحدث، وارفع إصبعك لإنهاء الإرسال."
                             }
                             "disconnected", "connection_lost" -> {
                                 voiceJoined = false
                                 voiceConnecting = false
                                 isTransmitting = false
+                                runCatching { setVoiceKeepAlive(context, false) }
+                                voiceParticipants = 0
+                                audioLevel = 0
+                                networkQuality = "غير متصل"
                                 notice = "انقطع الاتصال الصوتي. حاول الانضمام مجدداً."
                             }
                             "token_will_expire", "token_expired" -> {
@@ -136,19 +201,48 @@ private fun WadehApp() {
                                 }
                             }
                             "reconnecting" -> notice = "جارٍ إعادة الاتصال الصوتي..."
-                            "participant_joined" -> notice = "انضم مشارك جديد إلى القناة."
-                            "participant_left" -> notice = "غادر أحد المشاركين القناة."
-                            else -> if (event.startsWith("error:")) {
-                                voiceJoined = false
-                                voiceConnecting = false
-                                isTransmitting = false
-                                notice = "تعذر الاتصال الصوتي (" + event.substringAfter(':') + ")."
+                            "participant_joined" -> {
+                                voiceParticipants += 1
+                                notice = "انضم مشارك جديد إلى القناة."
+                            }
+                            "participant_left" -> {
+                                voiceParticipants = (voiceParticipants - 1).coerceAtLeast(0)
+                                notice = "غادر أحد المشاركين القناة."
+                            }
+                            else -> when {
+                                event.startsWith("network_quality:") -> {
+                                    val values = event.substringAfter(':').split(':')
+                                    val quality = values.mapNotNull { it.toIntOrNull() }.filter { it in 1..6 }.maxOrNull()
+                                    networkQuality = when (quality) {
+                                        1 -> "ممتازة"
+                                        2 -> "جيدة"
+                                        3 -> "متوسطة"
+                                        4, 5 -> "ضعيفة"
+                                        6 -> "منقطعة"
+                                        else -> "جارٍ القياس"
+                                    }
+                                }
+                                event.startsWith("audio_level:") -> {
+                                    audioLevel = event.substringAfter(':').toIntOrNull()?.coerceIn(0, 255) ?: 0
+                                }
+                                event.startsWith("error:") -> {
+                                    voiceJoined = false
+                                    voiceConnecting = false
+                                    isTransmitting = false
+                                    notice = "تعذر الاتصال الصوتي (" + event.substringAfter(':') + ")."
+                                }
                             }
                         }
                     }
                     voiceClient = client
                     val result = client.join(credentials, speaker)
+                    if (result == 0) {
+                        client.setPlaybackVolume(receiveVolume)
+                        client.setMicrophoneSensitivity(microphoneSensitivity)
+                        client.setDataSaver(dataSaverEnabled)
+                    }
                     if (result != 0) {
+                        setVoiceKeepAlive(context, false)
                         client.leave()
                         voiceClient = null
                         voiceConnecting = false
@@ -174,7 +268,9 @@ private fun WadehApp() {
     LaunchedEffect(Unit) {
         if (sessionToken.isNotBlank()) {
             try {
-                profileName = WadehApi.currentUser(sessionToken)
+                val currentAccount = WadehApi.currentUser(sessionToken)
+                profileName = currentAccount.first
+                accountCode = currentAccount.second
                 signedIn = true
                 WadehSession.save(context, sessionToken, profileName)
             } catch (error: Exception) {
@@ -194,19 +290,21 @@ private fun WadehApp() {
             channelError = error.message ?: "تعذر تحميل القنوات من الخادم."
         }
     }
-    val submitAccount: (Boolean, String, String, String, String, String) -> Unit = { register, name, phone, password, recoveryQuestion, recoveryAnswer ->
+    val submitAccount: () -> Unit = {
         accountBusy = true
         accountError = null
         scope.launch {
             try {
-                val result = if (register) WadehApi.register(phone, name, password, recoveryQuestion, recoveryAnswer) else WadehApi.login(phone, password)
+                val result = WadehApi.guestLogin()
                 sessionToken = result.first
                 profileName = result.second
+                accountCode = result.third
+                notice = "مرحباً بك كضيف. رقم معرفك: ${result.third}"
                 WadehSession.save(context, result.first, result.second)
                 signedIn = true
                 go(WadehPage.Profile)
             } catch (error: Exception) {
-                accountError = error.message ?: "تعذر الاتصال بالخادم."
+                accountError = error.message ?: "تعذر الدخول كضيف حالياً."
             } finally {
                 accountBusy = false
             }
@@ -215,27 +313,54 @@ private fun WadehApp() {
     Surface(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing), color = Night) {
         Column(Modifier.fillMaxSize()) {
             when (page) {
-                WadehPage.Home -> HomeScreen(isTransmitting, notice, selectedChannel, selectedCode, onTransmit = {
-                    if (!voiceJoined) {
-                        if (voiceConnecting) {
-                            notice = "انتظر حتى يكتمل الاتصال بالقناة."
-                        } else if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                            startVoice()
-                        } else {
-                            microphonePermission.launch(Manifest.permission.RECORD_AUDIO)
+                WadehPage.Home -> HomeScreen(
+                    active = isTransmitting,
+                    notice = notice,
+                    channel = selectedChannel,
+                    code = selectedCode,
+                    participants = voiceParticipants,
+                    audioLevel = audioLevel,
+                    networkQuality = networkQuality,
+                    voiceConnected = voiceJoined,
+                    onPressStart = {
+                        if (!voiceJoined) {
+                            if (voiceConnecting) {
+                                notice = "انتظر حتى يكتمل الاتصال بالقناة."
+                            } else if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                                startVoice()
+                            } else {
+                                microphonePermission.launch(Manifest.permission.RECORD_AUDIO)
+                            }
+                        } else if (!isTransmitting) {
+                            val result = voiceClient?.setMicrophoneEnabled(true) ?: -1
+                            if (result == 0) {
+                                isTransmitting = true
+                                if (pttSoundsEnabled) playPttSound(context, "ptt_start", toneGenerator, ToneGenerator.TONE_PROP_BEEP)
+                                if (vibrationEnabled) vibratePtt(context)
+                                notice = "أنت تتحدث الآن. ارفع إصبعك لإنهاء الإرسال."
+                            } else {
+                                notice = "تعذر فتح الميكروفون."
+                            }
                         }
-                    } else {
-                        val enable = !isTransmitting
-                        val result = voiceClient?.setMicrophoneEnabled(enable) ?: -1
-                        if (result == 0) {
-                            isTransmitting = enable
-                            notice = if (enable) "الميكروفون مفتوح — أنت تتحدث الآن." else "تم إيقاف إرسال صوتك. ما زلت تستمع إلى القناة."
-                        } else {
-                            notice = "تعذر تغيير حالة الميكروفون."
+                    },
+                    onPressEnd = {
+                        if (isTransmitting) {
+                            val result = voiceClient?.setMicrophoneEnabled(false) ?: -1
+                            if (result == 0) {
+                                isTransmitting = false
+                                audioLevel = 0
+                                if (pttSoundsEnabled) playPttSound(context, "ptt_end", toneGenerator, ToneGenerator.TONE_PROP_ACK)
+                                if (vibrationEnabled) vibratePtt(context)
+                                notice = "انتهى التحدث. أنت الآن في وضع الاستماع."
+                            } else {
+                                isTransmitting = false
+                                notice = "تعذر إيقاف إرسال الصوت بشكل طبيعي."
+                            }
                         }
-                    }
-                }, onChannels = {
+                    },
+                    onChannels = {
                     voiceClient?.leave()
+                    setVoiceKeepAlive(context, false)
                     voiceClient = null
                     voiceJoined = false
                     voiceConnecting = false
@@ -248,10 +373,11 @@ private fun WadehApp() {
                 WadehPage.Conversation -> ConversationScreen(onBack = { go(WadehPage.Home) })
                 WadehPage.Statistics -> StatisticsScreen(onBack = { go(WadehPage.Home) })
                 WadehPage.Members -> MembersScreen(selectedChannel, onBack = { go(WadehPage.Home) })
-                WadehPage.Profile -> ProfileScreen(profileName, onBack = { go(WadehPage.Home) }, onEdit = { go(WadehPage.EditProfile) }, onSettings = { go(WadehPage.Settings) }, onLogin = { go(WadehPage.Login) }, signedIn = signedIn, onLogout = {
+                WadehPage.Profile -> ProfileScreen(profileName, accountCode, onBack = { go(WadehPage.Home) }, onEdit = { go(WadehPage.EditProfile) }, onSettings = { go(WadehPage.Settings) }, onLogin = { go(WadehPage.Login) }, signedIn = signedIn, onLogout = {
                     scope.launch {
                         try {
                             voiceClient?.leave()
+                            setVoiceKeepAlive(context, false)
                             voiceClient = null
                             voiceJoined = false
                             voiceConnecting = false
@@ -264,12 +390,30 @@ private fun WadehApp() {
                             sessionToken = ""
                             signedIn = false
                             profileName = "اسم المستخدم"
+                            accountCode = ""
                         }
                     }
                 }, onActivity = { go(WadehPage.Activity) }, onNotifications = { go(WadehPage.Notifications) })
-                WadehPage.Settings -> SettingsScreen(notifications, speaker, onBack = { go(WadehPage.Home) },
-                    onNotifications = { notifications = it }, onSpeaker = { speaker = it; voiceClient?.setSpeakerEnabled(it) }, onAudio = { go(WadehPage.AudioSettings) }, onHelp = { go(WadehPage.Help) }, onAbout = { go(WadehPage.About) })
-                WadehPage.AudioSettings -> AudioSettingsScreen(speaker, onBack = { go(WadehPage.Settings) }, onSpeaker = { speaker = it; voiceClient?.setSpeakerEnabled(it) })
+                WadehPage.Settings -> SettingsScreen(notifications, speaker, pttSoundsEnabled, vibrationEnabled, onBack = { go(WadehPage.Home) },
+                    onNotifications = { notifications = it; settingsPrefs.edit().putBoolean("notifications_enabled", it).apply() }, onSpeaker = { speaker = it; voiceClient?.setSpeakerEnabled(it) },
+                    onPttSounds = { pttSoundsEnabled = it; settingsPrefs.edit().putBoolean("ptt_sounds", it).apply() },
+                    onVibration = { vibrationEnabled = it; settingsPrefs.edit().putBoolean("ptt_vibration", it).apply() },
+                    onAudio = { go(WadehPage.AudioSettings) }, onHelp = { go(WadehPage.Help) }, onAbout = { go(WadehPage.About) },
+                    onPermissions = {
+                        val intent = android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                            data = android.net.Uri.parse("package:${context.packageName}")
+                        }
+                        context.startActivity(intent)
+                    })
+                WadehPage.AudioSettings -> AudioSettingsScreen(
+                    speaker, receiveVolume, microphoneSensitivity, dataSaverEnabled, audioLevel, isTransmitting,
+                    onBack = { go(WadehPage.Settings) },
+                    onSpeaker = { speaker = it; voiceClient?.setSpeakerEnabled(it) },
+                    onReceiveVolume = { receiveVolume = it; settingsPrefs.edit().putInt("receive_volume", it).apply(); voiceClient?.setPlaybackVolume(it) },
+                    onMicrophoneSensitivity = { microphoneSensitivity = it; settingsPrefs.edit().putInt("mic_sensitivity", it).apply(); voiceClient?.setMicrophoneSensitivity(it) },
+                    onDataSaver = { dataSaverEnabled = it; settingsPrefs.edit().putBoolean("data_saver", it).apply(); voiceClient?.setDataSaver(it) },
+                    onTestSound = { toneGenerator.startTone(ToneGenerator.TONE_PROP_BEEP, 180) }
+                )
                 WadehPage.About -> AboutScreen(onBack = { go(WadehPage.Settings) })
                 WadehPage.CreateChannel -> CreateChannelScreen(channelName, channelType, onName = { channelName = it }, onType = { channelType = it },
                     onBack = { go(WadehPage.Channels) }, onCreate = {
@@ -300,8 +444,7 @@ private fun WadehApp() {
                     onMembers = { go(WadehPage.Members) }, onInvite = { go(WadehPage.Invite) }, onManage = { go(WadehPage.ManageChannel) })
                 WadehPage.EditProfile -> EditProfileScreen(profileName, onBack = { go(WadehPage.Profile) }, onSave = { profileName = it; go(WadehPage.Profile) })
                 WadehPage.Help -> HelpScreen(onBack = { go(WadehPage.Settings) })
-                WadehPage.Login -> AccountScreen(false, accountBusy, accountError, onBack = { go(WadehPage.Profile) }, onSwitch = { accountError = null; go(WadehPage.Register) }, onSubmit = { name, phone, password, _, _ -> submitAccount(false, name, phone, password, "", "") })
-                WadehPage.Register -> AccountScreen(true, accountBusy, accountError, onBack = { go(WadehPage.Profile) }, onSwitch = { accountError = null; go(WadehPage.Login) }, onSubmit = { name, phone, password, question, answer -> submitAccount(true, name, phone, password, question, answer) })
+                WadehPage.Login -> AccountScreen(accountBusy, accountError, onBack = { go(WadehPage.Profile) }, onSubmit = submitAccount)
                 WadehPage.JoinChannel -> JoinChannelScreen(onBack = { go(WadehPage.Channels) }, onJoin = { code ->
                     scope.launch {
                         try {
@@ -365,17 +508,25 @@ private fun HomeScreen(
     notice: String,
     channel: String,
     code: String,
-    onTransmit: () -> Unit,
+    participants: Int,
+    audioLevel: Int,
+    networkQuality: String,
+    voiceConnected: Boolean,
+    onPressStart: () -> Unit,
+    onPressEnd: () -> Unit,
     onChannels: () -> Unit
 ) {
+    val currentOnPressStart by rememberUpdatedState(onPressStart)
+    val currentOnPressEnd by rememberUpdatedState(onPressEnd)
     val pulseTransition = rememberInfiniteTransition(label = "call-button-pulse")
     val pulse = pulseTransition.animateFloat(initialValue = 1f, targetValue = 1.035f, animationSpec = infiniteRepeatable(animation = tween(950, easing = FastOutSlowInEasing), repeatMode = RepeatMode.Reverse), label = "call-button-scale")
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val compact = maxHeight < 700.dp || maxWidth < 360.dp
         val horizontalPadding = if (maxWidth < 360.dp) 10.dp else 14.dp
-        val tileHeight = if (compact) 88.dp else 108.dp
-        val buttonSize = (if (compact) maxHeight * 0.29f else maxHeight * 0.34f)
-            .coerceIn(164.dp, 244.dp)
+        val tileHeight = if (compact) 78.dp else 98.dp
+        val buttonMin = if (maxHeight < 500.dp) 124.dp else 150.dp
+        val buttonMax = if (maxWidth > 600.dp) 220.dp else 244.dp
+        val buttonSize = (maxHeight * if (compact) 0.25f else 0.30f).coerceIn(buttonMin, buttonMax)
         val titleSize = if (maxWidth < 360.dp) 11.sp else 13.sp
 
         Column(
@@ -426,16 +577,18 @@ private fun HomeScreen(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center
                         ) {
+                            val signalBars = when (networkQuality) { "ممتازة" -> 5; "جيدة" -> 4; "متوسطة" -> 3; "ضعيفة" -> 2; "منقطعة" -> 0; else -> 0 }
+                            val signalColor = when { signalBars >= 4 -> Color(0xFF42E69B); signalBars == 3 -> Color(0xFFFFD166); signalBars in 1..2 -> Color(0xFFFF8A65); else -> Color(0xFF8095AE) }
                             Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.Bottom) {
                                 repeat(5) { i ->
                                     Box(
                                         Modifier.width(6.dp).height((10 + i * 6).dp)
-                                            .clip(RoundedCornerShape(2.dp)).background(Mint)
+                                            .clip(RoundedCornerShape(2.dp)).background(if (i < signalBars) signalColor else Color(0xFF29496D))
                                     )
                                 }
                             }
-                            Text("—", color = Mint, fontSize = if (compact) 18.sp else 21.sp, fontWeight = FontWeight.Black)
-                            Text("الإشارة بعد الاتصال", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            Text(if (voiceConnected) networkQuality else "—", color = Mint, fontSize = if (compact) 15.sp else 17.sp, fontWeight = FontWeight.Black, maxLines = 1)
+                            Text("قوة الشبكة", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                         }
                     }
                     Card(
@@ -450,8 +603,8 @@ private fun HomeScreen(
                             verticalArrangement = Arrangement.Center
                         ) {
                             Icon(Icons.Default.Groups, contentDescription = null, tint = Red, modifier = Modifier.size(if (compact) 23.dp else 27.dp))
-                            Text("—", color = Color.White, fontSize = if (compact) 18.sp else 21.sp, fontWeight = FontWeight.Black)
-                            Text("المتواجدون فعلياً", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            Text(if (voiceConnected) (participants + 1).toString() else "0", color = Color.White, fontSize = if (compact) 22.sp else 25.sp, fontWeight = FontWeight.Black, maxLines = 1)
+                            Text("المتواجدون بالغرفة", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                         }
                     }
                     Card(
@@ -465,22 +618,73 @@ private fun HomeScreen(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center
                         ) {
-                            Icon(Icons.Default.VolumeUp, contentDescription = null, tint = Color.White, modifier = Modifier.size(if (compact) 22.dp else 25.dp))
-                            Text("—", color = Color.White, fontSize = if (compact) 18.sp else 21.sp, fontWeight = FontWeight.Black)
-                            Text("جودة الصوت بعد الربط", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            Icon(if (active) Icons.Default.Mic else Icons.Default.VolumeUp, contentDescription = null, tint = if (active) Mint else Color.White, modifier = Modifier.size(if (compact) 22.dp else 25.dp))
+                            Text(if (active) "تتحدث" else if (voiceConnected) "استماع" else "غير متصل", color = Color.White, fontSize = if (compact) 15.sp else 17.sp, fontWeight = FontWeight.Black)
+                            Text("حالة التحدث", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                         }
                     }
                 }
             }
 
-            Spacer(Modifier.height(if (compact) 12.dp else 18.dp))
+            Spacer(Modifier.height(if (compact) 10.dp else 14.dp))
+            val waveTransition = rememberInfiniteTransition(label = "voice-wave")
+            val wavePhase by waveTransition.animateFloat(
+                initialValue = 0f,
+                targetValue = 6.28318f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(if (audioLevel > 80) 300 else 520),
+                    repeatMode = RepeatMode.Restart
+                ),
+                label = "voice-wave-phase"
+            )
+            Card(
+                modifier = Modifier.fillMaxWidth().height(if (compact) 78.dp else 92.dp),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF041A43)),
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(if (active) 2.dp else 1.dp, if (active) Color(0xFFFF3030) else Color(0xFF2466A8))
+            ) {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    Row(
+                        Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 7.dp),
+                        horizontalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        repeat(41) { i ->
+                            val movement = 0.25f + 0.75f * abs(sin(wavePhase + i * 0.38f))
+                            val levelBoost = (audioLevel / 255f).coerceIn(0f, 1f)
+                            val waveHeight = if (active) {
+                                8f + (movement * (0.35f + levelBoost * 0.85f) * (if (compact) 52f else 64f))
+                            } else {
+                                7f + ((i * 13) % 9)
+                            }
+                            Box(
+                                Modifier
+                                    .width(4.dp)
+                                    .height(waveHeight.coerceIn(7f, if (compact) 62f else 72f).dp)
+                                    .clip(CircleShape)
+                                    .background(if (active) Color(0xFFFF3030) else Color(0xFF79BDF4))
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(if (compact) 10.dp else 14.dp))
             Text(if (active) "وضع النداء" else "جاهز للاستجابة", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(if (compact) 8.dp else 12.dp))
 
             Box(
                 Modifier.size(buttonSize).graphicsLayer { scaleX = if (active) pulse.value else 1f; scaleY = if (active) pulse.value else 1f }.clip(CircleShape)
                     .background(Brush.radialGradient(listOf(Color(0xFF20B9FF), Color(0xFF064BBA), Color(0xFF03143B))))
-                    .clickable(onClick = onTransmit)
+                    .pointerInput(Unit) {
+                        detectTapGestures(
+                            onPress = {
+                                currentOnPressStart()
+                                tryAwaitRelease()
+                                currentOnPressEnd()
+                            }
+                        )
+                    }
                     .padding(if (compact) 10.dp else 13.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -493,7 +697,7 @@ private fun HomeScreen(
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(if (active) Icons.Default.Stop else Icons.Default.Mic, contentDescription = null, tint = Color.White, modifier = Modifier.size(if (compact) 44.dp else 56.dp))
                         Text(
-                            if (active) "إنهاء النداء" else "اضغط للنداء",
+                            if (active) "ارفع إصبعك للإيقاف" else "اضغط باستمرار للتحدث",
                             color = Color.White,
                             fontSize = if (compact) 18.sp else 22.sp,
                             fontWeight = FontWeight.Black,
@@ -503,18 +707,8 @@ private fun HomeScreen(
                 }
             }
 
-            Spacer(Modifier.height(if (compact) 10.dp else 14.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                repeat(23) { i ->
-                    Box(
-                        Modifier.width(4.dp).height((7 + ((i * 17) % 24)).dp)
-                            .clip(CircleShape)
-                            .background(if (active) Color(0xFF35D7FF) else Color(0xFF79BDF4))
-                    )
-                }
-            }
             Spacer(Modifier.height(8.dp))
-            Text(if (active) "أنت تتحدث الآن عبر القناة" else "اضغط لبدء الإرسال الصوتي", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+            Text(if (active) "أنت تتحدث الآن — ارفع إصبعك للإيقاف" else "اضغط باستمرار لبدء الإرسال وارفع إصبعك للإنهاء", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
             Text("استدعاء واستجابة عبر قناة واضح", color = Color(0xFFD7E9FF), fontSize = 11.sp)
 
             Card(
@@ -709,13 +903,14 @@ private fun MembersScreen(channel: String, onBack: () -> Unit) {
 }
 
 @Composable
-private fun ProfileScreen(name: String, onBack: () -> Unit, onEdit: () -> Unit, onSettings: () -> Unit, onLogin: () -> Unit, signedIn: Boolean, onLogout: () -> Unit, onActivity: () -> Unit, onNotifications: () -> Unit) {
+private fun ProfileScreen(name: String, accountCode: String, onBack: () -> Unit, onEdit: () -> Unit, onSettings: () -> Unit, onLogin: () -> Unit, signedIn: Boolean, onLogout: () -> Unit, onActivity: () -> Unit, onNotifications: () -> Unit) {
     ScreenShell("حسابي", onBack) {
         Spacer(Modifier.height(12.dp))
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Paper), shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(Icons.Default.AccountCircle, null, tint = Blue, modifier = Modifier.size(86.dp))
                 Text(name, color = Ink, fontSize = 21.sp, fontWeight = FontWeight.Black)
+                if (signedIn && accountCode.isNotBlank()) Text("رقم المعرف: $accountCode", color = Color(0xFF0874E8), fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 Text(if (signedIn) "الحساب متصل بالخادم" else "لم يتم تسجيل الدخول", color = Color(0xFF667078), fontSize = 12.sp)
                 Spacer(Modifier.height(14.dp))
                 OutlinedButton(onClick = onLogin, Modifier.fillMaxWidth()) { Text(if (signedIn) "إعادة تسجيل الدخول" else "تسجيل الدخول أو إنشاء حساب") }
@@ -743,14 +938,17 @@ private fun EditProfileScreen(current: String, onBack: () -> Unit, onSave: (Stri
 }
 
 @Composable
-private fun SettingsScreen(notifications: Boolean, speaker: Boolean, onBack: () -> Unit, onNotifications: (Boolean) -> Unit, onSpeaker: (Boolean) -> Unit, onAudio: () -> Unit, onHelp: () -> Unit, onAbout: () -> Unit) {
+private fun SettingsScreen(notifications: Boolean, speaker: Boolean, pttSounds: Boolean, vibration: Boolean, onBack: () -> Unit, onNotifications: (Boolean) -> Unit, onSpeaker: (Boolean) -> Unit, onPttSounds: (Boolean) -> Unit, onVibration: (Boolean) -> Unit, onAudio: () -> Unit, onHelp: () -> Unit, onAbout: () -> Unit, onPermissions: () -> Unit) {
     ScreenShell("الإعدادات", onBack) {
         Spacer(Modifier.height(12.dp))
         SettingInfoRow("المظهر", "الواجهة الزرقاء الليلية المعتمدة", Icons.Default.DarkMode)
         SettingSwitch("الإشعارات", "تفضيل التنبيهات — يتطلب تفعيل خدمة الإشعارات", Icons.Default.Notifications, notifications, onNotifications)
         SettingSwitch("مكبر الصوت", "تفضيل تشغيل الصوت عبر مكبر الجهاز", Icons.Default.VolumeUp, speaker, onSpeaker)
+        SettingSwitch("نغمات بداية ونهاية النداء", "تشغيل النغمتين المرفقتين دون إنترنت", Icons.Default.NotificationsActive, pttSounds, onPttSounds)
+        SettingSwitch("الاهتزاز عند النداء", "اهتزاز قصير عند الضغط والإفلات", Icons.Default.Vibration, vibration, onVibration)
         ActionRow("الصوت والنداء", "إعدادات الميكروفون ومكبر الصوت", Icons.Default.GraphicEq, onAudio)
         SettingInfoRow("اللغة", "العربية — اللغة المتاحة حالياً", Icons.Default.Language)
+        ActionRow("الأذونات", "إدارة إذن الميكروفون وإعدادات التطبيق من أندرويد", Icons.Default.Security, onPermissions)
         ActionRow("المساعدة والدعم", "تعرف على طريقة استخدام واضح", Icons.Default.Help, onHelp)
         ActionRow("حول التطبيق", "معلومات عن واضح والإصدار", Icons.Default.Info, onAbout)
         Spacer(Modifier.height(10.dp))
@@ -759,7 +957,7 @@ private fun SettingsScreen(notifications: Boolean, speaker: Boolean, onBack: () 
 }
 
 @Composable
-private fun AudioSettingsScreen(speaker: Boolean, onBack: () -> Unit, onSpeaker: (Boolean) -> Unit) {
+private fun AudioSettingsScreen(speaker: Boolean, receiveVolume: Int, microphoneSensitivity: Int, dataSaver: Boolean, audioLevel: Int, isTransmitting: Boolean, onBack: () -> Unit, onSpeaker: (Boolean) -> Unit, onReceiveVolume: (Int) -> Unit, onMicrophoneSensitivity: (Int) -> Unit, onDataSaver: (Boolean) -> Unit, onTestSound: () -> Unit) {
     ScreenShell("الصوت والنداء", onBack) {
         Spacer(Modifier.height(12.dp))
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel2), shape = RoundedCornerShape(18.dp), border = BorderStroke(1.dp, Color(0xFF2E9FEA))) {
@@ -778,8 +976,34 @@ private fun AudioSettingsScreen(speaker: Boolean, onBack: () -> Unit, onSpeaker:
         }
         Spacer(Modifier.height(14.dp))
         SettingSwitch("مكبر الصوت", "تفضيل إخراج الصوت عبر مكبر الجهاز", Icons.Default.VolumeUp, speaker, onSpeaker)
-        SettingInfoRow("الميكروفون", "يتطلب السماح باستخدام الميكروفون", Icons.Default.Mic)
-        SettingInfoRow("اختبار الاتصال", "يبدأ اختبار الاتصال عند الانضمام إلى قناة", Icons.Default.GraphicEq)
+        SettingSwitch("توفير البيانات", "استخدام ملف صوت منخفض النطاق للشبكات الضعيفة", Icons.Default.DataSaverOn, dataSaver, onDataSaver)
+        Card(Modifier.fillMaxWidth().padding(bottom = 9.dp), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(13.dp)) {
+            Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                Text("مستوى صوت الاستقبال: $receiveVolume%", color = Color.White, fontWeight = FontWeight.Bold)
+                Slider(value = receiveVolume.toFloat(), onValueChange = { onReceiveVolume(it.toInt()) }, valueRange = 0f..100f)
+                Text("حساسية الميكروفون: $microphoneSensitivity%", color = Color.White, fontWeight = FontWeight.Bold)
+                Slider(value = microphoneSensitivity.toFloat(), onValueChange = { onMicrophoneSensitivity(it.toInt()) }, valueRange = 0f..100f)
+                OutlinedButton(onClick = onTestSound, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Default.VolumeUp, null); Spacer(Modifier.width(8.dp)); Text("اختبار نغمة الجهاز")
+                }
+            }
+        }
+        Card(Modifier.fillMaxWidth().padding(bottom = 9.dp), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(13.dp)) {
+            Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                Text("اختبار مستوى الميكروفون", color = Color.White, fontWeight = FontWeight.Bold)
+                Text(if (isTransmitting) "تحدث الآن لمشاهدة مستوى الصوت الوارد من الميكروفون." else "اضغط باستمرار على زر النداء في الرئيسية لقياس الميكروفون.", color = Muted, fontSize = 11.sp)
+                Spacer(Modifier.height(8.dp))
+                LinearProgressIndicator(
+                    progress = (audioLevel / 255f).coerceIn(0f, 1f),
+                    modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(8.dp)),
+                    color = if (isTransmitting) Color(0xFFFF3030) else Mint,
+                    trackColor = Color(0xFF29496D)
+                )
+                Text(if (isTransmitting) "مستوى الإدخال: $audioLevel / 255" else "الميكروفون في وضع الاستماع", color = Muted, fontSize = 10.sp)
+            }
+        }
+        SettingInfoRow("الميكروفون", "يتطلب السماح باستخدام الميكروفون؛ الحساسية تضبط كسب الإدخال أثناء الاتصال", Icons.Default.Mic)
+        SettingInfoRow("اختبار الصوت", "اختبر إخراج الجهاز بالنغمة القصيرة أعلاه", Icons.Default.GraphicEq)
         Text("لن نعرض مؤشرات إشارة أو جودة صوت وهمية؛ ستظهر القيم الحقيقية بعد تفعيل الخدمة واختبارها.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
     }
 }
@@ -841,72 +1065,37 @@ private fun HelpScreen(onBack: () -> Unit) {
 
 
 @Composable
-private fun AccountScreen(register: Boolean, busy: Boolean, error: String?, onBack: () -> Unit, onSwitch: () -> Unit, onSubmit: (String, String, String, String, String) -> Unit) {
-    var name by remember { mutableStateOf("") }
-    var phone by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
-    var recoveryAnswer by remember { mutableStateOf("") }
-    var accepted by remember { mutableStateOf(false) }
-    var questionMenu by remember { mutableStateOf(false) }
-    val questions = listOf(
-        "ما اسم مدرستك الأولى؟",
-        "ما اسم أول معلم لك؟",
-        "ما اسم صديق الطفولة؟",
-        "ما مدينة ميلادك؟",
-        "ما لقبك في الطفولة؟",
-        "ما اسم أول شارع سكنت فيه؟"
-    )
-    var recoveryQuestion by remember { mutableStateOf(questions.first()) }
-    ScreenShell(if (register) "إنشاء حساب" else "تسجيل الدخول", onBack) {
-        Spacer(Modifier.height(12.dp))
-        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Paper), shape = RoundedCornerShape(18.dp)) {
-            Column(Modifier.padding(16.dp)) {
-                Text(if (register) "مرحباً بك في واضح" else "العودة إلى واضح", color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Black)
-                if (register) {
-                    OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("الاسم الظاهر") }, singleLine = true)
+private fun AccountScreen(busy: Boolean, error: String?, onBack: () -> Unit, onSubmit: () -> Unit) {
+    ScreenShell("الدخول كضيف", onBack) {
+        Spacer(Modifier.height(18.dp))
+        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Paper), shape = RoundedCornerShape(20.dp)) {
+            Column(
+                Modifier.fillMaxWidth().padding(22.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Icon(Icons.Default.AccountCircle, contentDescription = null, tint = Color(0xFF0874E8), modifier = Modifier.size(76.dp))
+                Spacer(Modifier.height(12.dp))
+                Text("مرحباً بك في واضح", color = Ink, fontSize = 21.sp, fontWeight = FontWeight.Black)
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "اضغط دخول للمتابعة كضيف. سننشئ لك رقم معرف عشوائياً من رقمين تلقائياً.",
+                    color = Color(0xFF526B83), fontSize = 13.sp, textAlign = TextAlign.Center
+                )
+                if (!error.isNullOrBlank()) {
+                    Spacer(Modifier.height(10.dp))
+                    Text(error, color = Color(0xFFB3261E), fontSize = 12.sp, textAlign = TextAlign.Center)
                 }
-                OutlinedTextField(phone, { phone = it }, Modifier.fillMaxWidth(), label = { Text("رقم الهاتف مع مفتاح الدولة") }, singleLine = true)
-                OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth(), label = { Text("كلمة المرور") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
-                if (register) {
-                    Spacer(Modifier.height(8.dp))
-                    Text("سؤال استعادة الحساب", color = Ink, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                    Box(Modifier.fillMaxWidth()) {
-                        OutlinedButton(onClick = { questionMenu = true }, modifier = Modifier.fillMaxWidth()) {
-                            Text(recoveryQuestion, modifier = Modifier.weight(1f), color = Ink, textAlign = TextAlign.Start)
-                            Icon(Icons.Default.ArrowDropDown, contentDescription = "اختيار السؤال")
-                        }
-                        DropdownMenu(expanded = questionMenu, onDismissRequest = { questionMenu = false }) {
-                            questions.forEach { question ->
-                                DropdownMenuItem(text = { Text(question) }, onClick = {
-                                    recoveryQuestion = question
-                                    questionMenu = false
-                                })
-                            }
-                        }
-                    }
-                    OutlinedTextField(
-                        value = recoveryAnswer,
-                        onValueChange = { recoveryAnswer = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("إجابة السؤال السري") },
-                        singleLine = true
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {
-                        Checkbox(checked = accepted, onCheckedChange = { accepted = it })
-                        Text("أوافق على شروط الاستخدام وسياسة الخصوصية", color = Ink, fontSize = 12.sp)
-                    }
-                }
-                Text(if (register) "يلزم رقم دولي يبدأ بـ + وكلمة مرور من 10 أحرف على الأقل." else "أدخل رقم الهاتف الدولي وكلمة المرور المسجلين.", color = Color(0xFF68757A), fontSize = 11.sp)
-                if (!error.isNullOrBlank()) Text(error, color = Color(0xFFB3261E), fontSize = 12.sp, modifier = Modifier.padding(vertical = 6.dp))
+                Spacer(Modifier.height(20.dp))
                 Button(
-                    onClick = { onSubmit(name, phone, password, recoveryQuestion, recoveryAnswer) },
+                    onClick = onSubmit,
                     modifier = Modifier.fillMaxWidth(),
-                    enabled = !busy && phone.trim().startsWith("+") && password.isNotBlank() &&
-                        (!register || (name.trim().length >= 2 && password.length >= 10 && recoveryAnswer.trim().length >= 2 && accepted))
+                    enabled = !busy,
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0874E8))
                 ) {
-                    Text(if (busy) "جارٍ الاتصال..." else if (register) "إنشاء الحساب" else "دخول")
+                    Text(if (busy) "جارٍ الدخول..." else "دخول")
                 }
-                TextButton(onClick = onSwitch, Modifier.align(Alignment.CenterHorizontally)) { Text(if (register) "لدي حساب بالفعل" else "إنشاء حساب جديد") }
+                Spacer(Modifier.height(8.dp))
+                Text("الدخول كضيف لا يتطلب اسماً أو كلمة مرور أو رقم هاتف.", color = Color(0xFF526B83), fontSize = 11.sp, textAlign = TextAlign.Center)
             }
         }
     }

@@ -21,6 +21,7 @@ class WadehVoiceClient(
     private val mainHandler = Handler(Looper.getMainLooper())
     private var engine: RtcEngine? = null
     private var joined = false
+    private var localUid = 0
 
     private fun report(value: String) {
         mainHandler.post { onState(value) }
@@ -38,6 +39,17 @@ class WadehVoiceClient(
 
         override fun onUserOffline(uid: Int, reason: Int) {
             report("participant_left")
+        }
+
+        override fun onNetworkQuality(uid: Int, txQuality: Int, rxQuality: Int) {
+            if (uid == localUid) report("network_quality:$txQuality:$rxQuality")
+        }
+
+        override fun onAudioVolumeIndication(speakers: Array<AudioVolumeInfo>?, totalVolume: Int) {
+            val localVolume = speakers
+                ?.firstOrNull { it.uid == 0 || it.uid == localUid }
+                ?.volume ?: 0
+            report("audio_level:$localVolume")
         }
 
         override fun onConnectionLost() {
@@ -73,6 +85,7 @@ class WadehVoiceClient(
             credentials.channelName.isBlank() || credentials.uid <= 0
         ) return -1
 
+        localUid = credentials.uid
         val rtc = engine ?: run {
             val config = RtcEngineConfig().apply {
                 mContext = appContext
@@ -84,7 +97,11 @@ class WadehVoiceClient(
 
         rtc.setChannelProfile(Constants.CHANNEL_PROFILE_COMMUNICATION)
         rtc.enableAudio()
+        rtc.enableAudioVolumeIndication(100, 3, true)
         rtc.setEnableSpeakerphone(speakerEnabled)
+        // Lift the remote playback gain above the default while keeping capture gain conservative.
+        rtc.adjustPlaybackSignalVolume(200)
+        rtc.adjustRecordingSignalVolume(150)
         rtc.muteLocalAudioStream(true)
 
         val options = ChannelMediaOptions().apply {
@@ -113,6 +130,24 @@ class WadehVoiceClient(
     @Synchronized
     fun setSpeakerEnabled(enabled: Boolean): Int {
         return engine?.setEnableSpeakerphone(enabled) ?: -1
+    }
+
+    @Synchronized
+    fun setPlaybackVolume(percent: Int): Int {
+        val volume = (percent.coerceIn(0, 100) * 4).coerceIn(0, 400)
+        return engine?.adjustPlaybackSignalVolume(volume) ?: -1
+    }
+
+    @Synchronized
+    fun setMicrophoneSensitivity(percent: Int): Int {
+        val volume = (percent.coerceIn(0, 100) * 4).coerceIn(0, 400)
+        return engine?.adjustRecordingSignalVolume(volume) ?: -1
+    }
+
+    @Synchronized
+    fun setDataSaver(enabled: Boolean): Int {
+        val profile = if (enabled) 6 /* Agora AUDIO_PROFILE_IOT */ else Constants.AUDIO_PROFILE_DEFAULT
+        return engine?.setAudioProfile(profile) ?: -1
     }
 
     @Synchronized

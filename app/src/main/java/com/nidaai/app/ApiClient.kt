@@ -55,6 +55,15 @@ object WadehSession {
 }
 
 object WadehApi {
+    private fun JSONObject.objectValue(key: String): JSONObject {
+        return when (val value = opt(key)) {
+            is JSONObject -> value
+            is String -> (org.json.JSONTokener(value).nextValue() as? JSONObject)
+                ?: throw WadehApiException("بيانات الخادم غير مكتملة: $key")
+            else -> throw WadehApiException("بيانات الخادم غير مكتملة: $key")
+        }
+    }
+
     private val baseUrl: String
         get() = BuildConfig.API_BASE_URL.trimEnd('/')
 
@@ -83,7 +92,29 @@ object WadehApi {
             val status = connection.responseCode
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
             val raw = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
-            val json = if (raw.isBlank()) JSONObject() else JSONObject(raw)
+            val json = if (raw.isBlank()) {
+                JSONObject()
+            } else {
+                try {
+                    val parsed = org.json.JSONTokener(raw).nextValue()
+                    when (parsed) {
+                        is JSONObject -> parsed
+                        is String -> {
+                            val nested = org.json.JSONTokener(parsed).nextValue()
+                            nested as? JSONObject
+                                ?: throw WadehApiException("استجابة الخادم ليست بصيغة JSON صحيحة.")
+                        }
+                        else -> throw WadehApiException("استجابة الخادم ليست كائن JSON.")
+                    }
+                } catch (error: WadehApiException) {
+                    throw error
+                } catch (_: Exception) {
+                    throw WadehApiException(
+                        if (status !in 200..299) "تعذر إكمال الطلب إلى الخادم (HTTP $status)." 
+                        else "أرسل الخادم استجابة غير متوقعة. تحقق من عنوان الخادم."
+                    )
+                }
+            }
             if (status !in 200..299) {
                 throw WadehApiException(json.optString("error").ifBlank { "تعذر إكمال الطلب إلى الخادم." }, status)
             }
@@ -93,26 +124,16 @@ object WadehApi {
         }
     }
 
-    suspend fun register(phoneE164: String, displayName: String, password: String, recoveryQuestion: String, recoveryAnswer: String): Pair<String, String> {
-        val body = JSONObject()
-            .put("phone_e164", phoneE164.trim())
-            .put("display_name", displayName.trim())
-            .put("password", password)
-            .put("recovery_question", recoveryQuestion)
-            .put("recovery_answer", recoveryAnswer.trim())
-            .put("terms_accepted", true)
-        val result = request("POST", "/api/v1/auth/register", body)
-        return result.getString("token") to result.getJSONObject("user").getString("display_name")
+        suspend fun guestLogin(): Triple<String, String, String> {
+        val result = request("POST", "/api/v1/auth/guest", JSONObject())
+        val user = result.objectValue("user")
+        return Triple(result.getString("token"), user.getString("display_name"), user.getString("user_code"))
     }
 
-    suspend fun login(phoneE164: String, password: String): Pair<String, String> {
-        val body = JSONObject().put("phone_e164", phoneE164.trim()).put("password", password)
-        val result = request("POST", "/api/v1/auth/login", body)
-        return result.getString("token") to result.getJSONObject("user").getString("display_name")
+    suspend fun currentUser(token: String): Pair<String, String> {
+        val user = request("GET", "/api/v1/auth/me", token = token).objectValue("user")
+        return user.getString("display_name") to user.optString("user_code")
     }
-
-    suspend fun currentUser(token: String): String =
-        request("GET", "/api/v1/auth/me", token = token).getJSONObject("user").getString("display_name")
 
     suspend fun publicChannels(): List<WadehChannel> {
         val array: JSONArray = request("GET", "/api/v1/channels").getJSONArray("channels")
@@ -126,7 +147,7 @@ object WadehApi {
 
     suspend fun joinPublicChannel(token: String, code: String): WadehChannel {
         val result = request("POST", "/api/v1/channels/$code/join", JSONObject(), token)
-        val item = result.getJSONObject("channel")
+        val item = result.objectValue("channel")
         return WadehChannel(item.getString("code").trim(), item.getString("name"), item.optString("kind", "general"))
     }
 

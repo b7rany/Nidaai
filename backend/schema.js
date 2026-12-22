@@ -1,8 +1,8 @@
 module.exports = `
 CREATE TABLE IF NOT EXISTS users (
   id BIGSERIAL PRIMARY KEY,
-  phone_e164 VARCHAR(16) NOT NULL UNIQUE
-    CHECK (phone_e164 ~ '^[+][1-9][0-9]{7,14}$'),
+  phone_e164 VARCHAR(16) UNIQUE,
+  user_code CHAR(3) UNIQUE,
   display_name VARCHAR(60) NOT NULL
     CHECK (char_length(trim(display_name)) BETWEEN 2 AND 60),
   password_hash TEXT NOT NULL,
@@ -16,9 +16,45 @@ CREATE TABLE IF NOT EXISTS users (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+ALTER TABLE users ALTER COLUMN phone_e164 DROP NOT NULL;
+ALTER TABLE users DROP CONSTRAINT IF EXISTS users_phone_e164_check;
+ALTER TABLE users DROP CONSTRAINT IF EXISTS users_user_code_check;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS user_code CHAR(3);
+ALTER TABLE users ADD CONSTRAINT users_phone_e164_check
+  CHECK (phone_e164 IS NULL OR phone_e164 ~ '^[+][1-9][0-9]{7,14}$');
+ALTER TABLE users ADD CONSTRAINT users_user_code_check
+  CHECK (user_code IS NULL OR (user_code ~ '^[0-9]{3}$' AND user_code NOT IN ('000', '999')));
 ALTER TABLE users ADD COLUMN IF NOT EXISTS recovery_question VARCHAR(120);
 ALTER TABLE users ADD COLUMN IF NOT EXISTS recovery_answer_hash TEXT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS terms_accepted_at TIMESTAMPTZ;
+
+-- Assign available three-digit IDs to legacy accounts without changing credentials.
+WITH unassigned AS (
+  SELECT id, ROW_NUMBER() OVER (ORDER BY id) AS rn
+    FROM users
+   WHERE user_code IS NULL
+   ORDER BY id
+   LIMIT 998
+),
+available AS (
+  SELECT LPAD(n::text, 3, '0') AS code,
+         ROW_NUMBER() OVER (ORDER BY n) AS rn
+    FROM generate_series(1, 998) AS n
+   WHERE NOT EXISTS (
+     SELECT 1 FROM users u WHERE u.user_code = LPAD(n::text, 3, '0')
+   )
+),
+mapping AS (
+  SELECT unassigned.id, available.code
+    FROM unassigned JOIN available USING (rn)
+)
+UPDATE users u
+   SET user_code = mapping.code
+  FROM mapping
+ WHERE u.id = mapping.id;
+
+CREATE UNIQUE INDEX IF NOT EXISTS users_user_code_unique_idx
+  ON users (user_code) WHERE user_code IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS channels (
   id BIGSERIAL PRIMARY KEY,
@@ -72,12 +108,24 @@ CREATE TABLE IF NOT EXISTS user_sessions (
     CHECK (token_hash ~ '^[a-f0-9]{64}$'),
   expires_at TIMESTAMPTZ NOT NULL,
   revoked_at TIMESTAMPTZ,
+  guest_code CHAR(2)
+    CHECK (guest_code IS NULL OR guest_code ~ '^[1-9][0-9]$'),
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE user_sessions ADD COLUMN IF NOT EXISTS guest_code CHAR(2);
+ALTER TABLE user_sessions DROP CONSTRAINT IF EXISTS user_sessions_guest_code_check;
+ALTER TABLE user_sessions ADD CONSTRAINT user_sessions_guest_code_check
+  CHECK (guest_code IS NULL OR guest_code ~ '^[1-9][0-9]$');
+
+CREATE INDEX IF NOT EXISTS user_sessions_guest_code_idx
+  ON user_sessions (guest_code, expires_at)
+  WHERE guest_code IS NOT NULL AND revoked_at IS NULL;
 
 CREATE INDEX IF NOT EXISTS user_sessions_user_idx
   ON user_sessions (user_id, expires_at)
   WHERE revoked_at IS NULL;
 
 CREATE INDEX IF NOT EXISTS channels_public_active_idx
-  ON channels (is_active, visibility, code);`;
+  ON channels (is_active, visibility, code);
+`;
