@@ -132,8 +132,8 @@ object WadehApi {
         }
     }
 
-        suspend fun guestLogin(): Triple<String, String, String> {
-        val result = request("POST", "/api/v1/auth/guest", JSONObject())
+        suspend fun guestLogin(displayName: String): Triple<String, String, String> {
+        val result = request("POST", "/api/v1/auth/guest", JSONObject().put("display_name", displayName.trim()))
         val user = result.objectValue("user")
         return Triple(result.getString("token"), user.getString("display_name"), user.getString("user_code"))
     }
