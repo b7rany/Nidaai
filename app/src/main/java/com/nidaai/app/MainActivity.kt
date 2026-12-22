@@ -55,7 +55,7 @@ private val Paper = Color(0xFFEAF4FF)
 private val Ink = Color(0xFF102B49)
 private val Muted = Color(0xFFA9C7E8)
 
-private enum class WadehPage { Home, Channels, Conversation, Statistics, Members, Profile, Settings, AudioSettings, About, CreateChannel, Invite, ChannelDetails, EditProfile, Help, Login, Register, JoinChannel, RedeemInvite, ManageChannel, Activity, Notifications }
+private enum class WadehPage { Home, Channels, Conversation, Statistics, Members, Profile, Settings, AudioSettings, About, CreateChannel, Invite, ChannelDetails, EditProfile, Help, Login, JoinChannel, RedeemInvite, ManageChannel, Activity, Notifications }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -197,21 +197,21 @@ private fun WadehApp() {
             channelError = error.message ?: "تعذر تحميل القنوات من الخادم."
         }
     }
-    val submitAccount: (Boolean, String, String, String, String, String) -> Unit = { register, name, userCode, password, recoveryQuestion, recoveryAnswer ->
+    val submitAccount: () -> Unit = {
         accountBusy = true
         accountError = null
         scope.launch {
             try {
-                val result = if (register) WadehApi.register(userCode, name, password, recoveryQuestion, recoveryAnswer) else WadehApi.login(userCode, password)
+                val result = WadehApi.guestLogin()
                 sessionToken = result.first
                 profileName = result.second
                 accountCode = result.third
-                if (result.third.isNotBlank()) notice = "رقم معرف حسابك: ${result.third}"
+                notice = "مرحباً بك كضيف. رقم معرفك: ${result.third}"
                 WadehSession.save(context, result.first, result.second)
                 signedIn = true
                 go(WadehPage.Profile)
             } catch (error: Exception) {
-                accountError = error.message ?: "تعذر الاتصال بالخادم."
+                accountError = error.message ?: "تعذر الدخول كضيف حالياً."
             } finally {
                 accountBusy = false
             }
@@ -306,8 +306,7 @@ private fun WadehApp() {
                     onMembers = { go(WadehPage.Members) }, onInvite = { go(WadehPage.Invite) }, onManage = { go(WadehPage.ManageChannel) })
                 WadehPage.EditProfile -> EditProfileScreen(profileName, onBack = { go(WadehPage.Profile) }, onSave = { profileName = it; go(WadehPage.Profile) })
                 WadehPage.Help -> HelpScreen(onBack = { go(WadehPage.Settings) })
-                WadehPage.Login -> AccountScreen(false, accountBusy, accountError, onBack = { go(WadehPage.Profile) }, onSwitch = { accountError = null; go(WadehPage.Register) }, onSubmit = { name, phone, password, _, _ -> submitAccount(false, name, phone, password, "", "") })
-                WadehPage.Register -> AccountScreen(true, accountBusy, accountError, onBack = { go(WadehPage.Profile) }, onSwitch = { accountError = null; go(WadehPage.Login) }, onSubmit = { name, phone, password, question, answer -> submitAccount(true, name, phone, password, question, answer) })
+                WadehPage.Login -> AccountScreen(accountBusy, accountError, onBack = { go(WadehPage.Profile) }, onSubmit = submitAccount)
                 WadehPage.JoinChannel -> JoinChannelScreen(onBack = { go(WadehPage.Channels) }, onJoin = { code ->
                     scope.launch {
                         try {
@@ -848,116 +847,37 @@ private fun HelpScreen(onBack: () -> Unit) {
 
 
 @Composable
-private fun AccountScreen(register: Boolean, busy: Boolean, error: String?, onBack: () -> Unit, onSwitch: () -> Unit, onSubmit: (String, String, String, String, String) -> Unit) {
-    var name by remember { mutableStateOf("") }
-    var userCode by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
-    var recoveryAnswer by remember { mutableStateOf("") }
-    var accepted by remember { mutableStateOf(false) }
-    var questionMenu by remember { mutableStateOf(false) }
-    val questions = listOf(
-        "ما اسم مدرستك الأولى؟",
-        "ما اسم أول معلم لك؟",
-        "ما اسم صديق الطفولة؟",
-        "ما مدينة ميلادك؟",
-        "ما لقبك في الطفولة؟",
-        "ما اسم أول شارع سكنت فيه؟"
-    )
-    var recoveryQuestion by remember { mutableStateOf(questions.first()) }
-    val fieldColors = OutlinedTextFieldDefaults.colors(
-        focusedBorderColor = Color(0xFF0874E8),
-        unfocusedBorderColor = Color(0xFF1689D8),
-        focusedLabelColor = Color(0xFF0874E8),
-        unfocusedLabelColor = Color(0xFF315A80),
-        cursorColor = Color(0xFF0874E8)
-    )
-    ScreenShell(if (register) "إنشاء حساب" else "تسجيل الدخول", onBack) {
-        Spacer(Modifier.height(12.dp))
-        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Paper), shape = RoundedCornerShape(18.dp)) {
-            Column(Modifier.fillMaxWidth().heightIn(max = 600.dp).verticalScroll(rememberScrollState()).padding(16.dp)) {
-                Text(if (register) "مرحباً بك في واضح" else "العودة إلى واضح", color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Black)
-                if (register) {
-                    OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("الاسم الظاهر") }, singleLine = true, colors = fieldColors)
-                    OutlinedTextField(
-                        value = userCode,
-                        onValueChange = { value -> if (value.length <= 3 && value.all(Char::isDigit)) userCode = value },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("رقم المعرف (اختياري)") },
-                        placeholder = { Text("اتركه فارغاً لإنشاء رقم تلقائي") },
-                        singleLine = true,
-                        colors = fieldColors
-                    )
-                    Text("اختر رقماً من 001 إلى 998، أو اتركه فارغاً ليُنشأ لك رقم تلقائياً.", color = Color(0xFF526B83), fontSize = 11.sp)
-                } else {
-                    OutlinedTextField(
-                        value = userCode,
-                        onValueChange = { value -> if (value.length <= 3 && value.all(Char::isDigit)) userCode = value },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("رقم المعرف المكوّن من 3 أرقام") },
-                        singleLine = true,
-                        colors = fieldColors
-                    )
-                }
-                OutlinedTextField(
-                    value = password,
-                    onValueChange = { password = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("كلمة المرور") },
-                    supportingText = { Text("يجب أن تبدأ بأربعة أرقام على الأقل.") },
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                    colors = fieldColors
-                )
-                if (register) {
-                    Spacer(Modifier.height(8.dp))
-                    Text("سؤال استعادة الحساب", color = Ink, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                    Box(Modifier.fillMaxWidth()) {
-                        OutlinedButton(onClick = { questionMenu = true }, modifier = Modifier.fillMaxWidth(), border = BorderStroke(1.dp, Color(0xFF1689D8))) {
-                            Text(recoveryQuestion, modifier = Modifier.weight(1f), color = Ink, textAlign = TextAlign.Start)
-                            Icon(Icons.Default.ArrowDropDown, contentDescription = "اختيار السؤال")
-                        }
-                        DropdownMenu(expanded = questionMenu, onDismissRequest = { questionMenu = false }) {
-                            questions.forEach { question ->
-                                DropdownMenuItem(text = { Text(question) }, onClick = {
-                                    recoveryQuestion = question
-                                    questionMenu = false
-                                })
-                            }
-                        }
-                    }
-                    OutlinedTextField(
-                        value = recoveryAnswer,
-                        onValueChange = { recoveryAnswer = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("إجابة السؤال السري") },
-                        singleLine = true,
-                        colors = fieldColors
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                        Checkbox(
-                            checked = accepted,
-                            onCheckedChange = { accepted = it },
-                            colors = CheckboxDefaults.colors(checkedColor = Color(0xFF0874E8), uncheckedColor = Color(0xFF315A80))
-                        )
-                        Text("أوافق على شروط الاستخدام وسياسة الخصوصية", color = Ink, fontSize = 12.sp)
-                    }
-                }
+private fun AccountScreen(busy: Boolean, error: String?, onBack: () -> Unit, onSubmit: () -> Unit) {
+    ScreenShell("الدخول كضيف", onBack) {
+        Spacer(Modifier.height(18.dp))
+        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Paper), shape = RoundedCornerShape(20.dp)) {
+            Column(
+                Modifier.fillMaxWidth().padding(22.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Icon(Icons.Default.AccountCircle, contentDescription = null, tint = Color(0xFF0874E8), modifier = Modifier.size(76.dp))
+                Spacer(Modifier.height(12.dp))
+                Text("مرحباً بك في واضح", color = Ink, fontSize = 21.sp, fontWeight = FontWeight.Black)
+                Spacer(Modifier.height(8.dp))
                 Text(
-                    if (register) "رقم المعرف اختياري عند التسجيل، وكلمة المرور تبدأ بأربعة أرقام على الأقل."
-                    else "أدخل رقم المعرف وكلمة المرور.",
-                    color = Color(0xFF526B83), fontSize = 11.sp
+                    "اضغط دخول للمتابعة كضيف. سننشئ لك رقم معرف عشوائياً من رقمين تلقائياً.",
+                    color = Color(0xFF526B83), fontSize = 13.sp, textAlign = TextAlign.Center
                 )
-                if (!error.isNullOrBlank()) Text(error, color = Color(0xFFB3261E), fontSize = 12.sp, modifier = Modifier.padding(vertical = 6.dp))
-                Button(
-                    onClick = { onSubmit(name, userCode, password, recoveryQuestion, recoveryAnswer) },
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = !busy && password.matches(Regex("^[0-9]{4,}.*$")) &&
-                        (if (register) name.trim().length >= 2 && (userCode.isBlank() || userCode.length == 3 && userCode !in setOf("000", "999")) && recoveryAnswer.trim().length >= 2 && accepted
-                         else userCode.length == 3 && userCode !in setOf("000", "999"))
-                ) {
-                    Text(if (busy) "جارٍ الاتصال..." else if (register) "إنشاء الحساب" else "دخول")
+                if (!error.isNullOrBlank()) {
+                    Spacer(Modifier.height(10.dp))
+                    Text(error, color = Color(0xFFB3261E), fontSize = 12.sp, textAlign = TextAlign.Center)
                 }
-                TextButton(onClick = onSwitch, Modifier.align(Alignment.CenterHorizontally)) { Text(if (register) "لدي حساب بالفعل" else "إنشاء حساب جديد") }
+                Spacer(Modifier.height(20.dp))
+                Button(
+                    onClick = onSubmit,
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !busy,
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0874E8))
+                ) {
+                    Text(if (busy) "جارٍ الدخول..." else "دخول")
+                }
+                Spacer(Modifier.height(8.dp))
+                Text("الدخول كضيف لا يتطلب اسماً أو كلمة مرور أو رقم هاتف.", color = Color(0xFF526B83), fontSize = 11.sp, textAlign = TextAlign.Center)
             }
         }
     }
