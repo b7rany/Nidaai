@@ -583,6 +583,39 @@ private fun HomeScreen(
                         Modifier.weight(1f).height(tileHeight),
                         colors = CardDefaults.cardColors(containerColor = Color(0xFF05285F)),
                         shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(2.dp, Blue)
+                    ) {
+                        Column(
+                            Modifier.fillMaxSize().padding(5.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Icon(Icons.Default.Groups, contentDescription = null, tint = Red, modifier = Modifier.size(if (compact) 23.dp else 27.dp))
+                            Text(if (voiceConnected) (participants + 1).toString() else "0", color = Color.White, fontSize = if (compact) 22.sp else 25.sp, fontWeight = FontWeight.Black, maxLines = 1)
+                            Text("المتواجدون بالغرفة", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        }
+                    }
+                                        Card(
+                        Modifier.weight(1f).height(tileHeight),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF05285F)),
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(2.dp, Blue)
+                    ) {
+                        Column(
+                            Modifier.fillMaxSize().padding(5.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Icon(if (active) Icons.Default.Mic else Icons.Default.VolumeUp, contentDescription = null, tint = if (active) Mint else Color.White, modifier = Modifier.size(if (compact) 22.dp else 25.dp))
+                            Text(if (active) "تتحدث" else if (voiceConnected) "استماع" else "غير متصل", color = Color.White, fontSize = if (compact) 15.sp else 17.sp, fontWeight = FontWeight.Black)
+                            Text("حالة التحدث", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        }
+                    }
+                }
+                                        Card(
+                        Modifier.weight(1f).height(tileHeight),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF05285F)),
+                        shape = RoundedCornerShape(14.dp),
                         border = BorderStroke(2.dp, Mint)
                     ) {
                         Column(
@@ -602,38 +635,6 @@ private fun HomeScreen(
                             }
                             Text(if (voiceConnected) networkQuality else "—", color = Mint, fontSize = if (compact) 15.sp else 17.sp, fontWeight = FontWeight.Black, maxLines = 1)
                             Text("قوة الشبكة", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                        }
-                    }
-                    Card(
-                        Modifier.weight(1f).height(tileHeight),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFF05285F)),
-                        shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(2.dp, Blue)
-                    ) {
-                        Column(
-                            Modifier.fillMaxSize().padding(5.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            Icon(Icons.Default.Groups, contentDescription = null, tint = Red, modifier = Modifier.size(if (compact) 23.dp else 27.dp))
-                            Text(if (voiceConnected) (participants + 1).toString() else "0", color = Color.White, fontSize = if (compact) 22.sp else 25.sp, fontWeight = FontWeight.Black, maxLines = 1)
-                            Text("المتواجدون بالغرفة", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                        }
-                    }
-                    Card(
-                        Modifier.weight(1f).height(tileHeight),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFF05285F)),
-                        shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(2.dp, Blue)
-                    ) {
-                        Column(
-                            Modifier.fillMaxSize().padding(5.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            Icon(if (active) Icons.Default.Mic else Icons.Default.VolumeUp, contentDescription = null, tint = if (active) Mint else Color.White, modifier = Modifier.size(if (compact) 22.dp else 25.dp))
-                            Text(if (active) "تتحدث" else if (voiceConnected) "استماع" else "غير متصل", color = Color.White, fontSize = if (compact) 15.sp else 17.sp, fontWeight = FontWeight.Black)
-                            Text("حالة التحدث", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                         }
                     }
                 }
