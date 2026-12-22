@@ -40,6 +40,10 @@ class WadehVoiceClient(
             report("participant_left")
         }
 
+        override fun onNetworkQuality(uid: Int, txQuality: Int, rxQuality: Int) {
+            if (uid == 0) report("network_quality:$txQuality:$rxQuality")
+        }
+
         override fun onConnectionLost() {
             report("connection_lost")
         }
@@ -85,6 +89,9 @@ class WadehVoiceClient(
         rtc.setChannelProfile(Constants.CHANNEL_PROFILE_COMMUNICATION)
         rtc.enableAudio()
         rtc.setEnableSpeakerphone(speakerEnabled)
+        // Lift the remote playback gain above the default while keeping capture gain conservative.
+        rtc.adjustPlaybackSignalVolume(200)
+        rtc.adjustRecordingSignalVolume(150)
         rtc.muteLocalAudioStream(true)
 
         val options = ChannelMediaOptions().apply {
