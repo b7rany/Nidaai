@@ -145,6 +145,9 @@ async function handle(req, res) {
 
   if (url.pathname === "/api/v1/auth/guest" && req.method === "POST") {
     if (!authRateAllowed(req)) return send(res, 429, { error: "محاولات كثيرة. حاول بعد قليل." });
+    const body = await readJson(req);
+    const displayName = typeof body?.display_name === "string" ? body.display_name.trim() : "";
+    if (displayName.length < 2 || displayName.length > 60) return send(res, 400, { error: "اكتب اسم مستخدم من حرفين إلى 60 حرفاً." });
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
@@ -170,7 +173,7 @@ async function handle(req, res) {
       const passwordHash = await makePasswordHash(randomPassword);
       const inserted = await client.query(
         "INSERT INTO users (display_name, password_hash, account_role) VALUES ($1, $2, 'user') RETURNING id, display_name, account_role",
-        [`ضيف ${guestCode}`, passwordHash]
+        [displayName, passwordHash]
       );
       const user = inserted.rows[0];
       const token = await createSession(client, user.id, guestCode);
