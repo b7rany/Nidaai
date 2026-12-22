@@ -83,7 +83,29 @@ object WadehApi {
             val status = connection.responseCode
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
             val raw = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
-            val json = if (raw.isBlank()) JSONObject() else JSONObject(raw)
+            val json = if (raw.isBlank()) {
+                JSONObject()
+            } else {
+                try {
+                    val parsed = org.json.JSONTokener(raw).nextValue()
+                    when (parsed) {
+                        is JSONObject -> parsed
+                        is String -> {
+                            val nested = org.json.JSONTokener(parsed).nextValue()
+                            nested as? JSONObject
+                                ?: throw WadehApiException("استجابة الخادم ليست بصيغة JSON صحيحة.")
+                        }
+                        else -> throw WadehApiException("استجابة الخادم ليست كائن JSON.")
+                    }
+                } catch (error: WadehApiException) {
+                    throw error
+                } catch (_: Exception) {
+                    throw WadehApiException(
+                        if (status !in 200..299) "تعذر إكمال الطلب إلى الخادم (HTTP $status)." 
+                        else "أرسل الخادم استجابة غير متوقعة. تحقق من عنوان الخادم."
+                    )
+                }
+            }
             if (status !in 200..299) {
                 throw WadehApiException(json.optString("error").ifBlank { "تعذر إكمال الطلب إلى الخادم." }, status)
             }
