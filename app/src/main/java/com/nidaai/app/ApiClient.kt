@@ -93,9 +93,9 @@ object WadehApi {
         }
     }
 
-    suspend fun register(phoneE164: String, displayName: String, password: String, recoveryQuestion: String, recoveryAnswer: String): Pair<String, String> {
+    suspend fun register(userCode: String, displayName: String, password: String, recoveryQuestion: String, recoveryAnswer: String): Pair<String, String> {
         val body = JSONObject()
-            .put("phone_e164", phoneE164.trim())
+            .put("user_code", userCode.trim())
             .put("display_name", displayName.trim())
             .put("password", password)
             .put("recovery_question", recoveryQuestion)
@@ -105,8 +105,8 @@ object WadehApi {
         return result.getString("token") to result.getJSONObject("user").getString("display_name")
     }
 
-    suspend fun login(phoneE164: String, password: String): Pair<String, String> {
-        val body = JSONObject().put("phone_e164", phoneE164.trim()).put("password", password)
+    suspend fun login(userCode: String, password: String): Pair<String, String> {
+        val body = JSONObject().put("user_code", userCode.trim()).put("password", password)
         val result = request("POST", "/api/v1/auth/login", body)
         return result.getString("token") to result.getJSONObject("user").getString("display_name")
     }
