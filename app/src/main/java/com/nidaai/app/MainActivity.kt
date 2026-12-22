@@ -156,24 +156,25 @@ private fun WadehApp() {
                                 voiceParticipants = (voiceParticipants - 1).coerceAtLeast(1)
                                 notice = "غادر أحد المشاركين القناة."
                             }
-                            else -> if (event.startsWith("network_quality:")) {
-                                val values = event.substringAfter(':').split(':')
-                                val quality = values.mapNotNull { it.toIntOrNull() }.filter { it in 1..6 }.minOrNull()
-                                networkQuality = when (quality) {
-                                    1 -> "ممتازة"
-                                    2 -> "جيدة"
-                                    3 -> "متوسطة"
-                                    4, 5 -> "ضعيفة"
-                                    6 -> "منقطعة"
-                                    else -> "جارٍ القياس"
+                            else -> when {
+                                event.startsWith("network_quality:") -> {
+                                    val values = event.substringAfter(':').split(':')
+                                    val quality = values.mapNotNull { it.toIntOrNull() }.filter { it in 1..6 }.minOrNull()
+                                    networkQuality = when (quality) {
+                                        1 -> "ممتازة"
+                                        2 -> "جيدة"
+                                        3 -> "متوسطة"
+                                        4, 5 -> "ضعيفة"
+                                        6 -> "منقطعة"
+                                        else -> "جارٍ القياس"
+                                    }
                                 }
-                            }
-                            else -> if (event.startsWith("error:")) {
-                            else -> if (event.startsWith("error:")) {
-                                voiceJoined = false
-                                voiceConnecting = false
-                                isTransmitting = false
-                                notice = "تعذر الاتصال الصوتي (" + event.substringAfter(':') + ")."
+                                event.startsWith("error:") -> {
+                                    voiceJoined = false
+                                    voiceConnecting = false
+                                    isTransmitting = false
+                                    notice = "تعذر الاتصال الصوتي (" + event.substringAfter(':') + ")."
+                                }
                             }
                         }
                     }
