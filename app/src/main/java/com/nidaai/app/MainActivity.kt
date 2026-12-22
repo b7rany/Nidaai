@@ -140,6 +140,7 @@ private fun WadehApp() {
     var voiceParticipants by remember { mutableIntStateOf(0) }
     var audioLevel by remember { mutableIntStateOf(0) }
     var networkQuality by remember { mutableStateOf("غير متصل") }
+    var activeSpeakerCode by remember { mutableStateOf("") }
     val toneGenerator = remember { ToneGenerator(AudioManager.STREAM_MUSIC, 90) }
     DisposableEffect(Unit) { onDispose { toneGenerator.release() } }
     var voiceJoined by remember { mutableStateOf(false) }
@@ -230,6 +231,14 @@ private fun WadehApp() {
                                 }
                                 event.startsWith("audio_level:") -> {
                                     audioLevel = event.substringAfter(':').toIntOrNull()?.coerceIn(0, 255) ?: 0
+                                }
+                                event.startsWith("active_speaker:") -> {
+                                    val rtcUid = event.substringAfter(':').toIntOrNull() ?: 0
+                                    activeSpeakerCode = when (rtcUid) {
+                                        in 1010..1098 -> (rtcUid - 1000).toString()
+                                        in 1..998 -> rtcUid.toString().padStart(3, '0')
+                                        else -> ""
+                                    }
                                 }
                                 event.startsWith("error:") -> {
                                     voiceJoined = false
@@ -336,6 +345,7 @@ private fun WadehApp() {
                     participants = voiceParticipants,
                     audioLevel = audioLevel,
                     networkQuality = networkQuality,
+                    speakerCode = if (isTransmitting) accountCode else activeSpeakerCode,
                     voiceConnected = voiceJoined,
                     onPressStart = {
                         if (!voiceJoined) {
@@ -520,6 +530,7 @@ private fun HomeScreen(
     participants: Int,
     audioLevel: Int,
     networkQuality: String,
+    speakerCode: String,
     voiceConnected: Boolean,
     onPressStart: () -> Unit,
     onPressEnd: () -> Unit,
@@ -607,8 +618,8 @@ private fun HomeScreen(
                             verticalArrangement = Arrangement.Center
                         ) {
                             Icon(if (active) Icons.Default.Mic else Icons.Default.VolumeUp, contentDescription = null, tint = if (active) Mint else Color.White, modifier = Modifier.size(if (compact) 22.dp else 25.dp))
-                            Text(if (active) "تتحدث" else if (voiceConnected) "استماع" else "غير متصل", color = Color.White, fontSize = if (compact) 15.sp else 17.sp, fontWeight = FontWeight.Black)
-                            Text("حالة التحدث", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            Text(if (speakerCode.isNotBlank()) speakerCode else if (voiceConnected) "استماع" else "غير متصل", color = Color.White, fontSize = if (compact) 15.sp else 17.sp, fontWeight = FontWeight.Black, maxLines = 1)
+                            Text(if (speakerCode.isNotBlank()) "معرّف المتحدث" else "حالة الاستماع", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                         }
                     }
                 }
