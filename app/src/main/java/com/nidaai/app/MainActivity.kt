@@ -54,16 +54,18 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.sin
 
-private val Night = Color(0xFF031B55)
-private val Panel = Color(0xFF06285F)
-private val Panel2 = Color(0xFF0A397B)
-private val Mint = Color(0xFF35D7FF)
-private val MintDark = Color(0xFF0874E8)
-private val Blue = Color(0xFF1689D8)
+// Theme 1 is the approved blue design from design/waadeh-blue-home.svg.
+private var activeWadehTheme by mutableIntStateOf(1)
+private val Night: Color get() = if (activeWadehTheme == 1) Color(0xFF031B55) else Color(0xFF031B55)
+private val Panel: Color get() = if (activeWadehTheme == 1) Color(0xFF05285F) else Color(0xFF06285F)
+private val Panel2: Color get() = if (activeWadehTheme == 1) Color(0xFF0A397B) else Color(0xFF0A397B)
+private val Mint: Color get() = if (activeWadehTheme == 1) Color(0xFF35D7FF) else Color(0xFF35D7FF)
+private val MintDark: Color get() = if (activeWadehTheme == 1) Color(0xFF0874E8) else Color(0xFF0874E8)
+private val Blue: Color get() = if (activeWadehTheme == 1) Color(0xFF1689D8) else Color(0xFF1689D8)
 private val Red = Color(0xFFE53935)
-private val Paper = Color(0xFFEAF4FF)
-private val Ink = Color(0xFF102B49)
-private val Muted = Color(0xFFA9C7E8)
+private val Paper: Color get() = if (activeWadehTheme == 1) Color(0xFFEAF4FF) else Color(0xFFEAF4FF)
+private val Ink: Color get() = if (activeWadehTheme == 1) Color(0xFF102B49) else Color(0xFF102B49)
+private val Muted: Color get() = if (activeWadehTheme == 1) Color(0xFFA9C7E8) else Color(0xFFA9C7E8)
 
 private fun setVoiceKeepAlive(context: android.content.Context, enabled: Boolean) {
     val intent = android.content.Intent(context, VoiceKeepAliveService::class.java)
@@ -124,6 +126,7 @@ private fun WadehApp() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val settingsPrefs = remember { context.getSharedPreferences("wadeh_settings", android.content.Context.MODE_PRIVATE) }
+    LaunchedEffect(Unit) { activeWadehTheme = settingsPrefs.getInt("appearance_theme", 1).coerceIn(1, 2) }
     var pttSoundsEnabled by remember { mutableStateOf(settingsPrefs.getBoolean("ptt_sounds", true)) }
     var vibrationEnabled by remember { mutableStateOf(settingsPrefs.getBoolean("ptt_vibration", false)) }
     var receiveVolume by remember { mutableIntStateOf(settingsPrefs.getInt("receive_volume", 50)) }
@@ -395,7 +398,10 @@ private fun WadehApp() {
                         }
                     }
                 }, onActivity = { go(WadehPage.Activity) }, onNotifications = { go(WadehPage.Notifications) })
-                WadehPage.Settings -> SettingsScreen(notifications, speaker, pttSoundsEnabled, vibrationEnabled, onBack = { go(WadehPage.Home) },
+                WadehPage.Settings -> SettingsScreen(notifications, speaker, pttSoundsEnabled, vibrationEnabled, activeWadehTheme, onTheme = { theme ->
+                    activeWadehTheme = theme
+                    settingsPrefs.edit().putInt("appearance_theme", theme).apply()
+                }, onBack = { go(WadehPage.Home) },
                     onNotifications = { notifications = it; settingsPrefs.edit().putBoolean("notifications_enabled", it).apply() }, onSpeaker = { speaker = it; voiceClient?.setSpeakerEnabled(it) },
                     onPttSounds = { pttSoundsEnabled = it; settingsPrefs.edit().putBoolean("ptt_sounds", it).apply() },
                     onVibration = { vibrationEnabled = it; settingsPrefs.edit().putBoolean("ptt_vibration", it).apply() },
@@ -955,10 +961,39 @@ private fun EditProfileScreen(current: String, onBack: () -> Unit, onSave: (Stri
 }
 
 @Composable
-private fun SettingsScreen(notifications: Boolean, speaker: Boolean, pttSounds: Boolean, vibration: Boolean, onBack: () -> Unit, onNotifications: (Boolean) -> Unit, onSpeaker: (Boolean) -> Unit, onPttSounds: (Boolean) -> Unit, onVibration: (Boolean) -> Unit, onAudio: () -> Unit, onHelp: () -> Unit, onAbout: () -> Unit, onPermissions: () -> Unit) {
+private fun ThemePicker(selectedTheme: Int, onTheme: (Int) -> Unit) {
+    Card(Modifier.fillMaxWidth().padding(bottom = 9.dp), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(13.dp)) {
+        Column(Modifier.fillMaxWidth().padding(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Palette, null, tint = Mint)
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("المظهر والثيمات", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("اختر مظهر التطبيق واحفظ اختيارك تلقائياً", color = Muted, fontSize = 10.sp)
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            listOf(1 to "الثيم الأول — الأزرق المعتمد", 2 to "الثيم الثاني — المظهر الحالي").forEach { (id, label) ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                        .background(if (selectedTheme == id) Color(0xFF0B4C8C) else Color.Transparent)
+                        .clickable { onTheme(id) }.padding(horizontal = 9.dp, vertical = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    RadioButton(selected = selectedTheme == id, onClick = { onTheme(id) }, colors = RadioButtonDefaults.colors(selectedColor = Mint, unselectedColor = Muted))
+                    Spacer(Modifier.width(5.dp))
+                    Text(label, color = Color.White, fontSize = 12.sp, fontWeight = if (selectedTheme == id) FontWeight.Bold else FontWeight.Normal)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsScreen(notifications: Boolean, speaker: Boolean, pttSounds: Boolean, vibration: Boolean, selectedTheme: Int, onTheme: (Int) -> Unit, onBack: () -> Unit, onNotifications: (Boolean) -> Unit, onSpeaker: (Boolean) -> Unit, onPttSounds: (Boolean) -> Unit, onVibration: (Boolean) -> Unit, onAudio: () -> Unit, onHelp: () -> Unit, onAbout: () -> Unit, onPermissions: () -> Unit) {
     ScreenShell("الإعدادات", onBack) {
         Spacer(Modifier.height(12.dp))
-        SettingInfoRow("المظهر", "الواجهة الزرقاء الليلية المعتمدة", Icons.Default.DarkMode)
+        ThemePicker(selectedTheme, onTheme)
         SettingSwitch("الإشعارات", "تفضيل التنبيهات — يتطلب تفعيل خدمة الإشعارات", Icons.Default.Notifications, notifications, onNotifications)
         SettingSwitch("مكبر الصوت", "تفضيل تشغيل الصوت عبر مكبر الجهاز", Icons.Default.VolumeUp, speaker, onSpeaker)
         SettingSwitch("نغمات بداية ونهاية النداء", "تشغيل النغمتين المرفقتين دون إنترنت", Icons.Default.NotificationsActive, pttSounds, onPttSounds)
