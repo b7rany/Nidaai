@@ -291,7 +291,12 @@ async function handle(req, res) {
               WHERE user_id = u.id AND guest_code IS NOT NULL
               ORDER BY created_at DESC LIMIT 1
            ) s ON TRUE
-          WHERE m.channel_id = $1 AND m.id > $2
+          WHERE m.channel_id = $1 AND (
+            ($2 > 0 AND m.id > $2) OR
+            ($2 = 0 AND m.id IN (
+              SELECT id FROM channel_messages WHERE channel_id = $1 ORDER BY id DESC LIMIT 100
+            ))
+          )
           ORDER BY m.id ASC LIMIT 100`,
         [channelId, afterId]
       );
