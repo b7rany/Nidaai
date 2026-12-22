@@ -113,8 +113,10 @@ object WadehApi {
         return Triple(result.getString("token"), user.getString("display_name"), user.optString("user_code"))
     }
 
-    suspend fun currentUser(token: String): String =
-        request("GET", "/api/v1/auth/me", token = token).getJSONObject("user").getString("display_name")
+    suspend fun currentUser(token: String): Pair<String, String> {
+        val user = request("GET", "/api/v1/auth/me", token = token).getJSONObject("user")
+        return user.getString("display_name") to user.optString("user_code")
+    }
 
     suspend fun publicChannels(): List<WadehChannel> {
         val array: JSONArray = request("GET", "/api/v1/channels").getJSONArray("channels")
