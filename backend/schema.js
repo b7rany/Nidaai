@@ -128,4 +128,14 @@ CREATE INDEX IF NOT EXISTS user_sessions_user_idx
 
 CREATE INDEX IF NOT EXISTS channels_public_active_idx
   ON channels (is_active, visibility, code);
+ 
+CREATE TABLE IF NOT EXISTS channel_messages (
+  id BIGSERIAL PRIMARY KEY,
+  channel_id BIGINT NOT NULL REFERENCES channels(id) ON DELETE CASCADE,
+  user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  body VARCHAR(1000) NOT NULL CHECK (char_length(trim(body)) BETWEEN 1 AND 1000),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS channel_messages_channel_id_idx
+  ON channel_messages (channel_id, id DESC);
 `;
