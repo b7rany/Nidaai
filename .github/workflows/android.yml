@@ -48,6 +48,13 @@ jobs:
         run: node --check backend/server.js && node --check backend/memberships.js
       - name: Test backend and PostgreSQL schema
         run: npm test --prefix backend
+      - name: Bundle offline PTT sounds
+        run: |
+          mkdir -p app/src/main/res/raw
+          curl --fail --location --retry 3 --retry-delay 2 'https://www.myinstants.com/media/sounds/motorola-ptt-is-encrypted.mp3' --output app/src/main/res/raw/ptt_start.mp3
+          curl --fail --location --retry 3 --retry-delay 2 'https://www.myinstants.com/media/sounds/mtp850-ptt-release.mp3' --output app/src/main/res/raw/ptt_end.mp3
+          test -s app/src/main/res/raw/ptt_start.mp3
+          test -s app/src/main/res/raw/ptt_end.mp3
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug --stacktrace
       - name: Upload APK
