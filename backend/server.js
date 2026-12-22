@@ -232,7 +232,8 @@ async function handle(req, res) {
       return send(res, 403, { error: "يجب الانضمام إلى القناة قبل بدء النداء." });
     }
 
-    const uid = Number(user.id);
+    const loginCode = Number(user.user_code);
+    const uid = user.guest ? 1000 + loginCode : loginCode;
     if (!Number.isSafeInteger(uid) || uid < 1 || uid > 4294967295) {
       return send(res, 503, { error: "تعذر تخصيص معرّف صوتي للحساب." });
     }
