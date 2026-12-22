@@ -217,8 +217,8 @@ async function handle(req, res) {
 
     const body = await readJson(req);
     const code = String(body?.channel_code || "").trim();
-    if (!/^[0-9]{3}$/.test(code)) {
-      return send(res, 400, { error: "رقم القناة غير صحيح." });
+    if (code !== "101") {
+      return send(res, 400, { error: "يستخدم واضح قناة افتراضية واحدة فقط." });
     }
 
     const access = await pool.query(
@@ -260,7 +260,7 @@ async function handle(req, res) {
   if (req.method === "GET" && url.pathname === "/api/v1/channels") {
     try {
       const result = await pool.query(
-        "SELECT code, name, kind FROM channels WHERE is_active = TRUE AND visibility = 'public' ORDER BY code"
+        "SELECT code, name, kind FROM channels WHERE code = '101' AND is_active = TRUE AND visibility = 'public'"
       );
       return send(res, 200, { channels: result.rows });
     } catch {
@@ -275,7 +275,7 @@ async function handle(req, res) {
     if (!user) return send(res, 401, { error: "يلزم تسجيل الدخول." });
     const messageBody = req.method === "POST" ? await readJson(req) : null;
     const channelCode = String(req.method === "GET" ? url.searchParams.get("channel") || "" : messageBody?.channel_code || "").trim();
-    if (!/^[0-9]{3}$/.test(channelCode)) return send(res, 400, { error: "رقم القناة غير صحيح." });
+    if (channelCode !== "101") return send(res, 400, { error: "يستخدم واضح قناة افتراضية واحدة فقط." });
     const membership = await pool.query(
       `SELECT c.id FROM channels c JOIN channel_members m ON m.channel_id = c.id
         WHERE c.code = $1 AND c.is_active = TRUE AND m.user_id = $2`,
