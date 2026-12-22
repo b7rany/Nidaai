@@ -151,8 +151,9 @@ async function handle(req, res) {
     const password = typeof body.password === "string" ? body.password : "";
     const recoveryQuestion = typeof body.recovery_question === "string" ? body.recovery_question.trim() : "";
     const recoveryAnswer = typeof body.recovery_answer === "string" ? body.recovery_answer.trim() : "";
+    const termsAccepted = body.terms_accepted === true;
     const allowedQuestions = new Set(["ما اسم مدرستك الأولى؟", "ما اسم أول معلم لك؟", "ما اسم صديق الطفولة؟", "ما مدينة ميلادك؟", "ما لقبك في الطفولة؟", "ما اسم أول شارع سكنت فيه؟"]);
-    if (!(phone.startsWith("+") && /^[1-9][0-9]{7,14}$/.test(phone.slice(1))) || displayName.length < 2 || displayName.length > 60 || password.length < 10 || password.length > 128 || !allowedQuestions.has(recoveryQuestion) || recoveryAnswer.length < 2 || recoveryAnswer.length > 120) {
+    if (!(phone.startsWith("+") && /^[1-9][0-9]{7,14}$/.test(phone.slice(1))) || displayName.length < 2 || displayName.length > 60 || password.length < 10 || password.length > 128 || !allowedQuestions.has(recoveryQuestion) || recoveryAnswer.length < 2 || recoveryAnswer.length > 120 || !termsAccepted) {
       return send(res, 400, { error: "تحقق من رقم الهاتف والاسم وكلمة المرور والسؤال السري وإجابته." });
     }
     const passwordHash = await makePasswordHash(password);
@@ -161,7 +162,7 @@ async function handle(req, res) {
     try {
       await client.query("BEGIN");
       const inserted = await client.query(
-        "INSERT INTO users (phone_e164, display_name, password_hash, recovery_question, recovery_answer_hash) VALUES ($1, $2, $3, $4, $5) RETURNING id, phone_e164, display_name, account_role",
+        "INSERT INTO users (phone_e164, display_name, password_hash, recovery_question, recovery_answer_hash, terms_accepted_at) VALUES ($1, $2, $3, $4, $5, NOW()) RETURNING id, phone_e164, display_name, account_role",
         [phone, displayName, passwordHash, recoveryQuestion, recoveryAnswerHash]
       );
       const token = await createSession(client, inserted.rows[0].id);
