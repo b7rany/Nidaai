@@ -131,7 +131,7 @@ private fun WadehApp() {
     var voiceJoined by remember { mutableStateOf(false) }
     var voiceConnecting by remember { mutableStateOf(false) }
     var voiceClient by remember { mutableStateOf<WadehVoiceClient?>(null) }
-    var notifications by remember { mutableStateOf(true) }
+    var notifications by remember { mutableStateOf(settingsPrefs.getBoolean("notifications_enabled", true)) }
     var speaker by remember { mutableStateOf(true) }
     var channelName by remember { mutableStateOf("") }
     var profileName by remember { mutableStateOf(WadehSession.displayName(context).ifBlank { "اسم المستخدم" }) }
@@ -378,10 +378,16 @@ private fun WadehApp() {
                     }
                 }, onActivity = { go(WadehPage.Activity) }, onNotifications = { go(WadehPage.Notifications) })
                 WadehPage.Settings -> SettingsScreen(notifications, speaker, pttSoundsEnabled, vibrationEnabled, onBack = { go(WadehPage.Home) },
-                    onNotifications = { notifications = it }, onSpeaker = { speaker = it; voiceClient?.setSpeakerEnabled(it) },
+                    onNotifications = { notifications = it; settingsPrefs.edit().putBoolean("notifications_enabled", it).apply() }, onSpeaker = { speaker = it; voiceClient?.setSpeakerEnabled(it) },
                     onPttSounds = { pttSoundsEnabled = it; settingsPrefs.edit().putBoolean("ptt_sounds", it).apply() },
                     onVibration = { vibrationEnabled = it; settingsPrefs.edit().putBoolean("ptt_vibration", it).apply() },
-                    onAudio = { go(WadehPage.AudioSettings) }, onHelp = { go(WadehPage.Help) }, onAbout = { go(WadehPage.About) })
+                    onAudio = { go(WadehPage.AudioSettings) }, onHelp = { go(WadehPage.Help) }, onAbout = { go(WadehPage.About) },
+                    onPermissions = {
+                        val intent = android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                            data = android.net.Uri.parse("package:${context.packageName}")
+                        }
+                        context.startActivity(intent)
+                    })
                 WadehPage.AudioSettings -> AudioSettingsScreen(
                     speaker, receiveVolume, microphoneSensitivity,
                     onBack = { go(WadehPage.Settings) },
@@ -499,9 +505,10 @@ private fun HomeScreen(
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val compact = maxHeight < 700.dp || maxWidth < 360.dp
         val horizontalPadding = if (maxWidth < 360.dp) 10.dp else 14.dp
-        val tileHeight = if (compact) 88.dp else 108.dp
-        val buttonSize = (if (compact) maxHeight * 0.29f else maxHeight * 0.34f)
-            .coerceIn(164.dp, 244.dp)
+        val tileHeight = if (compact) 78.dp else 98.dp
+        val buttonMin = if (maxHeight < 500.dp) 124.dp else 150.dp
+        val buttonMax = if (maxWidth > 600.dp) 220.dp else 244.dp
+        val buttonSize = (maxHeight * if (compact) 0.25f else 0.30f).coerceIn(buttonMin, buttonMax)
         val titleSize = if (maxWidth < 360.dp) 11.sp else 13.sp
 
         Column(
@@ -913,7 +920,7 @@ private fun EditProfileScreen(current: String, onBack: () -> Unit, onSave: (Stri
 }
 
 @Composable
-private fun SettingsScreen(notifications: Boolean, speaker: Boolean, pttSounds: Boolean, vibration: Boolean, onBack: () -> Unit, onNotifications: (Boolean) -> Unit, onSpeaker: (Boolean) -> Unit, onPttSounds: (Boolean) -> Unit, onVibration: (Boolean) -> Unit, onAudio: () -> Unit, onHelp: () -> Unit, onAbout: () -> Unit) {
+private fun SettingsScreen(notifications: Boolean, speaker: Boolean, pttSounds: Boolean, vibration: Boolean, onBack: () -> Unit, onNotifications: (Boolean) -> Unit, onSpeaker: (Boolean) -> Unit, onPttSounds: (Boolean) -> Unit, onVibration: (Boolean) -> Unit, onAudio: () -> Unit, onHelp: () -> Unit, onAbout: () -> Unit, onPermissions: () -> Unit) {
     ScreenShell("الإعدادات", onBack) {
         Spacer(Modifier.height(12.dp))
         SettingInfoRow("المظهر", "الواجهة الزرقاء الليلية المعتمدة", Icons.Default.DarkMode)
@@ -923,6 +930,7 @@ private fun SettingsScreen(notifications: Boolean, speaker: Boolean, pttSounds: 
         SettingSwitch("الاهتزاز عند النداء", "اهتزاز قصير عند الضغط والإفلات", Icons.Default.Vibration, vibration, onVibration)
         ActionRow("الصوت والنداء", "إعدادات الميكروفون ومكبر الصوت", Icons.Default.GraphicEq, onAudio)
         SettingInfoRow("اللغة", "العربية — اللغة المتاحة حالياً", Icons.Default.Language)
+        ActionRow("الأذونات", "إدارة إذن الميكروفون وإعدادات التطبيق من أندرويد", Icons.Default.Security, onPermissions)
         ActionRow("المساعدة والدعم", "تعرف على طريقة استخدام واضح", Icons.Default.Help, onHelp)
         ActionRow("حول التطبيق", "معلومات عن واضح والإصدار", Icons.Default.Info, onAbout)
         Spacer(Modifier.height(10.dp))
