@@ -116,6 +116,8 @@ private fun WadehApp() {
     val settingsPrefs = remember { context.getSharedPreferences("wadeh_settings", android.content.Context.MODE_PRIVATE) }
     var pttSoundsEnabled by remember { mutableStateOf(settingsPrefs.getBoolean("ptt_sounds", true)) }
     var vibrationEnabled by remember { mutableStateOf(settingsPrefs.getBoolean("ptt_vibration", false)) }
+    var receiveVolume by remember { mutableIntStateOf(settingsPrefs.getInt("receive_volume", 50)) }
+    var microphoneSensitivity by remember { mutableIntStateOf(settingsPrefs.getInt("mic_sensitivity", 38)) }
     var page by remember { mutableStateOf(WadehPage.Home) }
     var selectedChannel by remember { mutableStateOf("القناة العامة") }
     var selectedCode by remember { mutableStateOf("101") }
@@ -221,6 +223,10 @@ private fun WadehApp() {
                     }
                     voiceClient = client
                     val result = client.join(credentials, speaker)
+                    if (result == 0) {
+                        client.setPlaybackVolume(receiveVolume)
+                        client.setMicrophoneSensitivity(microphoneSensitivity)
+                    }
                     if (result != 0) {
                         client.leave()
                         voiceClient = null
@@ -376,7 +382,14 @@ private fun WadehApp() {
                     onPttSounds = { pttSoundsEnabled = it; settingsPrefs.edit().putBoolean("ptt_sounds", it).apply() },
                     onVibration = { vibrationEnabled = it; settingsPrefs.edit().putBoolean("ptt_vibration", it).apply() },
                     onAudio = { go(WadehPage.AudioSettings) }, onHelp = { go(WadehPage.Help) }, onAbout = { go(WadehPage.About) })
-                WadehPage.AudioSettings -> AudioSettingsScreen(speaker, onBack = { go(WadehPage.Settings) }, onSpeaker = { speaker = it; voiceClient?.setSpeakerEnabled(it) })
+                WadehPage.AudioSettings -> AudioSettingsScreen(
+                    speaker, receiveVolume, microphoneSensitivity,
+                    onBack = { go(WadehPage.Settings) },
+                    onSpeaker = { speaker = it; voiceClient?.setSpeakerEnabled(it) },
+                    onReceiveVolume = { receiveVolume = it; settingsPrefs.edit().putInt("receive_volume", it).apply(); voiceClient?.setPlaybackVolume(it) },
+                    onMicrophoneSensitivity = { microphoneSensitivity = it; settingsPrefs.edit().putInt("mic_sensitivity", it).apply(); voiceClient?.setMicrophoneSensitivity(it) },
+                    onTestSound = { toneGenerator.startTone(ToneGenerator.TONE_PROP_BEEP, 180) }
+                )
                 WadehPage.About -> AboutScreen(onBack = { go(WadehPage.Settings) })
                 WadehPage.CreateChannel -> CreateChannelScreen(channelName, channelType, onName = { channelName = it }, onType = { channelType = it },
                     onBack = { go(WadehPage.Channels) }, onCreate = {
@@ -918,7 +931,7 @@ private fun SettingsScreen(notifications: Boolean, speaker: Boolean, pttSounds: 
 }
 
 @Composable
-private fun AudioSettingsScreen(speaker: Boolean, onBack: () -> Unit, onSpeaker: (Boolean) -> Unit) {
+private fun AudioSettingsScreen(speaker: Boolean, receiveVolume: Int, microphoneSensitivity: Int, onBack: () -> Unit, onSpeaker: (Boolean) -> Unit, onReceiveVolume: (Int) -> Unit, onMicrophoneSensitivity: (Int) -> Unit, onTestSound: () -> Unit) {
     ScreenShell("الصوت والنداء", onBack) {
         Spacer(Modifier.height(12.dp))
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel2), shape = RoundedCornerShape(18.dp), border = BorderStroke(1.dp, Color(0xFF2E9FEA))) {
@@ -937,8 +950,19 @@ private fun AudioSettingsScreen(speaker: Boolean, onBack: () -> Unit, onSpeaker:
         }
         Spacer(Modifier.height(14.dp))
         SettingSwitch("مكبر الصوت", "تفضيل إخراج الصوت عبر مكبر الجهاز", Icons.Default.VolumeUp, speaker, onSpeaker)
-        SettingInfoRow("الميكروفون", "يتطلب السماح باستخدام الميكروفون", Icons.Default.Mic)
-        SettingInfoRow("اختبار الاتصال", "يبدأ اختبار الاتصال عند الانضمام إلى قناة", Icons.Default.GraphicEq)
+        Card(Modifier.fillMaxWidth().padding(bottom = 9.dp), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(13.dp)) {
+            Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                Text("مستوى صوت الاستقبال: $receiveVolume%", color = Color.White, fontWeight = FontWeight.Bold)
+                Slider(value = receiveVolume.toFloat(), onValueChange = { onReceiveVolume(it.toInt()) }, valueRange = 0f..100f)
+                Text("حساسية الميكروفون: $microphoneSensitivity%", color = Color.White, fontWeight = FontWeight.Bold)
+                Slider(value = microphoneSensitivity.toFloat(), onValueChange = { onMicrophoneSensitivity(it.toInt()) }, valueRange = 0f..100f)
+                OutlinedButton(onClick = onTestSound, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Default.VolumeUp, null); Spacer(Modifier.width(8.dp)); Text("اختبار نغمة الجهاز")
+                }
+            }
+        }
+        SettingInfoRow("الميكروفون", "يتطلب السماح باستخدام الميكروفون؛ الحساسية تضبط كسب الإدخال أثناء الاتصال", Icons.Default.Mic)
+        SettingInfoRow("اختبار الصوت", "اختبر إخراج الجهاز بالنغمة القصيرة أعلاه", Icons.Default.GraphicEq)
         Text("لن نعرض مؤشرات إشارة أو جودة صوت وهمية؛ ستظهر القيم الحقيقية بعد تفعيل الخدمة واختبارها.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
     }
 }
