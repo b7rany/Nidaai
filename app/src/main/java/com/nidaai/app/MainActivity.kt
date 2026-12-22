@@ -194,12 +194,12 @@ private fun WadehApp() {
             channelError = error.message ?: "تعذر تحميل القنوات من الخادم."
         }
     }
-    val submitAccount: (Boolean, String, String, String) -> Unit = { register, name, phone, password ->
+    val submitAccount: (Boolean, String, String, String, String, String) -> Unit = { register, name, phone, password, recoveryQuestion, recoveryAnswer ->
         accountBusy = true
         accountError = null
         scope.launch {
             try {
-                val result = if (register) WadehApi.register(phone, name, password) else WadehApi.login(phone, password)
+                val result = if (register) WadehApi.register(phone, name, password, recoveryQuestion, recoveryAnswer) else WadehApi.login(phone, password)
                 sessionToken = result.first
                 profileName = result.second
                 WadehSession.save(context, result.first, result.second)
@@ -300,8 +300,8 @@ private fun WadehApp() {
                     onMembers = { go(WadehPage.Members) }, onInvite = { go(WadehPage.Invite) }, onManage = { go(WadehPage.ManageChannel) })
                 WadehPage.EditProfile -> EditProfileScreen(profileName, onBack = { go(WadehPage.Profile) }, onSave = { profileName = it; go(WadehPage.Profile) })
                 WadehPage.Help -> HelpScreen(onBack = { go(WadehPage.Settings) })
-                WadehPage.Login -> AccountScreen(false, accountBusy, accountError, onBack = { go(WadehPage.Profile) }, onSwitch = { accountError = null; go(WadehPage.Register) }, onSubmit = { name, phone, password -> submitAccount(false, name, phone, password) })
-                WadehPage.Register -> AccountScreen(true, accountBusy, accountError, onBack = { go(WadehPage.Profile) }, onSwitch = { accountError = null; go(WadehPage.Login) }, onSubmit = { name, phone, password -> submitAccount(true, name, phone, password) })
+                WadehPage.Login -> AccountScreen(false, accountBusy, accountError, onBack = { go(WadehPage.Profile) }, onSwitch = { accountError = null; go(WadehPage.Register) }, onSubmit = { name, phone, password, _, _ -> submitAccount(false, name, phone, password, "", "") })
+                WadehPage.Register -> AccountScreen(true, accountBusy, accountError, onBack = { go(WadehPage.Profile) }, onSwitch = { accountError = null; go(WadehPage.Login) }, onSubmit = { name, phone, password, question, answer -> submitAccount(true, name, phone, password, question, answer) })
                 WadehPage.JoinChannel -> JoinChannelScreen(onBack = { go(WadehPage.Channels) }, onJoin = { code ->
                     scope.launch {
                         try {
@@ -841,19 +841,69 @@ private fun HelpScreen(onBack: () -> Unit) {
 
 
 @Composable
-private fun AccountScreen(register: Boolean, busy: Boolean, error: String?, onBack: () -> Unit, onSwitch: () -> Unit, onSubmit: (String, String, String) -> Unit) {
-    var name by remember { mutableStateOf("") }; var phone by remember { mutableStateOf("") }; var password by remember { mutableStateOf("") }
+private fun AccountScreen(register: Boolean, busy: Boolean, error: String?, onBack: () -> Unit, onSwitch: () -> Unit, onSubmit: (String, String, String, String, String) -> Unit) {
+    var name by remember { mutableStateOf("") }
+    var phone by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var recoveryAnswer by remember { mutableStateOf("") }
+    var accepted by remember { mutableStateOf(false) }
+    var questionMenu by remember { mutableStateOf(false) }
+    val questions = listOf(
+        "ما اسم مدرستك الأولى؟",
+        "ما اسم أول معلم لك؟",
+        "ما اسم صديق الطفولة؟",
+        "ما مدينة ميلادك؟",
+        "ما لقبك في الطفولة؟",
+        "ما اسم أول شارع سكنت فيه؟"
+    )
+    var recoveryQuestion by remember { mutableStateOf(questions.first()) }
     ScreenShell(if (register) "إنشاء حساب" else "تسجيل الدخول", onBack) {
         Spacer(Modifier.height(12.dp))
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Paper), shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(16.dp)) {
                 Text(if (register) "مرحباً بك في واضح" else "العودة إلى واضح", color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Black)
-                if (register) { OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("الاسم الظاهر") }, singleLine = true) }
+                if (register) {
+                    OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("الاسم الظاهر") }, singleLine = true)
+                }
                 OutlinedTextField(phone, { phone = it }, Modifier.fillMaxWidth(), label = { Text("رقم الهاتف مع مفتاح الدولة") }, singleLine = true)
                 OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth(), label = { Text("كلمة المرور") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
+                if (register) {
+                    Spacer(Modifier.height(8.dp))
+                    Text("سؤال استعادة الحساب", color = Ink, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Box(Modifier.fillMaxWidth()) {
+                        OutlinedButton(onClick = { questionMenu = true }, modifier = Modifier.fillMaxWidth()) {
+                            Text(recoveryQuestion, modifier = Modifier.weight(1f), color = Ink, textAlign = TextAlign.Start)
+                            Icon(Icons.Default.ArrowDropDown, contentDescription = "اختيار السؤال")
+                        }
+                        DropdownMenu(expanded = questionMenu, onDismissRequest = { questionMenu = false }) {
+                            questions.forEach { question ->
+                                DropdownMenuItem(text = { Text(question) }, onClick = {
+                                    recoveryQuestion = question
+                                    questionMenu = false
+                                })
+                            }
+                        }
+                    }
+                    OutlinedTextField(
+                        value = recoveryAnswer,
+                        onValueChange = { recoveryAnswer = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("إجابة السؤال السري") },
+                        singleLine = true
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {
+                        Checkbox(checked = accepted, onCheckedChange = { accepted = it })
+                        Text("أوافق على شروط الاستخدام وسياسة الخصوصية", color = Ink, fontSize = 12.sp)
+                    }
+                }
                 Text(if (register) "يلزم رقم دولي يبدأ بـ + وكلمة مرور من 10 أحرف على الأقل." else "أدخل رقم الهاتف الدولي وكلمة المرور المسجلين.", color = Color(0xFF68757A), fontSize = 11.sp)
                 if (!error.isNullOrBlank()) Text(error, color = Color(0xFFB3261E), fontSize = 12.sp, modifier = Modifier.padding(vertical = 6.dp))
-                Button(onClick = { onSubmit(name, phone, password) }, Modifier.fillMaxWidth(), enabled = !busy && phone.trim().startsWith("+") && password.isNotBlank() && (!register || (name.trim().length >= 2 && password.length >= 10))) {
+                Button(
+                    onClick = { onSubmit(name, phone, password, recoveryQuestion, recoveryAnswer) },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !busy && phone.trim().startsWith("+") && password.isNotBlank() &&
+                        (!register || (name.trim().length >= 2 && password.length >= 10 && recoveryAnswer.trim().length >= 2 && accepted))
+                ) {
                     Text(if (busy) "جارٍ الاتصال..." else if (register) "إنشاء الحساب" else "دخول")
                 }
                 TextButton(onClick = onSwitch, Modifier.align(Alignment.CenterHorizontally)) { Text(if (register) "لدي حساب بالفعل" else "إنشاء حساب جديد") }
