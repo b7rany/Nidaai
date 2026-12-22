@@ -202,6 +202,7 @@ private fun WadehApp() {
                 val result = if (register) WadehApi.register(userCode, name, password, recoveryQuestion, recoveryAnswer) else WadehApi.login(userCode, password)
                 sessionToken = result.first
                 profileName = result.second
+                if (result.third.isNotBlank()) notice = "رقم معرف حسابك: ${result.third}"
                 WadehSession.save(context, result.first, result.second)
                 signedIn = true
                 go(WadehPage.Profile)
