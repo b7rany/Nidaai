@@ -404,7 +404,7 @@ private fun WadehApp() {
                         context.startActivity(intent)
                     })
                 WadehPage.AudioSettings -> AudioSettingsScreen(
-                    speaker, receiveVolume, microphoneSensitivity,
+                    speaker, receiveVolume, microphoneSensitivity, audioLevel, isTransmitting,
                     onBack = { go(WadehPage.Settings) },
                     onSpeaker = { speaker = it; voiceClient?.setSpeakerEnabled(it) },
                     onReceiveVolume = { receiveVolume = it; settingsPrefs.edit().putInt("receive_volume", it).apply(); voiceClient?.setPlaybackVolume(it) },
@@ -954,7 +954,7 @@ private fun SettingsScreen(notifications: Boolean, speaker: Boolean, pttSounds: 
 }
 
 @Composable
-private fun AudioSettingsScreen(speaker: Boolean, receiveVolume: Int, microphoneSensitivity: Int, onBack: () -> Unit, onSpeaker: (Boolean) -> Unit, onReceiveVolume: (Int) -> Unit, onMicrophoneSensitivity: (Int) -> Unit, onTestSound: () -> Unit) {
+private fun AudioSettingsScreen(speaker: Boolean, receiveVolume: Int, microphoneSensitivity: Int, audioLevel: Int, isTransmitting: Boolean, onBack: () -> Unit, onSpeaker: (Boolean) -> Unit, onReceiveVolume: (Int) -> Unit, onMicrophoneSensitivity: (Int) -> Unit, onTestSound: () -> Unit) {
     ScreenShell("الصوت والنداء", onBack) {
         Spacer(Modifier.height(12.dp))
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel2), shape = RoundedCornerShape(18.dp), border = BorderStroke(1.dp, Color(0xFF2E9FEA))) {
@@ -982,6 +982,20 @@ private fun AudioSettingsScreen(speaker: Boolean, receiveVolume: Int, microphone
                 OutlinedButton(onClick = onTestSound, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Default.VolumeUp, null); Spacer(Modifier.width(8.dp)); Text("اختبار نغمة الجهاز")
                 }
+            }
+        }
+        Card(Modifier.fillMaxWidth().padding(bottom = 9.dp), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(13.dp)) {
+            Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                Text("اختبار مستوى الميكروفون", color = Color.White, fontWeight = FontWeight.Bold)
+                Text(if (isTransmitting) "تحدث الآن لمشاهدة مستوى الصوت الوارد من الميكروفون." else "اضغط باستمرار على زر النداء في الرئيسية لقياس الميكروفون.", color = Muted, fontSize = 11.sp)
+                Spacer(Modifier.height(8.dp))
+                LinearProgressIndicator(
+                    progress = (audioLevel / 255f).coerceIn(0f, 1f),
+                    modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(8.dp)),
+                    color = if (isTransmitting) Color(0xFFFF3030) else Mint,
+                    trackColor = Color(0xFF29496D)
+                )
+                Text(if (isTransmitting) "مستوى الإدخال: $audioLevel / 255" else "الميكروفون في وضع الاستماع", color = Muted, fontSize = 10.sp)
             }
         }
         SettingInfoRow("الميكروفون", "يتطلب السماح باستخدام الميكروفون؛ الحساسية تضبط كسب الإدخال أثناء الاتصال", Icons.Default.Mic)
