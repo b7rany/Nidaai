@@ -93,24 +93,10 @@ object WadehApi {
         }
     }
 
-    suspend fun register(userCode: String, displayName: String, password: String, recoveryQuestion: String, recoveryAnswer: String): Triple<String, String, String> {
-        val body = JSONObject()
-            .put("user_code", userCode.trim())
-            .put("display_name", displayName.trim())
-            .put("password", password)
-            .put("recovery_question", recoveryQuestion)
-            .put("recovery_answer", recoveryAnswer.trim())
-            .put("terms_accepted", true)
-        val result = request("POST", "/api/v1/auth/register", body)
+        suspend fun guestLogin(): Triple<String, String, String> {
+        val result = request("POST", "/api/v1/auth/guest", JSONObject())
         val user = result.getJSONObject("user")
-        return Triple(result.getString("token"), user.getString("display_name"), user.optString("user_code"))
-    }
-
-    suspend fun login(userCode: String, password: String): Triple<String, String, String> {
-        val body = JSONObject().put("user_code", userCode.trim()).put("password", password)
-        val result = request("POST", "/api/v1/auth/login", body)
-        val user = result.getJSONObject("user")
-        return Triple(result.getString("token"), user.getString("display_name"), user.optString("user_code"))
+        return Triple(result.getString("token"), user.getString("display_name"), user.getString("user_code"))
     }
 
     suspend fun currentUser(token: String): Pair<String, String> {
