@@ -100,6 +100,7 @@ object WadehApi {
             .put("password", password)
             .put("recovery_question", recoveryQuestion)
             .put("recovery_answer", recoveryAnswer.trim())
+            .put("terms_accepted", true)
         val result = request("POST", "/api/v1/auth/register", body)
         return result.getString("token") to result.getJSONObject("user").getString("display_name")
     }
