@@ -121,7 +121,7 @@ async function currentUser(req) {
   if (!match) return null;
   const tokenHash = crypto.createHash("sha256").update(match[1]).digest("hex");
   const result = await pool.query(
-    `SELECT u.id, u.phone_e164, u.display_name, u.account_role
+    `SELECT u.id, u.user_code, u.display_name, u.account_role
        FROM user_sessions s JOIN users u ON u.id = s.user_id
       WHERE s.token_hash = $1 AND s.revoked_at IS NULL AND s.expires_at > NOW()
         AND u.is_active = TRUE`,
@@ -146,25 +146,38 @@ async function handle(req, res) {
     if (!authRateAllowed(req)) return send(res, 429, { error: "محاولات كثيرة. حاول بعد قليل." });
     const body = await readJson(req);
     if (!body || typeof body !== "object" || Array.isArray(body)) return send(res, 400, { error: "بيانات الطلب غير صحيحة." });
-    const phone = String(body.phone_e164 || "").trim();
+    const requestedCode = typeof body.user_code === "string" ? body.user_code.trim() : "";
     const displayName = typeof body.display_name === "string" ? body.display_name.trim() : "";
     const password = typeof body.password === "string" ? body.password : "";
     const recoveryQuestion = typeof body.recovery_question === "string" ? body.recovery_question.trim() : "";
     const recoveryAnswer = typeof body.recovery_answer === "string" ? body.recovery_answer.trim() : "";
     const termsAccepted = body.terms_accepted === true;
     const allowedQuestions = new Set(["ما اسم مدرستك الأولى؟", "ما اسم أول معلم لك؟", "ما اسم صديق الطفولة؟", "ما مدينة ميلادك؟", "ما لقبك في الطفولة؟", "ما اسم أول شارع سكنت فيه؟"]);
-    if (!(phone.startsWith("+") && /^[1-9][0-9]{7,14}$/.test(phone.slice(1))) || displayName.length < 2 || displayName.length > 60 || password.length < 10 || password.length > 128 || !allowedQuestions.has(recoveryQuestion) || recoveryAnswer.length < 2 || recoveryAnswer.length > 120 || !termsAccepted) {
-      return send(res, 400, { error: "تحقق من رقم الهاتف والاسم وكلمة المرور والسؤال السري وإجابته." });
+    if ((requestedCode && (!/^[0-9]{3}$/.test(requestedCode) || requestedCode === "000" || requestedCode === "999")) ||
+        displayName.length < 2 || displayName.length > 60 || !/^[0-9]{4,}.{0,124}$/s.test(password) ||
+        !allowedQuestions.has(recoveryQuestion) || recoveryAnswer.length < 2 || recoveryAnswer.length > 120 || !termsAccepted) {
+      return send(res, 400, { error: "تحقق من رقم المعرف والاسم وكلمة المرور والسؤال السري وإجابته والموافقة." });
     }
     const passwordHash = await makePasswordHash(password);
     const recoveryAnswerHash = await makePasswordHash(recoveryAnswer.toLocaleLowerCase("ar"));
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
-      const inserted = await client.query(
-        "INSERT INTO users (phone_e164, display_name, password_hash, recovery_question, recovery_answer_hash, terms_accepted_at) VALUES ($1, $2, $3, $4, $5, NOW()) RETURNING id, phone_e164, display_name, account_role",
-        [phone, displayName, passwordHash, recoveryQuestion, recoveryAnswerHash]
-      );
+      let inserted;
+      for (let attempt = 0; attempt < 40; attempt += 1) {
+        const userCode = requestedCode || String(crypto.randomInt(1, 999)).padStart(3, "0");
+        try {
+          inserted = await client.query(
+            "INSERT INTO users (user_code, phone_e164, display_name, password_hash, recovery_question, recovery_answer_hash, terms_accepted_at) VALUES ($1, NULL, $2, $3, $4, $5, NOW()) RETURNING id, user_code, display_name, account_role",
+            [userCode, displayName, passwordHash, recoveryQuestion, recoveryAnswerHash]
+          );
+          break;
+        } catch (error) {
+          if (error.code !== "23505") throw error;
+          if (requestedCode) return sendAfterRollback(client, res, 409, { error: "رقم المعرف مستخدم بالفعل، اختر رقماً آخر." });
+        }
+      }
+      if (!inserted) throw new Error("Unable to allocate a unique account ID");
       const token = await createSession(client, inserted.rows[0].id);
       await ensureDefaultChannelMembership(client, inserted.rows[0].id);
       await client.query("COMMIT");
@@ -182,24 +195,24 @@ async function handle(req, res) {
     if (!authRateAllowed(req)) return send(res, 429, { error: "محاولات كثيرة. حاول بعد قليل." });
     const body = await readJson(req);
     if (!body || typeof body !== "object" || Array.isArray(body)) return send(res, 400, { error: "بيانات الطلب غير صحيحة." });
-    const phone = String(body.phone_e164 || "").trim();
+    const userCode = String(body.user_code || "").trim();
     const password = typeof body.password === "string" ? body.password : "";
-    if (!(phone.startsWith("+") && /^[1-9][0-9]{7,14}$/.test(phone.slice(1))) || password.length < 1 || password.length > 128) {
-      return send(res, 400, { error: "رقم الهاتف أو كلمة المرور غير صحيحة." });
+    if (!/^[0-9]{3}$/.test(userCode) || userCode === "000" || userCode === "999" || password.length < 4 || password.length > 128) {
+      return send(res, 400, { error: "رقم المعرف أو كلمة المرور غير صحيحة." });
     }
     const found = await pool.query(
-      "SELECT id, phone_e164, display_name, account_role, password_hash FROM users WHERE phone_e164 = $1 AND is_active = TRUE",
-      [phone]
+      "SELECT id, user_code, display_name, account_role, password_hash FROM users WHERE user_code = $1 AND is_active = TRUE",
+      [userCode]
     );
     const user = found.rows[0];
     const valid = await checkPassword(password, user?.password_hash);
-    if (!user || !valid) return send(res, 401, { error: "رقم الهاتف أو كلمة المرور غير صحيحة." });
+    if (!user || !valid) return send(res, 401, { error: "رقم المعرف أو كلمة المرور غير صحيحة." });
     const client = await pool.connect();
     try {
       const token = await createSession(client, user.id);
       await ensureDefaultChannelMembership(client, user.id);
       return send(res, 200, {
-        user: { id: user.id, phone_e164: user.phone_e164, display_name: user.display_name, account_role: user.account_role },
+        user: { id: user.id, user_code: user.user_code, display_name: user.display_name, account_role: user.account_role },
         token, token_type: "Bearer", expires_in: SESSION_DAYS * 86400
       });
     } finally {
