@@ -430,6 +430,8 @@ private fun HomeScreen(
     onPressEnd: () -> Unit,
     onChannels: () -> Unit
 ) {
+    val currentOnPressStart by rememberUpdatedState(onPressStart)
+    val currentOnPressEnd by rememberUpdatedState(onPressEnd)
     val pulseTransition = rememberInfiniteTransition(label = "call-button-pulse")
     val pulse = pulseTransition.animateFloat(initialValue = 1f, targetValue = 1.035f, animationSpec = infiniteRepeatable(animation = tween(950, easing = FastOutSlowInEasing), repeatMode = RepeatMode.Reverse), label = "call-button-scale")
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -542,12 +544,12 @@ private fun HomeScreen(
             Box(
                 Modifier.size(buttonSize).graphicsLayer { scaleX = if (active) pulse.value else 1f; scaleY = if (active) pulse.value else 1f }.clip(CircleShape)
                     .background(Brush.radialGradient(listOf(Color(0xFF20B9FF), Color(0xFF064BBA), Color(0xFF03143B))))
-                    .pointerInput(voiceConnected, active) {
+                    .pointerInput(Unit) {
                         detectTapGestures(
                             onPress = {
-                                onPressStart()
+                                currentOnPressStart()
                                 tryAwaitRelease()
-                                onPressEnd()
+                                currentOnPressEnd()
                             }
                         )
                     }
