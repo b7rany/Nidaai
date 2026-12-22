@@ -529,13 +529,17 @@ private fun HomeScreen(
     val pulseTransition = rememberInfiniteTransition(label = "call-button-pulse")
     val pulse = pulseTransition.animateFloat(initialValue = 1f, targetValue = 1.035f, animationSpec = infiniteRepeatable(animation = tween(950, easing = FastOutSlowInEasing), repeatMode = RepeatMode.Reverse), label = "call-button-scale")
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val compact = maxHeight < 700.dp || maxWidth < 360.dp
-        val horizontalPadding = if (maxWidth < 360.dp) 10.dp else 14.dp
-        val tileHeight = if (compact) 78.dp else 98.dp
-        val buttonMin = if (maxHeight < 500.dp) 124.dp else 150.dp
-        val buttonMax = if (maxWidth > 600.dp) 220.dp else 244.dp
-        val buttonSize = (maxHeight * if (compact) 0.25f else 0.30f).coerceIn(buttonMin, buttonMax)
-        val titleSize = if (maxWidth < 360.dp) 11.sp else 13.sp
+        val shortScreen = maxHeight < 560.dp
+        val narrowScreen = maxWidth < 360.dp
+        val compact = maxHeight < 700.dp || narrowScreen
+        val landscape = maxWidth > maxHeight
+        val horizontalPadding = when { maxWidth < 360.dp -> 8.dp; maxWidth > 600.dp -> 28.dp; else -> 14.dp }
+        val tileHeight = when { maxHeight < 430.dp -> 64.dp; compact -> 72.dp; else -> 92.dp }
+        val buttonMin = when { maxHeight < 430.dp -> 100.dp; maxHeight < 500.dp -> 112.dp; else -> 136.dp }
+        val buttonMax = if (maxWidth > 600.dp) 196.dp else 224.dp
+        val buttonSize = (maxHeight * if (shortScreen) 0.27f else 0.29f).coerceIn(buttonMin, buttonMax)
+        val titleSize = if (narrowScreen) 10.sp else 12.sp
+        val sectionGap = if (shortScreen || landscape) 6.dp else 11.dp
 
         Column(
             Modifier
@@ -634,7 +638,7 @@ private fun HomeScreen(
                 }
             }
 
-            Spacer(Modifier.height(if (compact) 10.dp else 14.dp))
+            Spacer(Modifier.height(sectionGap))
             val waveTransition = rememberInfiniteTransition(label = "voice-wave")
             val wavePhase by waveTransition.animateFloat(
                 initialValue = 0f,
@@ -679,7 +683,7 @@ private fun HomeScreen(
 
             Spacer(Modifier.height(if (compact) 10.dp else 14.dp))
             Text(if (active) "وضع النداء" else "جاهز للاستجابة", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(if (compact) 8.dp else 12.dp))
+            Spacer(Modifier.height(if (shortScreen) 4.dp else if (compact) 7.dp else 10.dp))
 
             Box(
                 Modifier.size(buttonSize).graphicsLayer { scaleX = if (active) pulse.value else 1f; scaleY = if (active) pulse.value else 1f }.clip(CircleShape)
@@ -715,13 +719,9 @@ private fun HomeScreen(
                 }
             }
 
-            Spacer(Modifier.height(8.dp))
-            Text(if (active) "أنت تتحدث الآن — ارفع إصبعك للإيقاف" else "اضغط باستمرار لبدء الإرسال وارفع إصبعك للإنهاء", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-            Text("استدعاء واستجابة عبر قناة واضح", color = Color(0xFFD7E9FF), fontSize = 11.sp)
-
             OutlinedButton(
                 onClick = onChat,
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp, start = 22.dp, end = 22.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = if (shortScreen) 3.dp else 7.dp, start = if (narrowScreen) 8.dp else 22.dp, end = if (narrowScreen) 8.dp else 22.dp),
                 shape = RoundedCornerShape(14.dp),
                 border = BorderStroke(1.dp, Color(0xFF65B9FF)),
                 colors = ButtonDefaults.outlinedButtonColors(
@@ -737,12 +737,12 @@ private fun HomeScreen(
             Card(
                 colors = CardDefaults.cardColors(containerColor = Color(0xFF05285F)),
                 shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 6.dp)
+                modifier = Modifier.fillMaxWidth().padding(top = if (shortScreen) 4.dp else 8.dp, bottom = 4.dp)
             ) {
                 Text(notice, color = Color.White, fontSize = 10.sp, modifier = Modifier.padding(10.dp))
             }
             Row(
-                Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                Modifier.fillMaxWidth().padding(bottom = 4.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
