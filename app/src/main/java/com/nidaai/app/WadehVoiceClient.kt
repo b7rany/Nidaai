@@ -45,7 +45,7 @@ class WadehVoiceClient(
             if (uid == localUid) report("network_quality:$txQuality:$rxQuality")
         }
 
-        override fun onAudioVolumeIndication(speakers: Array<out AudioVolumeInfo>?, totalVolume: Int) {
+        override fun onAudioVolumeIndication(speakers: Array<AudioVolumeInfo>?, totalVolume: Int) {
             val localVolume = speakers
                 ?.firstOrNull { it.uid == 0 || it.uid == localUid }
                 ?.volume ?: 0
