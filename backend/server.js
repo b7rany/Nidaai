@@ -152,7 +152,7 @@ async function handle(req, res) {
       await client.query("SELECT pg_advisory_xact_lock(731902)");
       const available = await client.query(
         `SELECT candidate::text AS guest_code
-           FROM generate_series(10, 99) AS candidate
+           FROM generate_series(10, 98) AS candidate
           WHERE NOT EXISTS (
             SELECT 1 FROM user_sessions s
              WHERE s.guest_code = candidate::text
