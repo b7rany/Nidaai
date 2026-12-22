@@ -194,12 +194,12 @@ private fun WadehApp() {
             channelError = error.message ?: "تعذر تحميل القنوات من الخادم."
         }
     }
-    val submitAccount: (Boolean, String, String, String, String, String) -> Unit = { register, name, phone, password, recoveryQuestion, recoveryAnswer ->
+    val submitAccount: (Boolean, String, String, String, String, String) -> Unit = { register, name, userCode, password, recoveryQuestion, recoveryAnswer ->
         accountBusy = true
         accountError = null
         scope.launch {
             try {
-                val result = if (register) WadehApi.register(phone, name, password, recoveryQuestion, recoveryAnswer) else WadehApi.login(phone, password)
+                val result = if (register) WadehApi.register(userCode, name, password, recoveryQuestion, recoveryAnswer) else WadehApi.login(userCode, password)
                 sessionToken = result.first
                 profileName = result.second
                 WadehSession.save(context, result.first, result.second)
@@ -843,7 +843,7 @@ private fun HelpScreen(onBack: () -> Unit) {
 @Composable
 private fun AccountScreen(register: Boolean, busy: Boolean, error: String?, onBack: () -> Unit, onSwitch: () -> Unit, onSubmit: (String, String, String, String, String) -> Unit) {
     var name by remember { mutableStateOf("") }
-    var phone by remember { mutableStateOf("") }
+    var userCode by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var recoveryAnswer by remember { mutableStateOf("") }
     var accepted by remember { mutableStateOf(false) }
@@ -857,21 +857,55 @@ private fun AccountScreen(register: Boolean, busy: Boolean, error: String?, onBa
         "ما اسم أول شارع سكنت فيه؟"
     )
     var recoveryQuestion by remember { mutableStateOf(questions.first()) }
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = Color(0xFF0874E8),
+        unfocusedBorderColor = Color(0xFF1689D8),
+        focusedLabelColor = Color(0xFF0874E8),
+        unfocusedLabelColor = Color(0xFF315A80),
+        cursorColor = Color(0xFF0874E8)
+    )
     ScreenShell(if (register) "إنشاء حساب" else "تسجيل الدخول", onBack) {
         Spacer(Modifier.height(12.dp))
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Paper), shape = RoundedCornerShape(18.dp)) {
-            Column(Modifier.padding(16.dp)) {
+            Column(Modifier.fillMaxWidth().heightIn(max = 600.dp).verticalScroll(rememberScrollState()).padding(16.dp)) {
                 Text(if (register) "مرحباً بك في واضح" else "العودة إلى واضح", color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Black)
                 if (register) {
-                    OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("الاسم الظاهر") }, singleLine = true)
+                    OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("الاسم الظاهر") }, singleLine = true, colors = fieldColors)
+                    OutlinedTextField(
+                        value = userCode,
+                        onValueChange = { value -> if (value.length <= 3 && value.all(Char::isDigit)) userCode = value },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("رقم المعرف (اختياري)") },
+                        placeholder = { Text("اتركه فارغاً لإنشاء رقم تلقائي") },
+                        singleLine = true,
+                        colors = fieldColors
+                    )
+                    Text("اختر رقماً من 001 إلى 998، أو اتركه فارغاً ليُنشأ لك رقم تلقائياً.", color = Color(0xFF526B83), fontSize = 11.sp)
+                } else {
+                    OutlinedTextField(
+                        value = userCode,
+                        onValueChange = { value -> if (value.length <= 3 && value.all(Char::isDigit)) userCode = value },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("رقم المعرف المكوّن من 3 أرقام") },
+                        singleLine = true,
+                        colors = fieldColors
+                    )
                 }
-                OutlinedTextField(phone, { phone = it }, Modifier.fillMaxWidth(), label = { Text("رقم الهاتف مع مفتاح الدولة") }, singleLine = true)
-                OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth(), label = { Text("كلمة المرور") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = { password = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("كلمة المرور") },
+                    supportingText = { Text("يجب أن تبدأ بأربعة أرقام على الأقل.") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    colors = fieldColors
+                )
                 if (register) {
                     Spacer(Modifier.height(8.dp))
                     Text("سؤال استعادة الحساب", color = Ink, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     Box(Modifier.fillMaxWidth()) {
-                        OutlinedButton(onClick = { questionMenu = true }, modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(onClick = { questionMenu = true }, modifier = Modifier.fillMaxWidth(), border = BorderStroke(1.dp, Color(0xFF1689D8))) {
                             Text(recoveryQuestion, modifier = Modifier.weight(1f), color = Ink, textAlign = TextAlign.Start)
                             Icon(Icons.Default.ArrowDropDown, contentDescription = "اختيار السؤال")
                         }
@@ -889,20 +923,30 @@ private fun AccountScreen(register: Boolean, busy: Boolean, error: String?, onBa
                         onValueChange = { recoveryAnswer = it },
                         modifier = Modifier.fillMaxWidth(),
                         label = { Text("إجابة السؤال السري") },
-                        singleLine = true
+                        singleLine = true,
+                        colors = fieldColors
                     )
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {
-                        Checkbox(checked = accepted, onCheckedChange = { accepted = it })
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                        Checkbox(
+                            checked = accepted,
+                            onCheckedChange = { accepted = it },
+                            colors = CheckboxDefaults.colors(checkedColor = Color(0xFF0874E8), uncheckedColor = Color(0xFF315A80))
+                        )
                         Text("أوافق على شروط الاستخدام وسياسة الخصوصية", color = Ink, fontSize = 12.sp)
                     }
                 }
-                Text(if (register) "يلزم رقم دولي يبدأ بـ + وكلمة مرور من 10 أحرف على الأقل." else "أدخل رقم الهاتف الدولي وكلمة المرور المسجلين.", color = Color(0xFF68757A), fontSize = 11.sp)
+                Text(
+                    if (register) "رقم المعرف اختياري عند التسجيل، وكلمة المرور تبدأ بأربعة أرقام على الأقل."
+                    else "أدخل رقم المعرف وكلمة المرور.",
+                    color = Color(0xFF526B83), fontSize = 11.sp
+                )
                 if (!error.isNullOrBlank()) Text(error, color = Color(0xFFB3261E), fontSize = 12.sp, modifier = Modifier.padding(vertical = 6.dp))
                 Button(
-                    onClick = { onSubmit(name, phone, password, recoveryQuestion, recoveryAnswer) },
+                    onClick = { onSubmit(name, userCode, password, recoveryQuestion, recoveryAnswer) },
                     modifier = Modifier.fillMaxWidth(),
-                    enabled = !busy && phone.trim().startsWith("+") && password.isNotBlank() &&
-                        (!register || (name.trim().length >= 2 && password.length >= 10 && recoveryAnswer.trim().length >= 2 && accepted))
+                    enabled = !busy && password.matches(Regex("^[0-9]{4,}.*$")) &&
+                        (if (register) name.trim().length >= 2 && (userCode.isBlank() || userCode.length == 3 && userCode !in setOf("000", "999")) && recoveryAnswer.trim().length >= 2 && accepted
+                         else userCode.length == 3 && userCode !in setOf("000", "999"))
                 ) {
                     Text(if (busy) "جارٍ الاتصال..." else if (register) "إنشاء الحساب" else "دخول")
                 }
