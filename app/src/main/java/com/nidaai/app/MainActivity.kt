@@ -144,6 +144,7 @@ private fun WadehApp() {
     DisposableEffect(Unit) { onDispose { toneGenerator.release() } }
     var voiceJoined by remember { mutableStateOf(false) }
     var voiceConnecting by remember { mutableStateOf(false) }
+    var reconnectRequested by remember { mutableStateOf(false) }
     var voiceClient by remember { mutableStateOf<WadehVoiceClient?>(null) }
     var notifications by remember { mutableStateOf(settingsPrefs.getBoolean("notifications_enabled", true)) }
     var speaker by remember { mutableStateOf(true) }
@@ -179,6 +180,7 @@ private fun WadehApp() {
                             "connected" -> {
                                 voiceJoined = true
                                 voiceConnecting = false
+                                reconnectRequested = false
                                 runCatching { setVoiceKeepAlive(context, true) }
                                 notice = "اتصلت بالقناة. اضغط باستمرار للتحدث، وارفع إصبعك لإنهاء الإرسال."
                             }
@@ -190,7 +192,8 @@ private fun WadehApp() {
                                 voiceParticipants = 0
                                 audioLevel = 0
                                 networkQuality = "غير متصل"
-                                notice = "انقطع الاتصال الصوتي. حاول الانضمام مجدداً."
+                                reconnectRequested = true
+                                notice = "انقطع الاتصال — جاري إعادة الاتصال تلقائياً..."
                             }
                             "token_will_expire", "token_expired" -> {
                                 scope.launch {
@@ -232,7 +235,8 @@ private fun WadehApp() {
                                     voiceJoined = false
                                     voiceConnecting = false
                                     isTransmitting = false
-                                    notice = "تعذر الاتصال الصوتي (" + event.substringAfter(':') + ")."
+                                    reconnectRequested = true
+                                    notice = "تعذر الاتصال — جاري إعادة المحاولة تلقائياً."
                                 }
                             }
                         }
@@ -258,6 +262,14 @@ private fun WadehApp() {
                     notice = error.message ?: "تعذر تجهيز الاتصال الصوتي."
                 }
             }
+        }
+    }
+
+    LaunchedEffect(reconnectRequested, sessionToken) {
+        while (reconnectRequested && sessionToken.isNotBlank()) {
+            kotlinx.coroutines.delay(4000)
+            if (reconnectRequested && !voiceJoined && !voiceConnecting) startVoice()
+            kotlinx.coroutines.delay(5000)
         }
     }
 
@@ -293,12 +305,12 @@ private fun WadehApp() {
             channelError = error.message ?: "تعذر تحميل القنوات من الخادم."
         }
     }
-    val submitAccount: () -> Unit = {
+    val submitAccount: (String) -> Unit = { requestedName ->
         accountBusy = true
         accountError = null
         scope.launch {
             try {
-                val result = WadehApi.guestLogin()
+                val result = WadehApi.guestLogin(requestedName)
                 sessionToken = result.first
                 profileName = result.second
                 accountCode = result.third
@@ -361,20 +373,12 @@ private fun WadehApp() {
                             }
                         }
                     },
-                    onChat = { go(WadehPage.Conversation) },
-                    onChannels = {
-                    voiceClient?.leave()
-                    setVoiceKeepAlive(context, false)
-                    voiceClient = null
-                    voiceJoined = false
-                    voiceConnecting = false
-                    isTransmitting = false
-                    go(WadehPage.Channels)
-                })
+                    onChat = { go(WadehPage.Conversation) }
+                )
                 WadehPage.Channels -> ChannelsScreen(channels = channels, loadError = channelError, onBack = { go(WadehPage.Home) }, onCreate = { go(WadehPage.CreateChannel) }, onJoin = { go(WadehPage.JoinChannel) }, onRedeem = { go(WadehPage.RedeemInvite) }, onSelect = { name, code ->
                     selectedChannel = name; selectedCode = code; go(WadehPage.ChannelDetails)
                 })
-                WadehPage.Conversation -> ConversationScreen(token = sessionToken, channelCode = selectedCode, accountCode = accountCode, onBack = { go(WadehPage.Home) })
+                WadehPage.Conversation -> ConversationScreen(token = sessionToken, channelCode = selectedCode, accountCode = accountCode, onBack = { go(WadehPage.Home) }, onPressStart = { if (!voiceJoined) { if (voiceConnecting) notice = "انتظر حتى يكتمل الاتصال الصوتي." else if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) startVoice() else microphonePermission.launch(Manifest.permission.RECORD_AUDIO) } else if (!isTransmitting) { val result = voiceClient?.setMicrophoneEnabled(true) ?: -1; if (result == 0) { isTransmitting = true; if (pttSoundsEnabled) playPttSound(context, "ptt_start", toneGenerator, ToneGenerator.TONE_PROP_BEEP); if (vibrationEnabled) vibratePtt(context); notice = "أنت تتحدث الآن." } else notice = "تعذر فتح الميكروفون." } }, onPressEnd = { if (isTransmitting) { val result = voiceClient?.setMicrophoneEnabled(false) ?: -1; isTransmitting = false; audioLevel = 0; if (pttSoundsEnabled) playPttSound(context, "ptt_end", toneGenerator, ToneGenerator.TONE_PROP_ACK); if (vibrationEnabled) vibratePtt(context); notice = if (result == 0) "انتهى التحدث. أنت الآن في وضع الاستماع." else "تعذر إيقاف إرسال الصوت بشكل طبيعي." } })
                 WadehPage.Statistics -> StatisticsScreen(onBack = { go(WadehPage.Home) })
                 WadehPage.Members -> MembersScreen(selectedChannel, onBack = { go(WadehPage.Home) })
                 WadehPage.Profile -> ProfileScreen(profileName, accountCode, onBack = { go(WadehPage.Home) }, onEdit = { go(WadehPage.EditProfile) }, onSettings = { go(WadehPage.Settings) }, onLogin = { go(WadehPage.Login) }, signedIn = signedIn, onLogout = {
@@ -385,6 +389,7 @@ private fun WadehApp() {
                             voiceClient = null
                             voiceJoined = false
                             voiceConnecting = false
+                            reconnectRequested = false
                             isTransmitting = false
                             if (sessionToken.isNotBlank()) WadehApi.logout(sessionToken)
                         } catch (error: Exception) {
@@ -1088,8 +1093,9 @@ private fun HelpScreen(onBack: () -> Unit) {
 
 
 @Composable
-private fun AccountScreen(busy: Boolean, error: String?, onBack: () -> Unit, onSubmit: () -> Unit) {
-    ScreenShell("الدخول كضيف", onBack) {
+private fun AccountScreen(busy: Boolean, error: String?, onBack: () -> Unit, onSubmit: (String) -> Unit) {
+    var displayName by remember { mutableStateOf("") }
+    ScreenShell("الدخول إلى واضح", onBack) {
         Spacer(Modifier.height(18.dp))
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Paper), shape = RoundedCornerShape(20.dp)) {
             Column(
@@ -1101,24 +1107,26 @@ private fun AccountScreen(busy: Boolean, error: String?, onBack: () -> Unit, onS
                 Text("مرحباً بك في واضح", color = Ink, fontSize = 21.sp, fontWeight = FontWeight.Black)
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "اضغط دخول للمتابعة كضيف. سننشئ لك رقم معرف عشوائياً من رقمين تلقائياً.",
+                    "سيُخصص لك معرّف عشوائي تلقائياً، وسيظهر اسمك في الدردشة.",
                     color = Color(0xFF526B83), fontSize = 13.sp, textAlign = TextAlign.Center
                 )
+                Spacer(Modifier.height(14.dp))
+                OutlinedTextField(value = displayName, onValueChange = { if (it.length <= 60) displayName = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("اسم المستخدم") }, placeholder = { Text("اكتب اسمك") })
                 if (!error.isNullOrBlank()) {
                     Spacer(Modifier.height(10.dp))
                     Text(error, color = Color(0xFFB3261E), fontSize = 12.sp, textAlign = TextAlign.Center)
                 }
                 Spacer(Modifier.height(20.dp))
                 Button(
-                    onClick = onSubmit,
+                    onClick = { onSubmit(displayName.trim()) },
                     modifier = Modifier.fillMaxWidth(),
-                    enabled = !busy,
+                    enabled = !busy && displayName.trim().length >= 2,
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0874E8))
                 ) {
                     Text(if (busy) "جارٍ الدخول..." else "دخول")
                 }
                 Spacer(Modifier.height(8.dp))
-                Text("الدخول كضيف لا يتطلب اسماً أو كلمة مرور أو رقم هاتف.", color = Color(0xFF526B83), fontSize = 11.sp, textAlign = TextAlign.Center)
+                Text("سيظهر معرّفك العشوائي بعد تسجيل الدخول.", color = Color(0xFF526B83), fontSize = 11.sp, textAlign = TextAlign.Center)
             }
         }
     }
@@ -1164,7 +1172,7 @@ private fun ManageChannelScreen(channel: String, onBack: () -> Unit) {
 
 
 @Composable
-private fun ConversationScreen(token: String, channelCode: String, accountCode: String, onBack: () -> Unit) {
+private fun ConversationScreen(token: String, channelCode: String, accountCode: String, onBack: () -> Unit, onPressStart: () -> Unit, onPressEnd: () -> Unit) {
     val scope = rememberCoroutineScope()
     val messages = remember(channelCode) { mutableStateListOf<WadehChatMessage>() }
     var draft by remember { mutableStateOf("") }
@@ -1234,6 +1242,9 @@ private fun ConversationScreen(token: String, channelCode: String, accountCode: 
             }
         }
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(46.dp).clip(CircleShape).background(Color(0xFF0B4C8C)).pointerInput(Unit) {
+                detectTapGestures(onPress = { onPressStart(); tryAwaitRelease(); onPressEnd() })
+            }, contentAlignment = Alignment.Center) { Icon(Icons.Default.Mic, "اضغط باستمرار للتحدث", tint = Color.White) }
             IconButton(onClick = { showEmoji = !showEmoji }) { Icon(Icons.Default.EmojiEmotions, "الرموز التعبيرية", tint = Mint) }
             OutlinedTextField(
                 value = draft,
