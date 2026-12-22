@@ -336,6 +336,7 @@ private fun WadehApp() {
     }
     Surface(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing), color = Night) {
         Column(Modifier.fillMaxSize()) {
+            Box(Modifier.weight(1f)) {
             when (page) {
                 WadehPage.Home -> HomeScreen(
                     active = isTransmitting,
@@ -496,6 +497,7 @@ private fun WadehApp() {
                 WadehPage.Activity -> ActivityScreen({ go(WadehPage.Home) })
                 WadehPage.Notifications -> NotificationsScreen({ go(WadehPage.Home) })
             }
+            }
             if (page in listOf(WadehPage.Home, WadehPage.Conversation, WadehPage.Settings)) {
                 BottomBar(page, onSelect = go)
             }
@@ -547,9 +549,9 @@ private fun HomeScreen(
         val landscape = maxWidth > maxHeight
         val horizontalPadding = when { maxWidth < 360.dp -> 8.dp; maxWidth > 600.dp -> 28.dp; else -> 14.dp }
         val tileHeight = when { maxHeight < 430.dp -> 64.dp; compact -> 72.dp; else -> 92.dp }
-        val buttonMin = when { maxHeight < 430.dp -> 100.dp; maxHeight < 500.dp -> 112.dp; else -> 136.dp }
-        val buttonMax = if (maxWidth > 600.dp) 196.dp else 224.dp
-        val buttonSize = (maxHeight * if (shortScreen) 0.27f else 0.29f).coerceIn(buttonMin, buttonMax)
+        val buttonMin = when { maxHeight < 430.dp -> 112.dp; maxHeight < 500.dp -> 132.dp; else -> 150.dp }
+        val buttonMax = if (maxWidth > 600.dp) 260.dp else 248.dp
+        val buttonSize = (maxHeight * if (shortScreen) 0.31f else 0.35f).coerceIn(buttonMin, buttonMax)
         val titleSize = if (narrowScreen) 10.sp else 12.sp
         val sectionGap = if (shortScreen || landscape) 6.dp else 11.dp
 
@@ -620,6 +622,8 @@ private fun HomeScreen(
                             Icon(if (active) Icons.Default.Mic else Icons.Default.VolumeUp, contentDescription = null, tint = if (active) Mint else Color.White, modifier = Modifier.size(if (compact) 22.dp else 25.dp))
                             Text(if (speakerCode.isNotBlank()) speakerCode else if (voiceConnected) "استماع" else "غير متصل", color = Color.White, fontSize = if (compact) 15.sp else 17.sp, fontWeight = FontWeight.Black, maxLines = 1)
                             Text(if (speakerCode.isNotBlank()) "معرّف المتحدث" else "حالة الاستماع", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            Spacer(Modifier.height(3.dp))
+                            Text("القناة العامة", color = Color(0xFF42E69B), fontSize = if (compact) 12.sp else 14.sp, fontWeight = FontWeight.Black, maxLines = 1)
                         }
                     }
                     Card(
@@ -662,7 +666,7 @@ private fun HomeScreen(
                 label = "voice-wave-phase"
             )
             Card(
-                modifier = Modifier.fillMaxWidth().height(if (compact) 78.dp else 92.dp),
+                modifier = Modifier.fillMaxWidth().height(if (compact) 100.dp else 116.dp),
                 colors = CardDefaults.cardColors(containerColor = Color(0xFF041A43)),
                 shape = RoundedCornerShape(16.dp),
                 border = BorderStroke(if (active) 2.dp else 1.dp, if (active) Color(0xFFFF3030) else Color(0xFF2466A8))
@@ -677,14 +681,14 @@ private fun HomeScreen(
                             val movement = 0.25f + 0.75f * abs(sin(wavePhase + i * 0.38f))
                             val levelBoost = (audioLevel / 255f).coerceIn(0f, 1f)
                             val waveHeight = if (active) {
-                                8f + (movement * (0.35f + levelBoost * 0.85f) * (if (compact) 52f else 64f))
+                                8f + (movement * (0.35f + levelBoost * 0.95f) * (if (compact) 62f else 76f))
                             } else {
                                 7f + ((i * 13) % 9)
                             }
                             Box(
                                 Modifier
-                                    .width(4.dp)
-                                    .height(waveHeight.coerceIn(7f, if (compact) 62f else 72f).dp)
+                                    .width(5.dp)
+                                    .height(waveHeight.coerceIn(7f, if (compact) 76f else 88f).dp)
                                     .clip(CircleShape)
                                     .background(if (active) Color(0xFFFF3030) else Color(0xFF79BDF4))
                             )
@@ -738,7 +742,7 @@ private fun HomeScreen(
             ) {
                 Text(notice, color = Color.White, fontSize = 10.sp, modifier = Modifier.padding(10.dp))
             }
-            Text("القناة الافتراضية: $channel", color = Color.White, fontSize = 10.sp, modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp))
+
         }
     }
 }
