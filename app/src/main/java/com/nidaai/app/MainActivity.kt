@@ -65,6 +65,16 @@ private val Paper = Color(0xFFEAF4FF)
 private val Ink = Color(0xFF102B49)
 private val Muted = Color(0xFFA9C7E8)
 
+private fun setVoiceKeepAlive(context: android.content.Context, enabled: Boolean) {
+    val intent = android.content.Intent(context, VoiceKeepAliveService::class.java)
+    if (enabled) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(intent)
+        else context.startService(intent)
+    } else {
+        context.stopService(intent)
+    }
+}
+
 private fun playPttSound(context: android.content.Context, resourceName: String, fallback: ToneGenerator, fallbackTone: Int) {
     val resourceId = context.resources.getIdentifier(resourceName, "raw", context.packageName)
     if (resourceId == 0) {
@@ -165,12 +175,14 @@ private fun WadehApp() {
                             "connected" -> {
                                 voiceJoined = true
                                 voiceConnecting = false
+                                runCatching { setVoiceKeepAlive(context, true) }
                                 notice = "اتصلت بالقناة. اضغط باستمرار للتحدث، وارفع إصبعك لإنهاء الإرسال."
                             }
                             "disconnected", "connection_lost" -> {
                                 voiceJoined = false
                                 voiceConnecting = false
                                 isTransmitting = false
+                                runCatching { setVoiceKeepAlive(context, false) }
                                 voiceParticipants = 0
                                 audioLevel = 0
                                 networkQuality = "غير متصل"
@@ -228,6 +240,7 @@ private fun WadehApp() {
                         client.setMicrophoneSensitivity(microphoneSensitivity)
                     }
                     if (result != 0) {
+                        setVoiceKeepAlive(context, false)
                         client.leave()
                         voiceClient = null
                         voiceConnecting = false
@@ -345,6 +358,7 @@ private fun WadehApp() {
                     },
                     onChannels = {
                     voiceClient?.leave()
+                    setVoiceKeepAlive(context, false)
                     voiceClient = null
                     voiceJoined = false
                     voiceConnecting = false
@@ -361,6 +375,7 @@ private fun WadehApp() {
                     scope.launch {
                         try {
                             voiceClient?.leave()
+                            setVoiceKeepAlive(context, false)
                             voiceClient = null
                             voiceJoined = false
                             voiceConnecting = false
