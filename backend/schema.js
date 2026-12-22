@@ -28,6 +28,31 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS recovery_question VARCHAR(120);
 ALTER TABLE users ADD COLUMN IF NOT EXISTS recovery_answer_hash TEXT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS terms_accepted_at TIMESTAMPTZ;
 
+-- Give legacy accounts an available three-digit ID without deleting or changing their credentials.
+WITH unassigned AS (
+  SELECT id, ROW_NUMBER() OVER (ORDER BY id) AS rn
+    FROM users
+   WHERE user_code IS NULL
+   ORDER BY id
+   LIMIT 998
+),
+available AS (
+  SELECT LPAD(n::text, 3, '0') AS code,
+         ROW_NUMBER() OVER (ORDER BY n) AS rn
+    FROM generate_series(1, 998) AS n
+   WHERE NOT EXISTS (
+     SELECT 1 FROM users u WHERE u.user_code = LPAD(n::text, 3, '0')
+   )
+),
+mapping AS (
+  SELECT unassigned.id, available.code
+    FROM unassigned JOIN available USING (rn)
+)
+UPDATE users u
+   SET user_code = mapping.code
+  FROM mapping
+ WHERE u.id = mapping.id;
+
 CREATE UNIQUE INDEX IF NOT EXISTS users_user_code_unique_idx ON users (user_code) WHERE user_code IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS channels (
