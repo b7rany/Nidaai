@@ -45,6 +45,13 @@ class WadehVoiceClient(
             if (uid == localUid) report("network_quality:$txQuality:$rxQuality")
         }
 
+        override fun onAudioVolumeIndication(speakers: Array<out AudioVolumeInfo>?, totalVolume: Int) {
+            val localVolume = speakers
+                ?.firstOrNull { it.uid == 0 || it.uid == localUid }
+                ?.volume ?: 0
+            report("audio_level:$localVolume")
+        }
+
         override fun onConnectionLost() {
             report("connection_lost")
         }
@@ -90,6 +97,7 @@ class WadehVoiceClient(
 
         rtc.setChannelProfile(Constants.CHANNEL_PROFILE_COMMUNICATION)
         rtc.enableAudio()
+        rtc.enableAudioVolumeIndication(100, 3, true)
         rtc.setEnableSpeakerphone(speakerEnabled)
         // Lift the remote playback gain above the default while keeping capture gain conservative.
         rtc.adjustPlaybackSignalVolume(200)
