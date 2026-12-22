@@ -174,7 +174,7 @@ async function handle(req, res) {
           break;
         } catch (error) {
           if (error.code !== "23505") throw error;
-          if (requestedCode) return sendAfterRollback(client, res, 409, { error: "رقم المعرف مستخدم بالفعل، اختر رقماً آخر." });
+          if (requestedCode) { await client.query("ROLLBACK"); return send(res, 409, { error: "رقم المعرف مستخدم بالفعل، اختر رقماً آخر." }); }
         }
       }
       if (!inserted) throw new Error("Unable to allocate a unique account ID");
