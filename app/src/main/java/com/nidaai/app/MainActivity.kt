@@ -370,7 +370,7 @@ private fun WadehApp() {
                 WadehPage.Channels -> ChannelsScreen(channels = channels, loadError = channelError, onBack = { go(WadehPage.Home) }, onCreate = { go(WadehPage.CreateChannel) }, onJoin = { go(WadehPage.JoinChannel) }, onRedeem = { go(WadehPage.RedeemInvite) }, onSelect = { name, code ->
                     selectedChannel = name; selectedCode = code; go(WadehPage.ChannelDetails)
                 })
-                WadehPage.Conversation -> ConversationScreen(onBack = { go(WadehPage.Home) })
+                WadehPage.Conversation -> ConversationScreen(token = sessionToken, channelCode = selectedCode, accountCode = accountCode, onBack = { go(WadehPage.Home) })
                 WadehPage.Statistics -> StatisticsScreen(onBack = { go(WadehPage.Home) })
                 WadehPage.Members -> MembersScreen(selectedChannel, onBack = { go(WadehPage.Home) })
                 WadehPage.Profile -> ProfileScreen(profileName, accountCode, onBack = { go(WadehPage.Home) }, onEdit = { go(WadehPage.EditProfile) }, onSettings = { go(WadehPage.Settings) }, onLogin = { go(WadehPage.Login) }, signedIn = signedIn, onLogout = {
@@ -1139,13 +1139,116 @@ private fun ManageChannelScreen(channel: String, onBack: () -> Unit) {
     }
 }
 
+
 @Composable
-private fun ConversationScreen(onBack: () -> Unit) {
-    ScreenShell("المحادثة", onBack) {
-        Spacer(Modifier.height(12.dp))
-        EmptyState(Icons.Default.Chat, "لا توجد محادثات بعد", "ستظهر هنا المحادثات النصية المرتبطة بالقنوات والأعضاء بعد تفعيل خدمة المحادثة.")
+private fun ConversationScreen(token: String, channelCode: String, accountCode: String, onBack: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val messages = remember(channelCode) { mutableStateListOf<WadehChatMessage>() }
+    var draft by remember { mutableStateOf("") }
+    var loading by remember { mutableStateOf(true) }
+    var sending by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var showEmoji by remember { mutableStateOf(false) }
+
+    LaunchedEffect(token, channelCode) {
+        if (token.isBlank()) {
+            error = "سجّل الدخول أولاً لاستخدام المحادثة."
+            loading = false
+            return@LaunchedEffect
+        }
+        while (true) {
+            try {
+                val latest = WadehApi.channelMessages(token, channelCode, messages.lastOrNull()?.id ?: 0L)
+                messages.addAll(latest)
+                error = null
+                loading = false
+            } catch (e: Exception) {
+                error = e.message ?: "تعذر تحميل الرسائل."
+                loading = false
+            }
+            kotlinx.coroutines.delay(2500)
+        }
+    }
+
+    ScreenShell("محادثة القناة $channelCode", onBack) {
+        Card(Modifier.fillMaxWidth().weight(1f, fill = false), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp)) {
+            Column(Modifier.fillMaxWidth().heightIn(min = 300.dp, max = 520.dp).padding(10.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("رسائل نصية ورموز تعبيرية فقط", color = Muted, fontSize = 11.sp)
+                    Text("${messages.size} رسالة", color = Mint, fontSize = 11.sp)
+                }
+                if (loading) {
+                    Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Mint) }
+                } else if (messages.isEmpty()) {
+                    Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                        Text("ابدأ المحادثة برسالة أو رمز تعبيري 👋", color = Muted, textAlign = TextAlign.Center)
+                    }
+                } else {
+                    LazyColumn(Modifier.fillMaxWidth().weight(1f), reverseLayout = false, verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        items(messages, key = { it.id }) { item ->
+                            Column(
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                                    .background(if (item.senderCode == accountCode) Color(0xFF0B4C8C) else Panel2)
+                                    .padding(horizontal = 11.dp, vertical = 8.dp)
+                            ) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text("رقم ${item.senderCode}", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    Text(item.createdAt.take(16).replace("T", " "), color = Muted, fontSize = 9.sp)
+                                }
+                                Text(item.body, color = Color.White, fontSize = 14.sp)
+                            }
+                        }
+                    }
+                }
+                if (!error.isNullOrBlank()) Text(error!!, color = Color(0xFFFFB4AB), fontSize = 11.sp)
+            }
+        }
+        if (showEmoji) {
+            Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                listOf("😀","😂","❤️","👍","🙏","🔥","👋","🎉","😢","😍").forEach { emoji ->
+                    Text(emoji, modifier = Modifier.clickable { draft += emoji }.padding(4.dp), fontSize = 22.sp)
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { showEmoji = !showEmoji }) { Icon(Icons.Default.EmojiEmotions, "الرموز التعبيرية", tint = Mint) }
+            OutlinedTextField(
+                value = draft,
+                onValueChange = { if (it.length <= 1000) draft = it },
+                modifier = Modifier.weight(1f),
+                placeholder = { Text("اكتب رسالة...") },
+                maxLines = 4,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+                    focusedBorderColor = Mint, unfocusedBorderColor = Color(0xFF4776A5),
+                    cursorColor = Mint, focusedPlaceholderColor = Muted, unfocusedPlaceholderColor = Muted
+                )
+            )
+            IconButton(
+                enabled = draft.isNotBlank() && !sending && token.isNotBlank(),
+                onClick = {
+                    val message = draft.trim()
+                    if (message.isNotEmpty()) {
+                        sending = true
+                        scope.launch {
+                            try {
+                                val sent = WadehApi.sendChannelMessage(token, channelCode, message)
+                                if (messages.none { it.id == sent.id }) messages.add(sent)
+                                draft = ""
+                                showEmoji = false
+                                error = null
+                            } catch (e: Exception) {
+                                error = e.message ?: "تعذر إرسال الرسالة."
+                            } finally { sending = false }
+                        }
+                    }
+                }
+            ) { Icon(Icons.Default.Send, "إرسال", tint = if (draft.isNotBlank()) Mint else Muted) }
+        }
+        Text("تظهر الرسائل لأعضاء القناة فقط ويتم تحديثها تلقائياً.", color = Muted, fontSize = 10.sp, modifier = Modifier.padding(top = 4.dp))
     }
 }
+
 
 @Composable
 private fun StatisticsScreen(onBack: () -> Unit) {
