@@ -8,6 +8,14 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
+data class WadehChatMessage(
+    val id: Long,
+    val body: String,
+    val senderCode: String,
+    val displayName: String,
+    val createdAt: String
+)
+
 data class WadehRtcCredentials(
     val appId: String,
     val channelName: String,
@@ -176,6 +184,39 @@ object WadehApi {
             uid = result.getInt("uid"),
             token = result.getString("token"),
             expiresIn = result.optInt("expires_in", 3600)
+        )
+    }
+
+
+    suspend fun channelMessages(token: String, channelCode: String, afterId: Long = 0): List<WadehChatMessage> {
+        val result = request("GET", "/api/v1/messages?channel=$channelCode&after=$afterId", token = token)
+        val array = result.optJSONArray("messages") ?: JSONArray()
+        return buildList {
+            for (index in 0 until array.length()) {
+                val item = array.getJSONObject(index)
+                add(WadehChatMessage(
+                    id = item.getLong("id"),
+                    body = item.getString("body"),
+                    senderCode = item.optString("sender_code", "??"),
+                    displayName = item.optString("display_name", ""),
+                    createdAt = item.optString("created_at", "")
+                ))
+            }
+        }
+    }
+
+    suspend fun sendChannelMessage(token: String, channelCode: String, message: String): WadehChatMessage {
+        val result = request(
+            "POST", "/api/v1/messages",
+            JSONObject().put("channel_code", channelCode).put("body", message),
+            token
+        ).getJSONObject("message")
+        return WadehChatMessage(
+            id = result.getLong("id"),
+            body = result.getString("body"),
+            senderCode = result.optString("sender_code", "??"),
+            displayName = result.optString("display_name", ""),
+            createdAt = result.optString("created_at", "")
         )
     }
 
