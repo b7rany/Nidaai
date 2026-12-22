@@ -133,6 +133,18 @@ class WadehVoiceClient(
     }
 
     @Synchronized
+    fun setPlaybackVolume(percent: Int): Int {
+        val volume = (percent.coerceIn(0, 100) * 4).coerceIn(0, 400)
+        return engine?.adjustPlaybackSignalVolume(volume) ?: -1
+    }
+
+    @Synchronized
+    fun setMicrophoneSensitivity(percent: Int): Int {
+        val volume = (percent.coerceIn(0, 100) * 4).coerceIn(0, 400)
+        return engine?.adjustRecordingSignalVolume(volume) ?: -1
+    }
+
+    @Synchronized
     fun leave() {
         val rtc = engine ?: return
         joined = false
