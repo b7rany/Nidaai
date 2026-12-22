@@ -125,7 +125,6 @@ private fun WadehApp() {
                             "connected" -> {
                                 voiceJoined = true
                                 voiceConnecting = false
-                                voiceParticipants = maxOf(1, voiceParticipants)
                                 notice = "اتصلت بالقناة. اضغط باستمرار للتحدث، وارفع إصبعك لإنهاء الإرسال."
                             }
                             "disconnected", "connection_lost" -> {
@@ -153,7 +152,7 @@ private fun WadehApp() {
                                 notice = "انضم مشارك جديد إلى القناة."
                             }
                             "participant_left" -> {
-                                voiceParticipants = (voiceParticipants - 1).coerceAtLeast(1)
+                                voiceParticipants = (voiceParticipants - 1).coerceAtLeast(0)
                                 notice = "غادر أحد المشاركين القناة."
                             }
                             else -> when {
@@ -514,7 +513,7 @@ private fun HomeScreen(
                             verticalArrangement = Arrangement.Center
                         ) {
                             Icon(Icons.Default.Groups, contentDescription = null, tint = Red, modifier = Modifier.size(if (compact) 23.dp else 27.dp))
-                            Text(if (voiceConnected) participants.toString() else "—", color = Color.White, fontSize = if (compact) 18.sp else 21.sp, fontWeight = FontWeight.Black)
+                            Text(if (voiceConnected) (participants + 1).toString() else "—", color = Color.White, fontSize = if (compact) 18.sp else 21.sp, fontWeight = FontWeight.Black)
                             Text("المتواجدون فعلياً", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                         }
                     }
