@@ -270,7 +270,8 @@ async function handle(req, res) {
   if ((req.method === "GET" || req.method === "POST") && url.pathname === "/api/v1/messages") {
     const user = await currentUser(req);
     if (!user) return send(res, 401, { error: "يلزم تسجيل الدخول." });
-    const channelCode = String(req.method === "GET" ? url.searchParams.get("channel") || "" : (await readJson(req)).channel_code || "").trim();
+    const messageBody = req.method === "POST" ? await readJson(req) : null;
+    const channelCode = String(req.method === "GET" ? url.searchParams.get("channel") || "" : messageBody?.channel_code || "").trim();
     if (!/^[0-9]{3}$/.test(channelCode)) return send(res, 400, { error: "رقم القناة غير صحيح." });
     const membership = await pool.query(
       `SELECT c.id FROM channels c JOIN channel_members m ON m.channel_id = c.id
@@ -296,8 +297,7 @@ async function handle(req, res) {
       );
       return send(res, 200, { messages: result.rows });
     }
-    const body = await readJson(req);
-    const message = typeof body?.body === "string" ? body.body.trim() : "";
+    const message = typeof messageBody?.body === "string" ? messageBody.body.trim() : "";
     if (!message || message.length > 1000 || /[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F]/u.test(message)) {
       return send(res, 400, { error: "اكتب رسالة نصية من 1 إلى 1000 حرف." });
     }
