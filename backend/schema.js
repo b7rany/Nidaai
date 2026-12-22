@@ -6,12 +6,17 @@ CREATE TABLE IF NOT EXISTS users (
   display_name VARCHAR(60) NOT NULL
     CHECK (char_length(trim(display_name)) BETWEEN 2 AND 60),
   password_hash TEXT NOT NULL,
+  recovery_question VARCHAR(120),
+  recovery_answer_hash TEXT,
   account_role VARCHAR(10) NOT NULL DEFAULT 'user'
     CHECK (account_role IN ('user', 'admin')),
   is_active BOOLEAN NOT NULL DEFAULT TRUE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE users ADD COLUMN IF NOT EXISTS recovery_question VARCHAR(120);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS recovery_answer_hash TEXT;
 
 CREATE TABLE IF NOT EXISTS channels (
   id BIGSERIAL PRIMARY KEY,
