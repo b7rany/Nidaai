@@ -358,6 +358,7 @@ private fun WadehApp() {
                             }
                         }
                     },
+                    onChat = { go(WadehPage.Conversation) },
                     onChannels = {
                     voiceClient?.leave()
                     setVoiceKeepAlive(context, false)
@@ -514,6 +515,7 @@ private fun HomeScreen(
     voiceConnected: Boolean,
     onPressStart: () -> Unit,
     onPressEnd: () -> Unit,
+    onChat: () -> Unit,
     onChannels: () -> Unit
 ) {
     val currentOnPressStart by rememberUpdatedState(onPressStart)
@@ -710,6 +712,21 @@ private fun HomeScreen(
             Spacer(Modifier.height(8.dp))
             Text(if (active) "أنت تتحدث الآن — ارفع إصبعك للإيقاف" else "اضغط باستمرار لبدء الإرسال وارفع إصبعك للإنهاء", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
             Text("استدعاء واستجابة عبر قناة واضح", color = Color(0xFFD7E9FF), fontSize = 11.sp)
+
+            OutlinedButton(
+                onClick = onChat,
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp, start = 22.dp, end = 22.dp),
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, Color(0xFF65B9FF)),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = Color(0xFF06366F),
+                    contentColor = Color.White
+                )
+            ) {
+                Icon(Icons.Default.Chat, contentDescription = null, tint = Color(0xFF8ED4FF))
+                Spacer(Modifier.width(8.dp))
+                Text("الدردشة النصية والرموز التعبيرية", fontWeight = FontWeight.Bold)
+            }
 
             Card(
                 colors = CardDefaults.cardColors(containerColor = Color(0xFF05285F)),
