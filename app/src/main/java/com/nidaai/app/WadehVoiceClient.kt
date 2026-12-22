@@ -145,6 +145,12 @@ class WadehVoiceClient(
     }
 
     @Synchronized
+    fun setDataSaver(enabled: Boolean): Int {
+        val profile = if (enabled) Constants.AUDIO_PROFILE_IOT else Constants.AUDIO_PROFILE_DEFAULT
+        return engine?.setAudioProfile(profile) ?: -1
+    }
+
+    @Synchronized
     fun leave() {
         val rtc = engine ?: return
         joined = false
