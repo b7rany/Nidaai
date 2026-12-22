@@ -3,6 +3,10 @@ package com.nidaai.app
 import android.os.Bundle
 import android.media.AudioManager
 import android.media.ToneGenerator
+import android.media.MediaPlayer
+import android.os.Build
+import android.os.VibrationEffect
+import android.os.Vibrator
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.ComponentActivity
@@ -61,6 +65,34 @@ private val Paper = Color(0xFFEAF4FF)
 private val Ink = Color(0xFF102B49)
 private val Muted = Color(0xFFA9C7E8)
 
+private fun playPttSound(context: android.content.Context, resourceName: String, fallback: ToneGenerator, fallbackTone: Int) {
+    val resourceId = context.resources.getIdentifier(resourceName, "raw", context.packageName)
+    if (resourceId == 0) {
+        fallback.startTone(fallbackTone, 120)
+        return
+    }
+    runCatching {
+        MediaPlayer.create(context, resourceId)?.apply {
+            setOnCompletionListener { player -> player.release() }
+            start()
+        } ?: fallback.startTone(fallbackTone, 120)
+    }.onFailure { fallback.startTone(fallbackTone, 120) }
+}
+
+@Suppress("DEPRECATION")
+private fun vibratePtt(context: android.content.Context) {
+    val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        context.getSystemService(android.os.VibratorManager::class.java)?.defaultVibrator
+    } else {
+        context.getSystemService(android.content.Context.VIBRATOR_SERVICE) as? Vibrator
+    } ?: return
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        vibrator.vibrate(VibrationEffect.createOneShot(35, VibrationEffect.DEFAULT_AMPLITUDE))
+    } else {
+        vibrator.vibrate(35)
+    }
+}
+
 private enum class WadehPage { Home, Channels, Conversation, Statistics, Members, Profile, Settings, AudioSettings, About, CreateChannel, Invite, ChannelDetails, EditProfile, Help, Login, JoinChannel, RedeemInvite, ManageChannel, Activity, Notifications }
 
 class MainActivity : ComponentActivity() {
@@ -81,6 +113,9 @@ class MainActivity : ComponentActivity() {
 private fun WadehApp() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val settingsPrefs = remember { context.getSharedPreferences("wadeh_settings", android.content.Context.MODE_PRIVATE) }
+    var pttSoundsEnabled by remember { mutableStateOf(settingsPrefs.getBoolean("ptt_sounds", true)) }
+    var vibrationEnabled by remember { mutableStateOf(settingsPrefs.getBoolean("ptt_vibration", false)) }
     var page by remember { mutableStateOf(WadehPage.Home) }
     var selectedChannel by remember { mutableStateOf("القناة العامة") }
     var selectedCode by remember { mutableStateOf("101") }
@@ -162,7 +197,7 @@ private fun WadehApp() {
                             else -> when {
                                 event.startsWith("network_quality:") -> {
                                     val values = event.substringAfter(':').split(':')
-                                    val quality = values.mapNotNull { it.toIntOrNull() }.filter { it in 1..6 }.minOrNull()
+                                    val quality = values.mapNotNull { it.toIntOrNull() }.filter { it in 1..6 }.maxOrNull()
                                     networkQuality = when (quality) {
                                         1 -> "ممتازة"
                                         2 -> "جيدة"
@@ -279,7 +314,8 @@ private fun WadehApp() {
                             val result = voiceClient?.setMicrophoneEnabled(true) ?: -1
                             if (result == 0) {
                                 isTransmitting = true
-                                toneGenerator.startTone(ToneGenerator.TONE_PROP_BEEP, 130)
+                                if (pttSoundsEnabled) playPttSound(context, "ptt_start", toneGenerator, ToneGenerator.TONE_PROP_BEEP)
+                                if (vibrationEnabled) vibratePtt(context)
                                 notice = "أنت تتحدث الآن. ارفع إصبعك لإنهاء الإرسال."
                             } else {
                                 notice = "تعذر فتح الميكروفون."
@@ -292,7 +328,8 @@ private fun WadehApp() {
                             if (result == 0) {
                                 isTransmitting = false
                                 audioLevel = 0
-                                toneGenerator.startTone(ToneGenerator.TONE_PROP_ACK, 150)
+                                if (pttSoundsEnabled) playPttSound(context, "ptt_end", toneGenerator, ToneGenerator.TONE_PROP_ACK)
+                                if (vibrationEnabled) vibratePtt(context)
                                 notice = "انتهى التحدث. أنت الآن في وضع الاستماع."
                             } else {
                                 isTransmitting = false
@@ -334,8 +371,11 @@ private fun WadehApp() {
                         }
                     }
                 }, onActivity = { go(WadehPage.Activity) }, onNotifications = { go(WadehPage.Notifications) })
-                WadehPage.Settings -> SettingsScreen(notifications, speaker, onBack = { go(WadehPage.Home) },
-                    onNotifications = { notifications = it }, onSpeaker = { speaker = it; voiceClient?.setSpeakerEnabled(it) }, onAudio = { go(WadehPage.AudioSettings) }, onHelp = { go(WadehPage.Help) }, onAbout = { go(WadehPage.About) })
+                WadehPage.Settings -> SettingsScreen(notifications, speaker, pttSoundsEnabled, vibrationEnabled, onBack = { go(WadehPage.Home) },
+                    onNotifications = { notifications = it }, onSpeaker = { speaker = it; voiceClient?.setSpeakerEnabled(it) },
+                    onPttSounds = { pttSoundsEnabled = it; settingsPrefs.edit().putBoolean("ptt_sounds", it).apply() },
+                    onVibration = { vibrationEnabled = it; settingsPrefs.edit().putBoolean("ptt_vibration", it).apply() },
+                    onAudio = { go(WadehPage.AudioSettings) }, onHelp = { go(WadehPage.Help) }, onAbout = { go(WadehPage.About) })
                 WadehPage.AudioSettings -> AudioSettingsScreen(speaker, onBack = { go(WadehPage.Settings) }, onSpeaker = { speaker = it; voiceClient?.setSpeakerEnabled(it) })
                 WadehPage.About -> AboutScreen(onBack = { go(WadehPage.Settings) })
                 WadehPage.CreateChannel -> CreateChannelScreen(channelName, channelType, onName = { channelName = it }, onType = { channelType = it },
@@ -499,11 +539,13 @@ private fun HomeScreen(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center
                         ) {
+                            val signalBars = when (networkQuality) { "ممتازة" -> 5; "جيدة" -> 4; "متوسطة" -> 3; "ضعيفة" -> 2; "منقطعة" -> 0; else -> 0 }
+                            val signalColor = when { signalBars >= 4 -> Color(0xFF42E69B); signalBars == 3 -> Color(0xFFFFD166); signalBars in 1..2 -> Color(0xFFFF8A65); else -> Color(0xFF8095AE) }
                             Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.Bottom) {
                                 repeat(5) { i ->
                                     Box(
                                         Modifier.width(6.dp).height((10 + i * 6).dp)
-                                            .clip(RoundedCornerShape(2.dp)).background(Mint)
+                                            .clip(RoundedCornerShape(2.dp)).background(if (i < signalBars) signalColor else Color(0xFF29496D))
                                     )
                                 }
                             }
@@ -858,12 +900,14 @@ private fun EditProfileScreen(current: String, onBack: () -> Unit, onSave: (Stri
 }
 
 @Composable
-private fun SettingsScreen(notifications: Boolean, speaker: Boolean, onBack: () -> Unit, onNotifications: (Boolean) -> Unit, onSpeaker: (Boolean) -> Unit, onAudio: () -> Unit, onHelp: () -> Unit, onAbout: () -> Unit) {
+private fun SettingsScreen(notifications: Boolean, speaker: Boolean, pttSounds: Boolean, vibration: Boolean, onBack: () -> Unit, onNotifications: (Boolean) -> Unit, onSpeaker: (Boolean) -> Unit, onPttSounds: (Boolean) -> Unit, onVibration: (Boolean) -> Unit, onAudio: () -> Unit, onHelp: () -> Unit, onAbout: () -> Unit) {
     ScreenShell("الإعدادات", onBack) {
         Spacer(Modifier.height(12.dp))
         SettingInfoRow("المظهر", "الواجهة الزرقاء الليلية المعتمدة", Icons.Default.DarkMode)
         SettingSwitch("الإشعارات", "تفضيل التنبيهات — يتطلب تفعيل خدمة الإشعارات", Icons.Default.Notifications, notifications, onNotifications)
         SettingSwitch("مكبر الصوت", "تفضيل تشغيل الصوت عبر مكبر الجهاز", Icons.Default.VolumeUp, speaker, onSpeaker)
+        SettingSwitch("نغمات بداية ونهاية النداء", "تشغيل النغمتين المرفقتين دون إنترنت", Icons.Default.NotificationsActive, pttSounds, onPttSounds)
+        SettingSwitch("الاهتزاز عند النداء", "اهتزاز قصير عند الضغط والإفلات", Icons.Default.Vibration, vibration, onVibration)
         ActionRow("الصوت والنداء", "إعدادات الميكروفون ومكبر الصوت", Icons.Default.GraphicEq, onAudio)
         SettingInfoRow("اللغة", "العربية — اللغة المتاحة حالياً", Icons.Default.Language)
         ActionRow("المساعدة والدعم", "تعرف على طريقة استخدام واضح", Icons.Default.Help, onHelp)
