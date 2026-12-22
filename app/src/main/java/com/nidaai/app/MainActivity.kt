@@ -128,6 +128,7 @@ private fun WadehApp() {
     var vibrationEnabled by remember { mutableStateOf(settingsPrefs.getBoolean("ptt_vibration", false)) }
     var receiveVolume by remember { mutableIntStateOf(settingsPrefs.getInt("receive_volume", 50)) }
     var microphoneSensitivity by remember { mutableIntStateOf(settingsPrefs.getInt("mic_sensitivity", 38)) }
+    var dataSaverEnabled by remember { mutableStateOf(settingsPrefs.getBoolean("data_saver", false)) }
     var page by remember { mutableStateOf(WadehPage.Home) }
     var selectedChannel by remember { mutableStateOf("القناة العامة") }
     var selectedCode by remember { mutableStateOf("101") }
@@ -238,6 +239,7 @@ private fun WadehApp() {
                     if (result == 0) {
                         client.setPlaybackVolume(receiveVolume)
                         client.setMicrophoneSensitivity(microphoneSensitivity)
+                        client.setDataSaver(dataSaverEnabled)
                     }
                     if (result != 0) {
                         setVoiceKeepAlive(context, false)
@@ -404,11 +406,12 @@ private fun WadehApp() {
                         context.startActivity(intent)
                     })
                 WadehPage.AudioSettings -> AudioSettingsScreen(
-                    speaker, receiveVolume, microphoneSensitivity, audioLevel, isTransmitting,
+                    speaker, receiveVolume, microphoneSensitivity, dataSaverEnabled, audioLevel, isTransmitting,
                     onBack = { go(WadehPage.Settings) },
                     onSpeaker = { speaker = it; voiceClient?.setSpeakerEnabled(it) },
                     onReceiveVolume = { receiveVolume = it; settingsPrefs.edit().putInt("receive_volume", it).apply(); voiceClient?.setPlaybackVolume(it) },
                     onMicrophoneSensitivity = { microphoneSensitivity = it; settingsPrefs.edit().putInt("mic_sensitivity", it).apply(); voiceClient?.setMicrophoneSensitivity(it) },
+                    onDataSaver = { dataSaverEnabled = it; settingsPrefs.edit().putBoolean("data_saver", it).apply(); voiceClient?.setDataSaver(it) },
                     onTestSound = { toneGenerator.startTone(ToneGenerator.TONE_PROP_BEEP, 180) }
                 )
                 WadehPage.About -> AboutScreen(onBack = { go(WadehPage.Settings) })
@@ -954,7 +957,7 @@ private fun SettingsScreen(notifications: Boolean, speaker: Boolean, pttSounds: 
 }
 
 @Composable
-private fun AudioSettingsScreen(speaker: Boolean, receiveVolume: Int, microphoneSensitivity: Int, audioLevel: Int, isTransmitting: Boolean, onBack: () -> Unit, onSpeaker: (Boolean) -> Unit, onReceiveVolume: (Int) -> Unit, onMicrophoneSensitivity: (Int) -> Unit, onTestSound: () -> Unit) {
+private fun AudioSettingsScreen(speaker: Boolean, receiveVolume: Int, microphoneSensitivity: Int, dataSaver: Boolean, audioLevel: Int, isTransmitting: Boolean, onBack: () -> Unit, onSpeaker: (Boolean) -> Unit, onReceiveVolume: (Int) -> Unit, onMicrophoneSensitivity: (Int) -> Unit, onDataSaver: (Boolean) -> Unit, onTestSound: () -> Unit) {
     ScreenShell("الصوت والنداء", onBack) {
         Spacer(Modifier.height(12.dp))
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel2), shape = RoundedCornerShape(18.dp), border = BorderStroke(1.dp, Color(0xFF2E9FEA))) {
@@ -973,6 +976,7 @@ private fun AudioSettingsScreen(speaker: Boolean, receiveVolume: Int, microphone
         }
         Spacer(Modifier.height(14.dp))
         SettingSwitch("مكبر الصوت", "تفضيل إخراج الصوت عبر مكبر الجهاز", Icons.Default.VolumeUp, speaker, onSpeaker)
+        SettingSwitch("توفير البيانات", "استخدام ملف صوت منخفض النطاق للشبكات الضعيفة", Icons.Default.DataSaverOn, dataSaver, onDataSaver)
         Card(Modifier.fillMaxWidth().padding(bottom = 9.dp), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(13.dp)) {
             Column(Modifier.fillMaxWidth().padding(14.dp)) {
                 Text("مستوى صوت الاستقبال: $receiveVolume%", color = Color.White, fontWeight = FontWeight.Bold)
