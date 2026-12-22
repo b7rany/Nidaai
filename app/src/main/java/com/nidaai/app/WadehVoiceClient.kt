@@ -50,6 +50,10 @@ class WadehVoiceClient(
                 ?.firstOrNull { it.uid == 0 || it.uid == localUid }
                 ?.volume ?: 0
             report("audio_level:$localVolume")
+            val activeSpeaker = speakers
+                ?.filter { it.uid > 0 && it.volume >= 18 }
+                ?.maxByOrNull { it.volume }
+            report("active_speaker:" + (activeSpeaker?.uid ?: 0))
         }
 
         override fun onConnectionLost() {
