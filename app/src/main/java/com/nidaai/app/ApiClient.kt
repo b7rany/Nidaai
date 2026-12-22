@@ -55,6 +55,15 @@ object WadehSession {
 }
 
 object WadehApi {
+    private fun JSONObject.objectValue(key: String): JSONObject {
+        return when (val value = opt(key)) {
+            is JSONObject -> value
+            is String -> (org.json.JSONTokener(value).nextValue() as? JSONObject)
+                ?: throw WadehApiException("بيانات الخادم غير مكتملة: $key")
+            else -> throw WadehApiException("بيانات الخادم غير مكتملة: $key")
+        }
+    }
+
     private val baseUrl: String
         get() = BuildConfig.API_BASE_URL.trimEnd('/')
 
@@ -117,12 +126,12 @@ object WadehApi {
 
         suspend fun guestLogin(): Triple<String, String, String> {
         val result = request("POST", "/api/v1/auth/guest", JSONObject())
-        val user = result.getJSONObject("user")
+        val user = result.objectValue("user")
         return Triple(result.getString("token"), user.getString("display_name"), user.getString("user_code"))
     }
 
     suspend fun currentUser(token: String): Pair<String, String> {
-        val user = request("GET", "/api/v1/auth/me", token = token).getJSONObject("user")
+        val user = request("GET", "/api/v1/auth/me", token = token).objectValue("user")
         return user.getString("display_name") to user.optString("user_code")
     }
 
@@ -138,7 +147,7 @@ object WadehApi {
 
     suspend fun joinPublicChannel(token: String, code: String): WadehChannel {
         val result = request("POST", "/api/v1/channels/$code/join", JSONObject(), token)
-        val item = result.getJSONObject("channel")
+        val item = result.objectValue("channel")
         return WadehChannel(item.getString("code").trim(), item.getString("name"), item.optString("kind", "general"))
     }
 
