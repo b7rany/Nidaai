@@ -106,10 +106,11 @@ object WadehApi {
         return Triple(result.getString("token"), user.getString("display_name"), user.optString("user_code"))
     }
 
-    suspend fun login(userCode: String, password: String): Pair<String, String> {
+    suspend fun login(userCode: String, password: String): Triple<String, String, String> {
         val body = JSONObject().put("user_code", userCode.trim()).put("password", password)
         val result = request("POST", "/api/v1/auth/login", body)
-        return result.getString("token") to result.getJSONObject("user").getString("display_name")
+        val user = result.getJSONObject("user")
+        return Triple(result.getString("token"), user.getString("display_name"), user.optString("user_code"))
     }
 
     suspend fun currentUser(token: String): String =
