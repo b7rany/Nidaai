@@ -265,6 +265,51 @@ async function handle(req, res) {
     }
   }
 
+
+  // Text-only channel chat. Membership is checked for every read and write.
+  if ((req.method === "GET" || req.method === "POST") && url.pathname === "/api/v1/messages") {
+    const user = await currentUser(req);
+    if (!user) return send(res, 401, { error: "يلزم تسجيل الدخول." });
+    const channelCode = String(req.method === "GET" ? url.searchParams.get("channel") || "" : (await readJson(req)).channel_code || "").trim();
+    if (!/^[0-9]{3}$/.test(channelCode)) return send(res, 400, { error: "رقم القناة غير صحيح." });
+    const membership = await pool.query(
+      `SELECT c.id FROM channels c JOIN channel_members m ON m.channel_id = c.id
+        WHERE c.code = $1 AND c.is_active = TRUE AND m.user_id = $2`,
+      [channelCode, user.id]
+    );
+    if (!membership.rowCount) return send(res, 403, { error: "يجب الانضمام إلى القناة لعرض المحادثة." });
+    const channelId = membership.rows[0].id;
+    if (req.method === "GET") {
+      const afterId = Math.max(0, Number(url.searchParams.get("after") || 0) || 0);
+      const result = await pool.query(
+        `SELECT m.id, m.body, m.created_at, COALESCE(s.guest_code, u.user_code, '??') AS sender_code,
+                u.display_name
+           FROM channel_messages m JOIN users u ON u.id = m.user_id
+           LEFT JOIN LATERAL (
+             SELECT guest_code FROM user_sessions
+              WHERE user_id = u.id AND guest_code IS NOT NULL
+              ORDER BY created_at DESC LIMIT 1
+           ) s ON TRUE
+          WHERE m.channel_id = $1 AND m.id > $2
+          ORDER BY m.id ASC LIMIT 100`,
+        [channelId, afterId]
+      );
+      return send(res, 200, { messages: result.rows });
+    }
+    const body = await readJson(req);
+    const message = typeof body?.body === "string" ? body.body.trim() : "";
+    if (!message || message.length > 1000 || /[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F]/u.test(message)) {
+      return send(res, 400, { error: "اكتب رسالة نصية من 1 إلى 1000 حرف." });
+    }
+    const result = await pool.query(
+      `INSERT INTO channel_messages (channel_id, user_id, body)
+       VALUES ($1, $2, $3)
+       RETURNING id, body, created_at`,
+      [channelId, user.id, message]
+    );
+    return send(res, 201, { message: { ...result.rows[0], sender_code: user.user_code, display_name: user.display_name } });
+  }
+
   const membershipHandled = await handleMembershipRoute({ req, res, url, pool, currentUser, send, readJson });
   if (membershipHandled) return;
 
