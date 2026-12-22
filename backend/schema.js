@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS users (
   password_hash TEXT NOT NULL,
   recovery_question VARCHAR(120),
   recovery_answer_hash TEXT,
+  terms_accepted_at TIMESTAMPTZ,
   account_role VARCHAR(10) NOT NULL DEFAULT 'user'
     CHECK (account_role IN ('user', 'admin')),
   is_active BOOLEAN NOT NULL DEFAULT TRUE,
@@ -17,6 +18,7 @@ CREATE TABLE IF NOT EXISTS users (
 
 ALTER TABLE users ADD COLUMN IF NOT EXISTS recovery_question VARCHAR(120);
 ALTER TABLE users ADD COLUMN IF NOT EXISTS recovery_answer_hash TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS terms_accepted_at TIMESTAMPTZ;
 
 CREATE TABLE IF NOT EXISTS channels (
   id BIGSERIAL PRIMARY KEY,
