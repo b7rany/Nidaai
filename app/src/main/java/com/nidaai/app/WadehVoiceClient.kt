@@ -146,7 +146,7 @@ class WadehVoiceClient(
 
     @Synchronized
     fun setDataSaver(enabled: Boolean): Int {
-        val profile = if (enabled) Constants.AUDIO_PROFILE_IOT else Constants.AUDIO_PROFILE_DEFAULT
+        val profile = if (enabled) 6 /* Agora AUDIO_PROFILE_IOT */ else Constants.AUDIO_PROFILE_DEFAULT
         return engine?.setAudioProfile(profile) ?: -1
     }
 
