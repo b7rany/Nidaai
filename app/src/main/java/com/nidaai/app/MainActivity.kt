@@ -622,8 +622,7 @@ private fun HomeScreen(
                             Text(if (speakerCode.isNotBlank()) "معرّف المتحدث" else "حالة الاستماع", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                         }
                     }
-                }
-                                        Card(
+                    Card(
                         Modifier.weight(1f).height(tileHeight),
                         colors = CardDefaults.cardColors(containerColor = Color(0xFF05285F)),
                         shape = RoundedCornerShape(14.dp),
