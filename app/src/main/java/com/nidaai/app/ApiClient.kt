@@ -93,7 +93,7 @@ object WadehApi {
         }
     }
 
-    suspend fun register(userCode: String, displayName: String, password: String, recoveryQuestion: String, recoveryAnswer: String): Pair<String, String> {
+    suspend fun register(userCode: String, displayName: String, password: String, recoveryQuestion: String, recoveryAnswer: String): Triple<String, String, String> {
         val body = JSONObject()
             .put("user_code", userCode.trim())
             .put("display_name", displayName.trim())
@@ -102,7 +102,8 @@ object WadehApi {
             .put("recovery_answer", recoveryAnswer.trim())
             .put("terms_accepted", true)
         val result = request("POST", "/api/v1/auth/register", body)
-        return result.getString("token") to result.getJSONObject("user").getString("display_name")
+        val user = result.getJSONObject("user")
+        return Triple(result.getString("token"), user.getString("display_name"), user.optString("user_code"))
     }
 
     suspend fun login(userCode: String, password: String): Pair<String, String> {
