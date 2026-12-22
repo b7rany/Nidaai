@@ -149,16 +149,20 @@ async function handle(req, res) {
     const phone = String(body.phone_e164 || "").trim();
     const displayName = typeof body.display_name === "string" ? body.display_name.trim() : "";
     const password = typeof body.password === "string" ? body.password : "";
-    if (!(phone.startsWith("+") && /^[1-9][0-9]{7,14}$/.test(phone.slice(1))) || displayName.length < 2 || displayName.length > 60 || password.length < 10 || password.length > 128) {
-      return send(res, 400, { error: "تحقق من رقم الهاتف والاسم وكلمة المرور (10 أحرف على الأقل)." });
+    const recoveryQuestion = typeof body.recovery_question === "string" ? body.recovery_question.trim() : "";
+    const recoveryAnswer = typeof body.recovery_answer === "string" ? body.recovery_answer.trim() : "";
+    const allowedQuestions = new Set(["ما اسم مدرستك الأولى؟", "ما اسم أول معلم لك؟", "ما اسم صديق الطفولة؟", "ما مدينة ميلادك؟", "ما لقبك في الطفولة؟", "ما اسم أول شارع سكنت فيه؟"]);
+    if (!(phone.startsWith("+") && /^[1-9][0-9]{7,14}$/.test(phone.slice(1))) || displayName.length < 2 || displayName.length > 60 || password.length < 10 || password.length > 128 || !allowedQuestions.has(recoveryQuestion) || recoveryAnswer.length < 2 || recoveryAnswer.length > 120) {
+      return send(res, 400, { error: "تحقق من رقم الهاتف والاسم وكلمة المرور والسؤال السري وإجابته." });
     }
     const passwordHash = await makePasswordHash(password);
+    const recoveryAnswerHash = await makePasswordHash(recoveryAnswer.toLocaleLowerCase("ar"));
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
       const inserted = await client.query(
-        "INSERT INTO users (phone_e164, display_name, password_hash) VALUES ($1, $2, $3) RETURNING id, phone_e164, display_name, account_role",
-        [phone, displayName, passwordHash]
+        "INSERT INTO users (phone_e164, display_name, password_hash, recovery_question, recovery_answer_hash) VALUES ($1, $2, $3, $4, $5) RETURNING id, phone_e164, display_name, account_role",
+        [phone, displayName, passwordHash, recoveryQuestion, recoveryAnswerHash]
       );
       const token = await createSession(client, inserted.rows[0].id);
       await ensureDefaultChannelMembership(client, inserted.rows[0].id);
