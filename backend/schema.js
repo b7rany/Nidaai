@@ -93,7 +93,37 @@ CREATE TABLE IF NOT EXISTS channel_invitations (
   max_uses INTEGER NOT NULL DEFAULT 1 CHECK (max_uses BETWEEN 1 AND 1000),
   uses_count INTEGER NOT NULL DEFAULT 0 CHECK (uses_count BETWEEN 0 AND max_uses),
   revoked_at TIMESTAMPTZ,
+  guest_code CHAR(2),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CHECK (guest_code IS NULL OR guest_code ~ '^[1-9][0-9]
+
+CREATE INDEX IF NOT EXISTS channel_invitations_active_idx
+  ON channel_invitations (channel_id, expires_at)
+  WHERE revoked_at IS NULL;
+
+CREATE TABLE IF NOT EXISTS user_sessions (
+  id BIGSERIAL PRIMARY KEY,
+  user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  token_hash CHAR(64) NOT NULL UNIQUE
+    CHECK (token_hash ~ '^[a-f0-9]{64}$'),
+  expires_at TIMESTAMPTZ NOT NULL,
+  revoked_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE user_sessions ADD COLUMN IF NOT EXISTS guest_code CHAR(2);
+
+CREATE INDEX IF NOT EXISTS user_sessions_guest_code_idx
+  ON user_sessions (guest_code, expires_at)
+  WHERE guest_code IS NOT NULL AND revoked_at IS NULL;
+
+CREATE INDEX IF NOT EXISTS user_sessions_user_idx
+  ON user_sessions (user_id, expires_at)
+  WHERE revoked_at IS NULL;
+
+CREATE INDEX IF NOT EXISTS channels_public_active_idx
+  ON channels (is_active, visibility, code);`;
+)
 );
 
 CREATE INDEX IF NOT EXISTS channel_invitations_active_idx
