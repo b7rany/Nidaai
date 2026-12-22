@@ -47,6 +47,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.launch
+import kotlin.math.abs
+import kotlin.math.sin
 
 private val Night = Color(0xFF031B55)
 private val Panel = Color(0xFF06285F)
@@ -85,6 +87,7 @@ private fun WadehApp() {
     var channelType by remember { mutableStateOf("عامة") }
     var isTransmitting by remember { mutableStateOf(false) }
     var voiceParticipants by remember { mutableIntStateOf(0) }
+    var audioLevel by remember { mutableIntStateOf(0) }
     var networkQuality by remember { mutableStateOf("غير متصل") }
     val toneGenerator = remember { ToneGenerator(AudioManager.STREAM_MUSIC, 90) }
     DisposableEffect(Unit) { onDispose { toneGenerator.release() } }
@@ -132,6 +135,7 @@ private fun WadehApp() {
                                 voiceConnecting = false
                                 isTransmitting = false
                                 voiceParticipants = 0
+                                audioLevel = 0
                                 networkQuality = "غير متصل"
                                 notice = "انقطع الاتصال الصوتي. حاول الانضمام مجدداً."
                             }
@@ -167,6 +171,9 @@ private fun WadehApp() {
                                         6 -> "منقطعة"
                                         else -> "جارٍ القياس"
                                     }
+                                }
+                                event.startsWith("audio_level:") -> {
+                                    audioLevel = event.substringAfter(':').toIntOrNull()?.coerceIn(0, 255) ?: 0
                                 }
                                 event.startsWith("error:") -> {
                                     voiceJoined = false
@@ -256,6 +263,7 @@ private fun WadehApp() {
                     channel = selectedChannel,
                     code = selectedCode,
                     participants = voiceParticipants,
+                    audioLevel = audioLevel,
                     networkQuality = networkQuality,
                     voiceConnected = voiceJoined,
                     onPressStart = {
@@ -283,6 +291,7 @@ private fun WadehApp() {
                             val result = voiceClient?.setMicrophoneEnabled(false) ?: -1
                             if (result == 0) {
                                 isTransmitting = false
+                                audioLevel = 0
                                 toneGenerator.startTone(ToneGenerator.TONE_PROP_ACK, 150)
                                 notice = "انتهى التحدث. أنت الآن في وضع الاستماع."
                             } else {
@@ -423,6 +432,7 @@ private fun HomeScreen(
     channel: String,
     code: String,
     participants: Int,
+    audioLevel: Int,
     networkQuality: String,
     voiceConnected: Boolean,
     onPressStart: () -> Unit,
@@ -513,8 +523,8 @@ private fun HomeScreen(
                             verticalArrangement = Arrangement.Center
                         ) {
                             Icon(Icons.Default.Groups, contentDescription = null, tint = Red, modifier = Modifier.size(if (compact) 23.dp else 27.dp))
-                            Text(if (voiceConnected) (participants + 1).toString() else "—", color = Color.White, fontSize = if (compact) 18.sp else 21.sp, fontWeight = FontWeight.Black)
-                            Text("المتصلون بالقناة", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            Text(if (voiceConnected) (participants + 1).toString() else "0", color = Color.White, fontSize = if (compact) 22.sp else 25.sp, fontWeight = FontWeight.Black, maxLines = 1)
+                            Text("المتواجدون بالغرفة", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                         }
                     }
                     Card(
@@ -575,12 +585,28 @@ private fun HomeScreen(
             }
 
             Spacer(Modifier.height(if (compact) 10.dp else 14.dp))
+            val waveTransition = rememberInfiniteTransition(label = "voice-wave")
+            val wavePhase by waveTransition.animateFloat(
+                initialValue = 0f,
+                targetValue = 6.28318f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(if (audioLevel > 80) 420 else 680),
+                    repeatMode = RepeatMode.Restart
+                ),
+                label = "voice-wave-phase"
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 repeat(23) { i ->
+                    val wave = if (active) {
+                        val movement = 0.35f + 0.65f * abs(sin(wavePhase + i * 0.48f))
+                        movement * (0.45f + audioLevel / 510f)
+                    } else {
+                        0.15f + ((i * 17) % 24) / 50f
+                    }
                     Box(
-                        Modifier.width(4.dp).height((7 + ((i * 17) % 24)).dp)
+                        Modifier.width(4.dp).height((7f + wave.coerceIn(0.18f, 1f) * 34f).dp)
                             .clip(CircleShape)
-                            .background(if (active) Color(0xFF35D7FF) else Color(0xFF79BDF4))
+                            .background(if (active) Color(0xFFFF3030) else Color(0xFF79BDF4))
                     )
                 }
             }
