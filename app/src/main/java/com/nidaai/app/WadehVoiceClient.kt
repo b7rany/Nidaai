@@ -21,6 +21,7 @@ class WadehVoiceClient(
     private val mainHandler = Handler(Looper.getMainLooper())
     private var engine: RtcEngine? = null
     private var joined = false
+    private var localUid = 0
 
     private fun report(value: String) {
         mainHandler.post { onState(value) }
@@ -41,7 +42,7 @@ class WadehVoiceClient(
         }
 
         override fun onNetworkQuality(uid: Int, txQuality: Int, rxQuality: Int) {
-            if (uid == 0) report("network_quality:$txQuality:$rxQuality")
+            if (uid == localUid) report("network_quality:$txQuality:$rxQuality")
         }
 
         override fun onConnectionLost() {
@@ -77,6 +78,7 @@ class WadehVoiceClient(
             credentials.channelName.isBlank() || credentials.uid <= 0
         ) return -1
 
+        localUid = credentials.uid
         val rtc = engine ?: run {
             val config = RtcEngineConfig().apply {
                 mContext = appContext
