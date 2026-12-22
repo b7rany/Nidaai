@@ -126,7 +126,7 @@ private fun WadehApp() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val settingsPrefs = remember { context.getSharedPreferences("wadeh_settings", android.content.Context.MODE_PRIVATE) }
-    LaunchedEffect(Unit) { activeWadehTheme = settingsPrefs.getInt("appearance_theme", 1).coerceIn(1, 2) }
+    LaunchedEffect(Unit) { activeWadehTheme = 1; settingsPrefs.edit().putInt("appearance_theme", 1).apply() }
     var pttSoundsEnabled by remember { mutableStateOf(settingsPrefs.getBoolean("ptt_sounds", true)) }
     var vibrationEnabled by remember { mutableStateOf(settingsPrefs.getBoolean("ptt_vibration", false)) }
     var receiveVolume by remember { mutableIntStateOf(settingsPrefs.getInt("receive_volume", 50)) }
@@ -398,10 +398,7 @@ private fun WadehApp() {
                         }
                     }
                 }, onActivity = { go(WadehPage.Activity) }, onNotifications = { go(WadehPage.Notifications) })
-                WadehPage.Settings -> SettingsScreen(notifications, speaker, pttSoundsEnabled, vibrationEnabled, activeWadehTheme, onTheme = { theme ->
-                    activeWadehTheme = theme
-                    settingsPrefs.edit().putInt("appearance_theme", theme).apply()
-                }, onBack = { go(WadehPage.Home) },
+                WadehPage.Settings -> SettingsScreen(notifications, speaker, pttSoundsEnabled, vibrationEnabled, onBack = { go(WadehPage.Home) },
                     onNotifications = { notifications = it; settingsPrefs.edit().putBoolean("notifications_enabled", it).apply() }, onSpeaker = { speaker = it; voiceClient?.setSpeakerEnabled(it) },
                     onPttSounds = { pttSoundsEnabled = it; settingsPrefs.edit().putBoolean("ptt_sounds", it).apply() },
                     onVibration = { vibrationEnabled = it; settingsPrefs.edit().putBoolean("ptt_vibration", it).apply() },
@@ -484,7 +481,7 @@ private fun WadehApp() {
                 WadehPage.Activity -> ActivityScreen({ go(WadehPage.Home) })
                 WadehPage.Notifications -> NotificationsScreen({ go(WadehPage.Home) })
             }
-            if (page in listOf(WadehPage.Home, WadehPage.Channels, WadehPage.Conversation, WadehPage.Statistics, WadehPage.Settings)) {
+            if (page in listOf(WadehPage.Home, WadehPage.Conversation, WadehPage.Settings)) {
                 BottomBar(page, onSelect = go)
             }
         }
@@ -521,8 +518,7 @@ private fun HomeScreen(
     voiceConnected: Boolean,
     onPressStart: () -> Unit,
     onPressEnd: () -> Unit,
-    onChat: () -> Unit,
-    onChannels: () -> Unit
+    onChat: () -> Unit
 ) {
     val currentOnPressStart by rememberUpdatedState(onPressStart)
     val currentOnPressEnd by rememberUpdatedState(onPressEnd)
@@ -719,21 +715,6 @@ private fun HomeScreen(
                 }
             }
 
-            OutlinedButton(
-                onClick = onChat,
-                modifier = Modifier.fillMaxWidth().padding(top = if (shortScreen) 3.dp else 7.dp, start = if (narrowScreen) 8.dp else 22.dp, end = if (narrowScreen) 8.dp else 22.dp),
-                shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(1.dp, Color(0xFF65B9FF)),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = Color(0xFF06366F),
-                    contentColor = Color.White
-                )
-            ) {
-                Icon(Icons.Default.Chat, contentDescription = null, tint = Color(0xFF8ED4FF))
-                Spacer(Modifier.width(8.dp))
-                Text("الدردشة النصية والرموز التعبيرية", fontWeight = FontWeight.Bold)
-            }
-
             Card(
                 colors = CardDefaults.cardColors(containerColor = Color(0xFF05285F)),
                 shape = RoundedCornerShape(14.dp),
@@ -741,16 +722,7 @@ private fun HomeScreen(
             ) {
                 Text(notice, color = Color.White, fontSize = 10.sp, modifier = Modifier.padding(10.dp))
             }
-            Row(
-                Modifier.fillMaxWidth().padding(bottom = 4.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("القناة الحالية: $channel • $code", color = Color.White, fontSize = 10.sp, modifier = Modifier.weight(1f))
-                TextButton(onClick = onChannels) {
-                    Text("تغيير القناة", color = Color(0xFFBDE7FF), fontSize = 11.sp)
-                }
-            }
+            Text("القناة الافتراضية: $channel", color = Color.White, fontSize = 10.sp, modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp))
         }
     }
 }
@@ -782,20 +754,19 @@ private fun FrequencyTile(code: String, channel: String, modifier: Modifier) {
 @Composable
 private fun BottomBar(current: WadehPage, onSelect: (WadehPage) -> Unit) {
     NavigationBar(containerColor = Color(0xFF001746), contentColor = Color.White) {
-        val tabs = listOf(
-            Triple(WadehPage.Home, "الرئيسية", Icons.Default.Home),
-            Triple(WadehPage.Channels, "القنوات", Icons.Default.List),
-            Triple(WadehPage.Conversation, "المحادثة", Icons.Default.Chat),
-            Triple(WadehPage.Statistics, "الإحصائيات", Icons.Default.BarChart),
-            Triple(WadehPage.Settings, "الإعدادات", Icons.Default.Settings)
-        )
-        tabs.forEach { (target, label, icon) ->
-            NavigationBarItem(selected = current == target, onClick = { onSelect(target) }, icon = { Icon(icon, null) }, label = { Text(label, fontSize = 9.sp) },
-                colors = NavigationBarItemDefaults.colors(selectedIconColor = Color.White, selectedTextColor = Color.White, indicatorColor = Color(0xFF0874E8), unselectedIconColor = Color(0xFF9CCEFF), unselectedTextColor = Color(0xFF9CCEFF)))
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            val tabs = listOf(
+                Triple(WadehPage.Settings, "الإعدادات", Icons.Default.Settings),
+                Triple(WadehPage.Home, "الرئيسية", Icons.Default.Home),
+                Triple(WadehPage.Conversation, "الدردشة", Icons.Default.Chat)
+            )
+            tabs.forEach { (target, label, icon) ->
+                NavigationBarItem(selected = current == target, onClick = { onSelect(target) }, icon = { Icon(icon, null) }, label = { Text(label, fontSize = 9.sp) },
+                    colors = NavigationBarItemDefaults.colors(selectedIconColor = Color.White, selectedTextColor = Color.White, indicatorColor = Color(0xFF0874E8), unselectedIconColor = Color(0xFF9CCEFF), unselectedTextColor = Color(0xFF9CCEFF)))
+            }
         }
     }
 }
-
 @Composable
 private fun ScreenShell(title: String, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxSize().background(Night)) {
@@ -990,10 +961,10 @@ private fun ThemePicker(selectedTheme: Int, onTheme: (Int) -> Unit) {
 }
 
 @Composable
-private fun SettingsScreen(notifications: Boolean, speaker: Boolean, pttSounds: Boolean, vibration: Boolean, selectedTheme: Int, onTheme: (Int) -> Unit, onBack: () -> Unit, onNotifications: (Boolean) -> Unit, onSpeaker: (Boolean) -> Unit, onPttSounds: (Boolean) -> Unit, onVibration: (Boolean) -> Unit, onAudio: () -> Unit, onHelp: () -> Unit, onAbout: () -> Unit, onPermissions: () -> Unit) {
+private fun SettingsScreen(notifications: Boolean, speaker: Boolean, pttSounds: Boolean, vibration: Boolean, onBack: () -> Unit, onNotifications: (Boolean) -> Unit, onSpeaker: (Boolean) -> Unit, onPttSounds: (Boolean) -> Unit, onVibration: (Boolean) -> Unit, onAudio: () -> Unit, onHelp: () -> Unit, onAbout: () -> Unit, onPermissions: () -> Unit) {
     ScreenShell("الإعدادات", onBack) {
         Spacer(Modifier.height(12.dp))
-        ThemePicker(selectedTheme, onTheme)
+        SettingInfoRow("المظهر", "الثيم الأزرق الليلي المعتمد", Icons.Default.Palette)
         SettingSwitch("الإشعارات", "تفضيل التنبيهات — يتطلب تفعيل خدمة الإشعارات", Icons.Default.Notifications, notifications, onNotifications)
         SettingSwitch("مكبر الصوت", "تفضيل تشغيل الصوت عبر مكبر الجهاز", Icons.Default.VolumeUp, speaker, onSpeaker)
         SettingSwitch("نغمات بداية ونهاية النداء", "تشغيل النغمتين المرفقتين دون إنترنت", Icons.Default.NotificationsActive, pttSounds, onPttSounds)
@@ -1103,7 +1074,7 @@ private fun ActionRow(title: String, subtitle: String, icon: androidx.compose.ui
 private fun HelpScreen(onBack: () -> Unit) {
     ScreenShell("المساعدة", onBack) {
         Spacer(Modifier.height(12.dp))
-        listOf("اختر قناة عامة أو إنسانية للانضمام إليها.", "القنوات الخاصة لا يدخلها أحد إلا بدعوة من مالكها أو المشرف.", "اضغط زر النداء للتحدث، ثم أنهِ النداء عند الانتهاء.", "ستظهر حالة الاتصال وعدد المتواجدين الحقيقيين عند ربط الخادم.").forEachIndexed { i, item ->
+        listOf("يدخل جميع المستخدمين إلى القناة الافتراضية تلقائياً.", "اضغط باستمرار على زر النداء للتحدث وارفع إصبعك لإنهاء الإرسال.", "يمكنك استخدام زر التحدث داخل الدردشة دون مغادرتها.", "عند انقطاع الشبكة يحاول التطبيق استعادة الاتصال تلقائياً.").forEachIndexed { i, item ->
             Card(Modifier.fillMaxWidth().padding(bottom = 9.dp), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(12.dp)) {
                 Row(Modifier.padding(14.dp), verticalAlignment = Alignment.Top) {
                     Text("${i + 1}.", color = Mint, fontWeight = FontWeight.Black)
@@ -1244,7 +1215,7 @@ private fun ConversationScreen(token: String, channelCode: String, accountCode: 
                                     .padding(horizontal = 11.dp, vertical = 8.dp)
                             ) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text("رقم ${item.senderCode}", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    Text(item.displayName.ifBlank { "معرّف ${item.senderCode}" }, color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                     Text(item.createdAt.take(16).replace("T", " "), color = Muted, fontSize = 9.sp)
                                 }
                                 Text(item.body, color = Color.White, fontSize = 14.sp)
@@ -1343,8 +1314,8 @@ private fun AboutScreen(onBack: () -> Unit) {
                 Spacer(Modifier.height(16.dp))
                 Divider(color = Color(0xFF2C5F9C))
                 Spacer(Modifier.height(12.dp))
-                Text("إصدار تجريبي 0.1.0", color = Color(0xFFB9DFFF), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                Text("إعداد وتصميم: طارق البحراني", color = Muted, fontSize = 11.sp)
+                Text("الإصدار الأول", color = Color(0xFFB9DFFF), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("إعداد وبرمجة طارق البحراني", color = Muted, fontSize = 11.sp)
             }
         }
         Spacer(Modifier.height(14.dp))
