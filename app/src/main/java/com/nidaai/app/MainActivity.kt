@@ -87,6 +87,7 @@ private fun WadehApp() {
     var speaker by remember { mutableStateOf(true) }
     var channelName by remember { mutableStateOf("") }
     var profileName by remember { mutableStateOf(WadehSession.displayName(context).ifBlank { "اسم المستخدم" }) }
+    var accountCode by remember { mutableStateOf("") }
     var sessionToken by remember { mutableStateOf(WadehSession.token(context)) }
     var signedIn by remember { mutableStateOf(sessionToken.isNotBlank()) }
     var accountBusy by remember { mutableStateOf(false) }
@@ -174,7 +175,9 @@ private fun WadehApp() {
     LaunchedEffect(Unit) {
         if (sessionToken.isNotBlank()) {
             try {
-                profileName = WadehApi.currentUser(sessionToken)
+                val currentAccount = WadehApi.currentUser(sessionToken)
+                profileName = currentAccount.first
+                accountCode = currentAccount.second
                 signedIn = true
                 WadehSession.save(context, sessionToken, profileName)
             } catch (error: Exception) {
@@ -202,6 +205,7 @@ private fun WadehApp() {
                 val result = if (register) WadehApi.register(userCode, name, password, recoveryQuestion, recoveryAnswer) else WadehApi.login(userCode, password)
                 sessionToken = result.first
                 profileName = result.second
+                accountCode = result.third
                 if (result.third.isNotBlank()) notice = "رقم معرف حسابك: ${result.third}"
                 WadehSession.save(context, result.first, result.second)
                 signedIn = true
@@ -249,7 +253,7 @@ private fun WadehApp() {
                 WadehPage.Conversation -> ConversationScreen(onBack = { go(WadehPage.Home) })
                 WadehPage.Statistics -> StatisticsScreen(onBack = { go(WadehPage.Home) })
                 WadehPage.Members -> MembersScreen(selectedChannel, onBack = { go(WadehPage.Home) })
-                WadehPage.Profile -> ProfileScreen(profileName, onBack = { go(WadehPage.Home) }, onEdit = { go(WadehPage.EditProfile) }, onSettings = { go(WadehPage.Settings) }, onLogin = { go(WadehPage.Login) }, signedIn = signedIn, onLogout = {
+                WadehPage.Profile -> ProfileScreen(profileName, accountCode, onBack = { go(WadehPage.Home) }, onEdit = { go(WadehPage.EditProfile) }, onSettings = { go(WadehPage.Settings) }, onLogin = { go(WadehPage.Login) }, signedIn = signedIn, onLogout = {
                     scope.launch {
                         try {
                             voiceClient?.leave()
@@ -265,6 +269,7 @@ private fun WadehApp() {
                             sessionToken = ""
                             signedIn = false
                             profileName = "اسم المستخدم"
+                            accountCode = ""
                         }
                     }
                 }, onActivity = { go(WadehPage.Activity) }, onNotifications = { go(WadehPage.Notifications) })
@@ -710,13 +715,14 @@ private fun MembersScreen(channel: String, onBack: () -> Unit) {
 }
 
 @Composable
-private fun ProfileScreen(name: String, onBack: () -> Unit, onEdit: () -> Unit, onSettings: () -> Unit, onLogin: () -> Unit, signedIn: Boolean, onLogout: () -> Unit, onActivity: () -> Unit, onNotifications: () -> Unit) {
+private fun ProfileScreen(name: String, accountCode: String, onBack: () -> Unit, onEdit: () -> Unit, onSettings: () -> Unit, onLogin: () -> Unit, signedIn: Boolean, onLogout: () -> Unit, onActivity: () -> Unit, onNotifications: () -> Unit) {
     ScreenShell("حسابي", onBack) {
         Spacer(Modifier.height(12.dp))
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Paper), shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(Icons.Default.AccountCircle, null, tint = Blue, modifier = Modifier.size(86.dp))
                 Text(name, color = Ink, fontSize = 21.sp, fontWeight = FontWeight.Black)
+                if (signedIn && accountCode.isNotBlank()) Text("رقم المعرف: $accountCode", color = Color(0xFF0874E8), fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 Text(if (signedIn) "الحساب متصل بالخادم" else "لم يتم تسجيل الدخول", color = Color(0xFF667078), fontSize = 12.sp)
                 Spacer(Modifier.height(14.dp))
                 OutlinedButton(onClick = onLogin, Modifier.fillMaxWidth()) { Text(if (signedIn) "إعادة تسجيل الدخول" else "تسجيل الدخول أو إنشاء حساب") }
