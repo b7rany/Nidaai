@@ -546,7 +546,50 @@ private fun HomeScreen(
                 }
             }
 
-            Spacer(Modifier.height(if (compact) 12.dp else 18.dp))
+            Spacer(Modifier.height(if (compact) 10.dp else 14.dp))
+            val waveTransition = rememberInfiniteTransition(label = "voice-wave")
+            val wavePhase by waveTransition.animateFloat(
+                initialValue = 0f,
+                targetValue = 6.28318f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(if (audioLevel > 80) 300 else 520),
+                    repeatMode = RepeatMode.Restart
+                ),
+                label = "voice-wave-phase"
+            )
+            Card(
+                modifier = Modifier.fillMaxWidth().height(if (compact) 78.dp else 92.dp),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF041A43)),
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(if (active) 2.dp else 1.dp, if (active) Color(0xFFFF3030) else Color(0xFF2466A8))
+            ) {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    Row(
+                        Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 7.dp),
+                        horizontalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        repeat(41) { i ->
+                            val movement = 0.25f + 0.75f * abs(sin(wavePhase + i * 0.38f))
+                            val levelBoost = (audioLevel / 255f).coerceIn(0f, 1f)
+                            val waveHeight = if (active) {
+                                8f + (movement * (0.35f + levelBoost * 0.85f) * (if (compact) 52f else 64f))
+                            } else {
+                                7f + ((i * 13) % 9)
+                            }
+                            Box(
+                                Modifier
+                                    .width(4.dp)
+                                    .height(waveHeight.coerceIn(7f, if (compact) 62f else 72f).dp)
+                                    .clip(CircleShape)
+                                    .background(if (active) Color(0xFFFF3030) else Color(0xFF79BDF4))
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(if (compact) 10.dp else 14.dp))
             Text(if (active) "وضع النداء" else "جاهز للاستجابة", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(if (compact) 8.dp else 12.dp))
 
@@ -584,32 +627,6 @@ private fun HomeScreen(
                 }
             }
 
-            Spacer(Modifier.height(if (compact) 10.dp else 14.dp))
-            val waveTransition = rememberInfiniteTransition(label = "voice-wave")
-            val wavePhase by waveTransition.animateFloat(
-                initialValue = 0f,
-                targetValue = 6.28318f,
-                animationSpec = infiniteRepeatable(
-                    animation = tween(if (audioLevel > 80) 420 else 680),
-                    repeatMode = RepeatMode.Restart
-                ),
-                label = "voice-wave-phase"
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                repeat(23) { i ->
-                    val wave = if (active) {
-                        val movement = 0.35f + 0.65f * abs(sin(wavePhase + i * 0.48f))
-                        movement * (0.45f + audioLevel / 510f)
-                    } else {
-                        0.15f + ((i * 17) % 24) / 50f
-                    }
-                    Box(
-                        Modifier.width(4.dp).height((7f + wave.coerceIn(0.18f, 1f) * 34f).dp)
-                            .clip(CircleShape)
-                            .background(if (active) Color(0xFFFF3030) else Color(0xFF79BDF4))
-                    )
-                }
-            }
             Spacer(Modifier.height(8.dp))
             Text(if (active) "أنت تتحدث الآن — ارفع إصبعك للإيقاف" else "اضغط باستمرار لبدء الإرسال وارفع إصبعك للإنهاء", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
             Text("استدعاء واستجابة عبر قناة واضح", color = Color(0xFFD7E9FF), fontSize = 11.sp)
