@@ -549,9 +549,9 @@ private fun HomeScreen(
         val landscape = maxWidth > maxHeight
         val horizontalPadding = when { maxWidth < 360.dp -> 8.dp; maxWidth > 600.dp -> 28.dp; else -> 14.dp }
         val tileHeight = when { maxHeight < 430.dp -> 64.dp; compact -> 72.dp; else -> 92.dp }
-        val buttonMin = when { maxHeight < 430.dp -> 112.dp; maxHeight < 500.dp -> 132.dp; else -> 150.dp }
-        val buttonMax = if (maxWidth > 600.dp) 260.dp else 248.dp
-        val buttonSize = (maxHeight * if (shortScreen) 0.31f else 0.35f).coerceIn(buttonMin, buttonMax)
+        val buttonMin = when { maxHeight < 430.dp -> 126.dp; maxHeight < 500.dp -> 142.dp; else -> 160.dp }
+        val buttonMax = if (maxWidth > 600.dp) 280.dp else 264.dp
+        val buttonSize = (maxHeight * if (shortScreen) 0.36f else 0.40f).coerceIn(buttonMin, buttonMax)
         val titleSize = if (narrowScreen) 10.sp else 12.sp
         val sectionGap = if (shortScreen || landscape) 6.dp else 11.dp
 
@@ -590,7 +590,7 @@ private fun HomeScreen(
                 modifier = Modifier.fillMaxWidth().padding(top = 3.dp, bottom = if (compact) 8.dp else 12.dp)
             )
 
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Card(
                         Modifier.weight(1f).height(tileHeight),
@@ -619,9 +619,9 @@ private fun HomeScreen(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center
                         ) {
-                            Icon(if (active) Icons.Default.Mic else Icons.Default.VolumeUp, contentDescription = null, tint = if (active) Mint else Color.White, modifier = Modifier.size(if (compact) 22.dp else 25.dp))
-                            Text(if (speakerCode.isNotBlank()) speakerCode else if (voiceConnected) "استماع" else "غير متصل", color = Color.White, fontSize = if (compact) 15.sp else 17.sp, fontWeight = FontWeight.Black, maxLines = 1)
-                            Text(if (speakerCode.isNotBlank()) "معرّف المتحدث" else "حالة الاستماع", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            Icon(if (active) Icons.Default.Mic else Icons.Default.Headphones, contentDescription = null, tint = if (active) Mint else Color.White, modifier = Modifier.size(if (compact) 22.dp else 25.dp))
+                            Text(if (voiceConnected) "استماع" else "غير متصل", color = Color.White, fontSize = if (compact) 15.sp else 17.sp, fontWeight = FontWeight.Black, maxLines = 1)
+                            Text("حالة الاستماع", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                             Spacer(Modifier.height(3.dp))
                             Text("القناة العامة", color = Color(0xFF42E69B), fontSize = if (compact) 12.sp else 14.sp, fontWeight = FontWeight.Black, maxLines = 1)
                         }
@@ -637,18 +637,21 @@ private fun HomeScreen(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center
                         ) {
-                            val signalBars = when (networkQuality) { "ممتازة" -> 5; "جيدة" -> 4; "متوسطة" -> 3; "ضعيفة" -> 2; "منقطعة" -> 0; else -> 0 }
-                            val signalColor = when { signalBars >= 4 -> Color(0xFF42E69B); signalBars == 3 -> Color(0xFFFFD166); signalBars in 1..2 -> Color(0xFFFF8A65); else -> Color(0xFF8095AE) }
-                            Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.Bottom) {
-                                repeat(5) { i ->
-                                    Box(
-                                        Modifier.width(6.dp).height((10 + i * 6).dp)
-                                            .clip(RoundedCornerShape(2.dp)).background(if (i < signalBars) signalColor else Color(0xFF29496D))
-                                    )
+                            if (speakerCode.isNotBlank()) {
+                                Icon(Icons.Default.RecordVoiceOver, contentDescription = null, tint = Color(0xFF42E69B), modifier = Modifier.size(if (compact) 24.dp else 28.dp))
+                                Text(speakerCode, color = Color(0xFF42E69B), fontSize = if (compact) 17.sp else 20.sp, fontWeight = FontWeight.Black, maxLines = 1)
+                                Text("معرّف المنادي", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            } else {
+                                val signalBars = when (networkQuality) { "ممتازة" -> 5; "جيدة" -> 4; "متوسطة" -> 3; "ضعيفة" -> 2; "منقطعة" -> 0; else -> 0 }
+                                val signalColor = when { signalBars >= 4 -> Color(0xFF42E69B); signalBars == 3 -> Color(0xFFFFD166); signalBars in 1..2 -> Color(0xFFFF8A65); else -> Color(0xFF8095AE) }
+                                Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.Bottom) {
+                                    repeat(5) { i ->
+                                        Box(Modifier.width(6.dp).height((10 + i * 6).dp).clip(RoundedCornerShape(2.dp)).background(if (i < signalBars) signalColor else Color(0xFF29496D)))
+                                    }
                                 }
+                                Text(if (voiceConnected) networkQuality else "—", color = Mint, fontSize = if (compact) 15.sp else 17.sp, fontWeight = FontWeight.Black, maxLines = 1)
+                                Text("قوة الشبكة", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                             }
-                            Text(if (voiceConnected) networkQuality else "—", color = Mint, fontSize = if (compact) 15.sp else 17.sp, fontWeight = FontWeight.Black, maxLines = 1)
-                            Text("قوة الشبكة", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                         }
                     }
                 }
@@ -666,7 +669,7 @@ private fun HomeScreen(
                 label = "voice-wave-phase"
             )
             Card(
-                modifier = Modifier.fillMaxWidth().height(if (compact) 100.dp else 116.dp),
+                modifier = Modifier.fillMaxWidth().height(if (compact) 112.dp else 132.dp),
                 colors = CardDefaults.cardColors(containerColor = Color(0xFF041A43)),
                 shape = RoundedCornerShape(16.dp),
                 border = BorderStroke(if (active) 2.dp else 1.dp, if (active) Color(0xFFFF3030) else Color(0xFF2466A8))
@@ -698,7 +701,7 @@ private fun HomeScreen(
             }
 
             Spacer(Modifier.height(if (compact) 10.dp else 14.dp))
-            Text(if (active) "وضع النداء" else "جاهز للاستجابة", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text(if (active) "حالة الاتصال: جارٍ النداء" else "حالة الاتصال: جاهز للنداء", color = if (active) Color(0xFFFF6B6B) else Color(0xFF42E69B), fontSize = if (compact) 14.sp else 16.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(if (shortScreen) 4.dp else if (compact) 7.dp else 10.dp))
 
             Box(
