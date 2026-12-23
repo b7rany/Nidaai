@@ -20,11 +20,14 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 
 object WadehAppState {
     @Volatile var foreground: Boolean = false
     @Volatile var inRoom: Boolean = false
-    @Volatile var openRoomRequested: Boolean = false
+    var openRoomRequested by mutableStateOf(false)
 }
 
 object WadehFirebase {
