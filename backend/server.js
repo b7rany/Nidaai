@@ -162,7 +162,7 @@ async function ensureDefaultChannelMembership(client, userId) {
     `INSERT INTO channel_members (channel_id, user_id, role)
        SELECT id, $1, 'member'
          FROM channels
-        WHERE code = '101' AND is_active = TRUE AND visibility = 'public'
+        WHERE code = '1' AND is_active = TRUE AND visibility = 'public'
        ON CONFLICT (channel_id, user_id) DO NOTHING`,
     [userId]
   );
@@ -270,7 +270,7 @@ async function handle(req, res) {
 
     const body = await readJson(req);
     const code = String(body?.channel_code || "").trim();
-    if (code !== "101") {
+    if (code !== "1") {
       return send(res, 400, { error: "يستخدم واضح قناة افتراضية واحدة فقط." });
     }
 
@@ -314,7 +314,7 @@ async function handle(req, res) {
   if (req.method === "GET" && url.pathname === "/api/v1/channels") {
     try {
       const result = await pool.query(
-        "SELECT code, name, kind FROM channels WHERE code = '101' AND is_active = TRUE AND visibility = 'public'"
+        "SELECT code, name, kind FROM channels WHERE code = '1' AND is_active = TRUE AND visibility = 'public'"
       );
       return send(res, 200, { channels: result.rows });
     } catch {
@@ -346,18 +346,18 @@ async function handle(req, res) {
     return send(res, 200, { status: "registered" });
   }
 
-  // A room alert is sent to every other member of the public room (101).
+  // A room alert is sent to every other member of the public room (1).
   // The Android client vibrates in-room when foregrounded, otherwise it posts a notification.
   if (req.method === "POST" && url.pathname === "/api/v1/room/alert") {
     const user = await currentUser(req);
     if (!user) return send(res, 401, { error: "يلزم تسجيل الدخول." });
     const body = await readJson(req);
     const channelCode = String(body?.channel_code || "").trim();
-    if (channelCode !== "101") return send(res, 400, { error: "التنبيه متاح للغرفة العامة فقط." });
+    if (channelCode !== "1") return send(res, 400, { error: "التنبيه متاح للغرفة العامة فقط." });
     const membership = await pool.query(
       `SELECT c.id FROM channels c
          JOIN channel_members m ON m.channel_id = c.id
-        WHERE c.code = '101' AND c.is_active = TRUE AND c.visibility = 'public'
+        WHERE c.code = '1' AND c.is_active = TRUE AND c.visibility = 'public'
           AND m.user_id = $1`,
       [user.id]
     );
@@ -390,7 +390,7 @@ async function handle(req, res) {
       body: "هناك شخص بانتظارك في الغرفة",
       sender_name: String(user.display_name || "أحد الأعضاء").slice(0, 60),
       sender_code: String(user.user_code || ""),
-      channel_code: "101"
+      channel_code: "1"
     };
     const outcomes = await Promise.all(
       recipients.rows.map(async row => {
@@ -415,7 +415,7 @@ async function handle(req, res) {
     if (!user) return send(res, 401, { error: "يلزم تسجيل الدخول." });
     const messageBody = req.method === "POST" ? await readJson(req) : null;
     const channelCode = String(req.method === "GET" ? url.searchParams.get("channel") || "" : messageBody?.channel_code || "").trim();
-    if (channelCode !== "101") return send(res, 400, { error: "يستخدم واضح قناة افتراضية واحدة فقط." });
+    if (channelCode !== "1") return send(res, 400, { error: "يستخدم واضح قناة افتراضية واحدة فقط." });
     const membership = await pool.query(
       `SELECT c.id FROM channels c JOIN channel_members m ON m.channel_id = c.id
         WHERE c.code = $1 AND c.is_active = TRUE AND m.user_id = $2`,
@@ -528,9 +528,58 @@ const server = http.createServer((req, res) => {
   });
 });
 
+async function migratePublicChannelToOne() {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const oldRoom = await client.query("SELECT id FROM channels WHERE code = '101' FOR UPDATE");
+    const roomOne = await client.query("SELECT id, kind, visibility FROM channels WHERE code = '1' FOR UPDATE");
+
+    if (roomOne.rowCount && (roomOne.rows[0].kind !== "general" || roomOne.rows[0].visibility !== "public")) {
+      throw new Error("Channel code 1 is already assigned to a non-public channel; refusing to overwrite it.");
+    }
+
+    if (oldRoom.rowCount && roomOne.rowCount) {
+      const oldId = oldRoom.rows[0].id;
+      const newId = roomOne.rows[0].id;
+      await client.query(
+        `INSERT INTO channel_members (channel_id, user_id, role, joined_at)
+         SELECT $1, user_id, role, joined_at FROM channel_members WHERE channel_id = $2
+         ON CONFLICT (channel_id, user_id) DO NOTHING`,
+        [newId, oldId]
+      );
+      await client.query("UPDATE channel_messages SET channel_id = $1 WHERE channel_id = $2", [newId, oldId]);
+      await client.query("UPDATE channel_invitations SET channel_id = $1 WHERE channel_id = $2", [newId, oldId]);
+      await client.query("DELETE FROM channels WHERE id = $1", [oldId]);
+    } else if (oldRoom.rowCount) {
+      // Rename the existing row so all memberships, messages and invitations remain intact.
+      await client.query(
+        "UPDATE channels SET code = '1', name = 'القناة العامة', kind = 'general', visibility = 'public', is_active = TRUE, updated_at = NOW() WHERE id = $1",
+        [oldRoom.rows[0].id]
+      );
+    } else if (roomOne.rowCount) {
+      await client.query(
+        "UPDATE channels SET name = 'القناة العامة', is_active = TRUE, updated_at = NOW() WHERE id = $1",
+        [roomOne.rows[0].id]
+      );
+    } else {
+      await client.query(
+        "INSERT INTO channels (code, name, kind, visibility) VALUES ('1', 'القناة العامة', 'general', 'public')"
+      );
+    }
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
 async function start() {
   await pool.query(schema);
-  await pool.query("INSERT INTO channels (code, name, kind, visibility) VALUES ($1, $2, $3, $4) ON CONFLICT (code) DO NOTHING", ["101", "القناة العامة", "general", "public"]);
+  await migratePublicChannelToOne();
+
   server.listen(PORT, "0.0.0.0", () => {
     console.log(`Wadeh API listening on port ${PORT}`);
   });
