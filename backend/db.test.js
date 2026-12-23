@@ -44,6 +44,20 @@ test("PostgreSQL schema is valid, repeatable, and enforces E.164 phone numbers",
       );
       assert.equal(duplicateMembership.rowCount, 0, "default channel membership is idempotent");
 
+      const pushToken = "fcm-test-device-token-000000000000000000";
+      const registeredToken = await client.query(
+        "INSERT INTO device_push_tokens (token, user_id, platform) VALUES ($1, $2, 'android') RETURNING user_id",
+        [pushToken, valid.rows[0].id]
+      );
+      assert.equal(registeredToken.rows[0].user_id, valid.rows[0].id);
+      const refreshedToken = await client.query(
+        `INSERT INTO device_push_tokens (token, user_id, platform) VALUES ($1, $2, 'android')
+         ON CONFLICT (token) DO UPDATE SET user_id = EXCLUDED.user_id, updated_at = NOW()
+         RETURNING user_id`,
+        [pushToken, valid.rows[0].id]
+      );
+      assert.equal(refreshedToken.rows[0].user_id, valid.rows[0].id, "device tokens can be refreshed safely");
+
       await assert.rejects(
         client.query(
           "INSERT INTO users (phone_e164, display_name, password_hash) VALUES ($1, $2, $3)",
