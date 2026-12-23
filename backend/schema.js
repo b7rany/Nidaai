@@ -110,8 +110,11 @@ CREATE TABLE IF NOT EXISTS user_sessions (
   revoked_at TIMESTAMPTZ,
   guest_code CHAR(2)
     CHECK (guest_code IS NULL OR guest_code ~ '^[1-9][0-9]$'),
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  last_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE user_sessions ADD COLUMN IF NOT EXISTS last_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
 
 ALTER TABLE user_sessions ADD COLUMN IF NOT EXISTS guest_code CHAR(2);
 ALTER TABLE user_sessions DROP CONSTRAINT IF EXISTS user_sessions_guest_code_check;
