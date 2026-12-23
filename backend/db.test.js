@@ -21,13 +21,13 @@ test("PostgreSQL schema is valid, repeatable, and enforces E.164 phone numbers",
       assert.ok(valid.rows[0].id);
 
       await client.query(
-        "INSERT INTO channels (code, name, kind, visibility) VALUES ('101', 'القناة العامة', 'general', 'public') ON CONFLICT (code) DO NOTHING"
+        "INSERT INTO channels (code, name, kind, visibility) VALUES ('1', 'القناة العامة', 'general', 'public') ON CONFLICT (code) DO NOTHING"
       );
       const membership = await client.query(
         `INSERT INTO channel_members (channel_id, user_id, role)
            SELECT id, $1, 'member'
              FROM channels
-            WHERE code = '101' AND is_active = TRUE AND visibility = 'public'
+            WHERE code = '1' AND is_active = TRUE AND visibility = 'public'
            ON CONFLICT (channel_id, user_id) DO NOTHING
            RETURNING user_id`,
         [valid.rows[0].id]
@@ -37,7 +37,7 @@ test("PostgreSQL schema is valid, repeatable, and enforces E.164 phone numbers",
         `INSERT INTO channel_members (channel_id, user_id, role)
            SELECT id, $1, 'member'
              FROM channels
-            WHERE code = '101' AND is_active = TRUE AND visibility = 'public'
+            WHERE code = '1' AND is_active = TRUE AND visibility = 'public'
            ON CONFLICT (channel_id, user_id) DO NOTHING
            RETURNING user_id`,
         [valid.rows[0].id]
