@@ -27,6 +27,7 @@ ALTER TABLE users ADD CONSTRAINT users_user_code_check
 ALTER TABLE users ADD COLUMN IF NOT EXISTS recovery_question VARCHAR(120);
 ALTER TABLE users ADD COLUMN IF NOT EXISTS recovery_answer_hash TEXT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS terms_accepted_at TIMESTAMPTZ;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS last_room_alert_at TIMESTAMPTZ;
 
 -- Assign available three-digit IDs to legacy accounts without changing credentials.
 WITH unassigned AS (
@@ -138,4 +139,15 @@ CREATE TABLE IF NOT EXISTS channel_messages (
 );
 CREATE INDEX IF NOT EXISTS channel_messages_channel_id_idx
   ON channel_messages (channel_id, id DESC);
+
+-- Device tokens are attached to authenticated accounts; deleting an account cascades safely.
+CREATE TABLE IF NOT EXISTS device_push_tokens (
+  token TEXT PRIMARY KEY CHECK (char_length(token) BETWEEN 20 AND 4096),
+  user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  platform VARCHAR(16) NOT NULL DEFAULT 'android' CHECK (platform IN ('android')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS device_push_tokens_user_idx
+  ON device_push_tokens (user_id);
 `;
