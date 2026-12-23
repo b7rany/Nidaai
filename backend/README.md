@@ -7,8 +7,8 @@ Node.js/PostgreSQL backend for the Wadeh Android app.
 - User registration and login with E.164 phone numbers and scrypt password hashes.
 - 30-day bearer sessions stored as SHA-256 hashes.
 - Public channel discovery and authenticated joining.
-- Default public channel **101** is created at server startup.
-- New and returning users are automatically added to channel 101 during registration/login.
+- Default public channel **1** is created at server startup.
+- New and returning users are automatically added to channel 1 during registration/login.
 - Private channel creation, owner membership, and expiring/use-limited invitations.
 - Authenticated Agora RTC token issuance for active channel members.
 - Health endpoint: `GET /healthz`.
@@ -50,7 +50,7 @@ For Android builds, add these four GitHub Actions repository secrets so each ins
 
 Get the Android values from Firebase Console → Project settings → Your apps → Android app (`com.nidaai.app`). The service-account private key belongs only on Render and must never be included in Android or GitHub build secrets.
 
-After configuration, each signed-in Android device registers its FCM token. The room alert button sends a data-only high-priority push to other members of public channel 101, excluding the sender. When the recipient app is foregrounded and connected to the room it vibrates; otherwise Android shows “هناك شخص بانتظارك في الغرفة”. Tapping the notification opens the public conversation. Sending is limited to one alert per user every 10 seconds.
+After configuration, each signed-in Android device registers its FCM token. The room alert button sends a data-only high-priority push to other members of public channel 1, excluding the sender. When the recipient app is foregrounded and connected to the room it vibrates; otherwise Android shows “هناك شخص بانتظارك في الغرفة”. Tapping the notification opens the public conversation. Sending is limited to one alert per user every 10 seconds.
 
 FCM is not active until both the Render service variables and Android build secrets are configured. Users must install a build containing the Firebase settings and sign in once to register their device.
 
@@ -73,7 +73,7 @@ The RTC token endpoint requires a valid bearer session, an active channel member
 
 ## Push-to-talk flow
 
-1. Sign in or create an account. The backend adds the account to public channel 101.
+1. Sign in or create an account. The backend adds the account to public channel 1.
 2. Press the call button. The app requests microphone permission if needed, obtains an RTC token, and joins the Agora channel with its microphone muted.
 3. After the connection is established, press the call button again to transmit. Press again to mute while continuing to listen.
 4. Select another channel to leave the current RTC session.
