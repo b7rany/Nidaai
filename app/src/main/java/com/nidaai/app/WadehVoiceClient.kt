@@ -42,11 +42,11 @@ class WadehVoiceClient(
                 .firstOrNull { it.type == wantedType }
             if (target != null) {
                 audioManager.setCommunicationDevice(target)
-            } else if (speakerEnabled) {
+            } else {
                 // Fallback for devices whose communication-device list is incomplete.
                 audioManager.clearCommunicationDevice()
                 @Suppress("DEPRECATION")
-                audioManager.isSpeakerphoneOn = true
+                audioManager.isSpeakerphoneOn = speakerEnabled
             }
         } else {
             @Suppress("DEPRECATION")
