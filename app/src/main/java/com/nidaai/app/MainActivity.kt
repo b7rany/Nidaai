@@ -126,6 +126,14 @@ private fun WadehApp() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val settingsPrefs = remember { context.getSharedPreferences("wadeh_settings", android.content.Context.MODE_PRIVATE) }
+    val installedVersionCode = BuildConfig.VERSION_CODE
+    var showReleaseNotes by remember {
+        mutableStateOf(settingsPrefs.getInt("last_seen_version_code", 0) < installedVersionCode)
+    }
+    val dismissReleaseNotes: () -> Unit = {
+        settingsPrefs.edit().putInt("last_seen_version_code", installedVersionCode).apply()
+        showReleaseNotes = false
+    }
     LaunchedEffect(Unit) { activeWadehTheme = settingsPrefs.getInt("appearance_theme", 2).coerceIn(1, 2) }
     var pttSoundsEnabled by remember { mutableStateOf(settingsPrefs.getBoolean("ptt_sounds", true)) }
     var vibrationEnabled by remember { mutableStateOf(settingsPrefs.getBoolean("ptt_vibration", false)) }
@@ -505,6 +513,48 @@ private fun WadehApp() {
                 BottomBar(page, onSelect = go)
             }
         }
+    }
+    if (showReleaseNotes) {
+        AlertDialog(
+            onDismissRequest = dismissReleaseNotes,
+            title = {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Default.Campaign, contentDescription = null, tint = Mint, modifier = Modifier.size(42.dp))
+                    Spacer(Modifier.height(8.dp))
+                    Text("مرحباً بك في واضح", color = Color.White, fontWeight = FontWeight.Black)
+                    Text("الإصدار ${BuildConfig.VERSION_NAME}", color = Mint, fontSize = 12.sp)
+                }
+            },
+            text = {
+                Column(Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                    Text("يسعدنا انضمامك! إليك أبرز مزايا التطبيق والتحسينات:", color = Color.White, fontSize = 13.sp)
+                    Spacer(Modifier.height(12.dp))
+                    listOf(
+                        "النداء الصوتي الفوري عبر القنوات.",
+                        "محادثات نصية للتواصل مع أعضاء القناة.",
+                        "حساب شخصي ومعرّف خاص بالمستخدم.",
+                        "إعدادات للتحكم بالصوت وتجربة الاستخدام.",
+                        "تحسينات مستمرة للاستقرار وسهولة الاستخدام."
+                    ).forEach { item ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.Top) {
+                            Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Mint, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(9.dp))
+                            Text(item, color = Color.White, fontSize = 13.sp)
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text("ستظهر هذه الرسالة تلقائياً عند تثبيت التطبيق أو عند توفر إصدار أحدث.", color = Muted, fontSize = 11.sp)
+                }
+            },
+            confirmButton = {
+                Button(onClick = dismissReleaseNotes, colors = ButtonDefaults.buttonColors(containerColor = Blue)) {
+                    Text("ابدأ الاستخدام")
+                }
+            },
+            containerColor = Panel2,
+            titleContentColor = Color.White,
+            textContentColor = Color.White
+        )
     }
 }
 
