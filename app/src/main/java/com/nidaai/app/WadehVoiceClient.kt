@@ -1,6 +1,9 @@
 package com.nidaai.app
 
 import android.content.Context
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import io.agora.rtc2.ChannelMediaOptions
@@ -19,9 +22,37 @@ class WadehVoiceClient(
 ) {
     private val appContext = context.applicationContext
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val audioManager = appContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private var engine: RtcEngine? = null
     private var joined = false
     private var localUid = 0
+    @Volatile private var speakerEnabled = true
+
+    private fun applySpeakerRoute() {
+        // Keep Android in communication mode and explicitly select the physical output.
+        audioManager.mode = AudioManager.MODE_IN_COMMUNICATION
+        engine?.setEnableSpeakerphone(speakerEnabled)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val wantedType = if (speakerEnabled) {
+                AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
+            } else {
+                AudioDeviceInfo.TYPE_BUILTIN_EARPIECE
+            }
+            val target = audioManager.availableCommunicationDevices
+                .firstOrNull { it.type == wantedType }
+            if (target != null) {
+                audioManager.setCommunicationDevice(target)
+            } else {
+                // Fallback for devices whose communication-device list is incomplete.
+                audioManager.clearCommunicationDevice()
+                @Suppress("DEPRECATION")
+                audioManager.isSpeakerphoneOn = speakerEnabled
+            }
+        } else {
+            @Suppress("DEPRECATION")
+            run { audioManager.isSpeakerphoneOn = speakerEnabled }
+        }
+    }
 
     private fun report(value: String) {
         mainHandler.post { onState(value) }
@@ -30,6 +61,8 @@ class WadehVoiceClient(
     private val eventHandler = object : IRtcEngineEventHandler() {
         override fun onJoinChannelSuccess(channel: String?, uid: Int, elapsed: Int) {
             joined = true
+            // Re-apply after Agora finishes joining; the initial routing call can be too early.
+            applySpeakerRoute()
             report("connected")
         }
 
@@ -70,6 +103,8 @@ class WadehVoiceClient(
 
         override fun onConnectionStateChanged(state: Int, reason: Int) {
             if (state == Constants.CONNECTION_STATE_CONNECTED) {
+                // Also restore the selected route after an automatic reconnect.
+                applySpeakerRoute()
                 report("connected")
             } else if (state == Constants.CONNECTION_STATE_DISCONNECTED) {
                 report("disconnected")
@@ -90,6 +125,7 @@ class WadehVoiceClient(
         ) return -1
 
         localUid = credentials.uid
+        this.speakerEnabled = speakerEnabled
         val rtc = engine ?: run {
             val config = RtcEngineConfig().apply {
                 mContext = appContext
@@ -102,7 +138,7 @@ class WadehVoiceClient(
         rtc.setChannelProfile(Constants.CHANNEL_PROFILE_COMMUNICATION)
         rtc.enableAudio()
         rtc.enableAudioVolumeIndication(100, 3, true)
-        rtc.setEnableSpeakerphone(speakerEnabled)
+        applySpeakerRoute()
         // Lift the remote playback gain above the default while keeping capture gain conservative.
         rtc.adjustPlaybackSignalVolume(200)
         rtc.adjustRecordingSignalVolume(150)
@@ -133,7 +169,9 @@ class WadehVoiceClient(
 
     @Synchronized
     fun setSpeakerEnabled(enabled: Boolean): Int {
-        return engine?.setEnableSpeakerphone(enabled) ?: -1
+        speakerEnabled = enabled
+        applySpeakerRoute()
+        return 0
     }
 
     @Synchronized
@@ -159,6 +197,12 @@ class WadehVoiceClient(
         val rtc = engine ?: return
         joined = false
         rtc.leaveChannel()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            audioManager.clearCommunicationDevice()
+        }
+        @Suppress("DEPRECATION")
+        run { audioManager.isSpeakerphoneOn = false }
+        audioManager.mode = AudioManager.MODE_NORMAL
         RtcEngine.destroy()
         engine = null
         report("disconnected")
