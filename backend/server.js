@@ -4,7 +4,7 @@ const { promisify } = require("node:util");
 const scrypt = promisify(crypto.scrypt);
 const { Pool } = require("pg");
 const { GoogleAuth } = require("google-auth-library");
-const { validateChannel, validateChannelUpdate } = require("./lib");
+const { validateChannel, validateChannelUpdate, canonicalPublicRoomCode } = require("./lib");
 const { RtcTokenBuilder, RtcRole } = require("agora-token");
 const handleMembershipRoute = require("./memberships");
 
@@ -269,7 +269,7 @@ async function handle(req, res) {
     }
 
     const body = await readJson(req);
-    const code = String(body?.channel_code || "").trim();
+    const code = canonicalPublicRoomCode(body?.channel_code);
     if (code !== "1") {
       return send(res, 400, { error: "يستخدم واضح قناة افتراضية واحدة فقط." });
     }
@@ -352,7 +352,7 @@ async function handle(req, res) {
     const user = await currentUser(req);
     if (!user) return send(res, 401, { error: "يلزم تسجيل الدخول." });
     const body = await readJson(req);
-    const channelCode = String(body?.channel_code || "").trim();
+    const channelCode = canonicalPublicRoomCode(body?.channel_code);
     if (channelCode !== "1") return send(res, 400, { error: "التنبيه متاح للغرفة العامة فقط." });
     const membership = await pool.query(
       `SELECT c.id FROM channels c
@@ -414,7 +414,7 @@ async function handle(req, res) {
     const user = await currentUser(req);
     if (!user) return send(res, 401, { error: "يلزم تسجيل الدخول." });
     const messageBody = req.method === "POST" ? await readJson(req) : null;
-    const channelCode = String(req.method === "GET" ? url.searchParams.get("channel") || "" : messageBody?.channel_code || "").trim();
+    const channelCode = canonicalPublicRoomCode(req.method === "GET" ? url.searchParams.get("channel") || "" : messageBody?.channel_code || "");
     if (channelCode !== "1") return send(res, 400, { error: "يستخدم واضح قناة افتراضية واحدة فقط." });
     const membership = await pool.query(
       `SELECT c.id FROM channels c JOIN channel_members m ON m.channel_id = c.id
