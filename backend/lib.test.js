@@ -62,3 +62,11 @@ test("accepts a combined name, code, and active-state update", () => {
   assert.equal(result.ok, true);
   assert.deepEqual(result.value, { code: "789", name: "فريق الإنقاذ", is_active: false });
 });
+
+test("maps legacy public room codes 101 and 102 to canonical room 1", () => {
+  const { canonicalPublicRoomCode } = require("./lib");
+  assert.equal(canonicalPublicRoomCode("102"), "1");
+  assert.equal(canonicalPublicRoomCode("101"), "1");
+  assert.equal(canonicalPublicRoomCode("1"), "1");
+  assert.equal(canonicalPublicRoomCode("245"), "245");
+});
