@@ -136,7 +136,7 @@ private fun WadehApp() {
         settingsPrefs.edit().putInt("last_seen_version_code", installedVersionCode).apply()
         showReleaseNotes = false
     }
-    LaunchedEffect(Unit) { activeWadehTheme = settingsPrefs.getInt("appearance_theme", 2).coerceIn(1, 2) }
+    LaunchedEffect(Unit) { activeWadehTheme = settingsPrefs.getInt("appearance_theme", 2).coerceIn(1, 3) }
     var pttSoundsEnabled by remember { mutableStateOf(settingsPrefs.getBoolean("ptt_sounds", true)) }
     var vibrationEnabled by remember { mutableStateOf(settingsPrefs.getBoolean("ptt_vibration", false)) }
     var receiveVolume by remember { mutableIntStateOf(settingsPrefs.getInt("receive_volume", 50)) }
@@ -787,7 +787,7 @@ private fun HomeScreen(
             Spacer(Modifier.height(if (compact) 10.dp else 14.dp))
             Spacer(Modifier.height(if (shortScreen) 2.dp else if (compact) 4.dp else 6.dp))
 
-            Text(if (active) "أنت تتحدث الآن، ارفع إصبعك لإنهاء التحدث" else if (voiceConnected) "انتهى التحدث، أنت الآن في وضع الاستماع" else "بانتظار الاتصال", color = if (active) Color(0xFFFF7777) else Mint, fontSize = if (compact) 12.sp else 14.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp))
+            if (active) Text("أنت تتحدث الآن، ارفع إصبعك لإنهاء التحدث", color = Color(0xFFFF7777), fontSize = if (compact) 12.sp else 14.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp))
             Box(
                 Modifier.size(buttonSize).graphicsLayer { scaleX = if (active) pulse.value else 1f; scaleY = if (active) pulse.value else 1f }.clip(CircleShape)
                     .background(Brush.radialGradient(listOf(Color(0xFF20B9FF), Color(0xFF064BBA), Color(0xFF03143B))))
@@ -1061,7 +1061,7 @@ private fun ThemePicker(selectedTheme: Int, onTheme: (Int) -> Unit) {
                 }
             }
             Spacer(Modifier.height(10.dp))
-            listOf(1 to "الوضع الليلي — أزرق", 2 to "الوضع الليلي — أسود").forEach { (id, label) ->
+            listOf(1 to "الوضع الليلي — أزرق", 2 to "الوضع الليلي — أسود", 3 to "بني فاتح").forEach { (id, label) ->
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
                         .background(if (selectedTheme == id) Color(0xFF0B4C8C) else Color.Transparent)
@@ -1091,7 +1091,7 @@ private fun SettingsScreen(notifications: Boolean, speaker: Boolean, pttSounds: 
         Spacer(Modifier.height(10.dp))
         Text("تصميم وبرمجة", color = Muted, fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
         Text("أبو الدرغام البحراني", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.CenterHorizontally))
-        Text("الإصدار ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", color = Muted, fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
+        Text("الإصدار 1.0.0", color = Muted, fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
         }
     }
 }
@@ -1410,8 +1410,7 @@ private fun ConversationScreen(token: String, channelCode: String, accountCode: 
                 }
             ) { Icon(Icons.Default.Send, "إرسال", tint = if (draft.isNotBlank()) Mint else Muted) }
         }
-        Text("تظهر الرسائل لأعضاء القناة فقط ويتم تحديثها تلقائياً.", color = Muted, fontSize = 10.sp, modifier = Modifier.padding(top = 4.dp))
-    }
+            }
 }
 
 
@@ -1456,7 +1455,7 @@ private fun AboutScreen(onBack: () -> Unit) {
                 Spacer(Modifier.height(16.dp))
                 Divider(color = Color(0xFF2C5F9C))
                 Spacer(Modifier.height(12.dp))
-                Text("الإصدار ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", color = Color(0xFFB9DFFF), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("الإصدار 1.0.0", color = Color(0xFFB9DFFF), fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
         }
         Spacer(Modifier.height(14.dp))
