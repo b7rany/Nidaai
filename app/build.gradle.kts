@@ -15,6 +15,10 @@ android {
         val firebaseSenderId = providers.gradleProperty("WADEH_FIREBASE_SENDER_ID").orElse("").get()
         val firebaseProjectId = providers.gradleProperty("WADEH_FIREBASE_PROJECT_ID").orElse("").get()
         buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
+        buildConfigField("String", "FIREBASE_API_KEY", "\\"$firebaseApiKey\\"")
+        buildConfigField("String", "FIREBASE_APP_ID", "\\"$firebaseAppId\\"")
+        buildConfigField("String", "FIREBASE_SENDER_ID", "\\"$firebaseSenderId\\"")
+        buildConfigField("String", "FIREBASE_PROJECT_ID", "\\"$firebaseProjectId\\"")
         applicationId = "com.nidaai.app"
         minSdk = 23
         targetSdk = 35
