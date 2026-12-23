@@ -22,6 +22,11 @@ class WadehVoiceClient(
     private var engine: RtcEngine? = null
     private var joined = false
     private var localUid = 0
+    @Volatile private var speakerEnabled = true
+
+    private fun applySpeakerRoute() {
+        engine?.setEnableSpeakerphone(speakerEnabled)
+    }
 
     private fun report(value: String) {
         mainHandler.post { onState(value) }
@@ -30,6 +35,8 @@ class WadehVoiceClient(
     private val eventHandler = object : IRtcEngineEventHandler() {
         override fun onJoinChannelSuccess(channel: String?, uid: Int, elapsed: Int) {
             joined = true
+            // Re-apply after Agora finishes joining; the initial routing call can be too early.
+            applySpeakerRoute()
             report("connected")
         }
 
@@ -70,6 +77,8 @@ class WadehVoiceClient(
 
         override fun onConnectionStateChanged(state: Int, reason: Int) {
             if (state == Constants.CONNECTION_STATE_CONNECTED) {
+                // Also restore the selected route after an automatic reconnect.
+                applySpeakerRoute()
                 report("connected")
             } else if (state == Constants.CONNECTION_STATE_DISCONNECTED) {
                 report("disconnected")
@@ -90,6 +99,7 @@ class WadehVoiceClient(
         ) return -1
 
         localUid = credentials.uid
+        this.speakerEnabled = speakerEnabled
         val rtc = engine ?: run {
             val config = RtcEngineConfig().apply {
                 mContext = appContext
@@ -133,6 +143,7 @@ class WadehVoiceClient(
 
     @Synchronized
     fun setSpeakerEnabled(enabled: Boolean): Int {
+        speakerEnabled = enabled
         return engine?.setEnableSpeakerphone(enabled) ?: -1
     }
 
