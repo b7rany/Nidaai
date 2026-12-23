@@ -46,6 +46,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -116,7 +117,7 @@ class MainActivity : ComponentActivity() {
             val fontPrefs = remember { getSharedPreferences("wadeh_settings", android.content.Context.MODE_PRIVATE) }
             var fontScale by remember { mutableFloatStateOf(fontPrefs.getFloat("font_scale", 1f).coerceIn(0.85f, 1.30f)) }
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                CompositionLocalProvider(LocalDensity provides LocalDensity.current.copy(fontScale = fontScale)) {
+                CompositionLocalProvider(LocalDensity provides Density(density = LocalDensity.current.density, fontScale = fontScale)) {
                     MaterialTheme(colorScheme = darkColorScheme(
                         primary = Blue, secondary = Mint, background = Night, surface = Panel,
                         onPrimary = Color.White, onSecondary = Color.White, onBackground = Color.White, onSurface = Color.White
