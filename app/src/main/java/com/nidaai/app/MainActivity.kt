@@ -156,7 +156,7 @@ private fun WadehApp() {
     var dataSaverEnabled by remember { mutableStateOf(settingsPrefs.getBoolean("data_saver", false)) }
     var page by remember { mutableStateOf(WadehPage.Home) }
     var selectedChannel by remember { mutableStateOf("القناة العامة") }
-    var selectedCode by remember { mutableStateOf("101") }
+    var selectedCode by remember { mutableStateOf("1") }
     var channelType by remember { mutableStateOf("عامة") }
     var isTransmitting by remember { mutableStateOf(false) }
     var voiceParticipants by remember { mutableIntStateOf(0) }
@@ -194,7 +194,7 @@ private fun WadehApp() {
             notice = "جارٍ تجهيز الاتصال الصوتي..."
             scope.launch {
                 try {
-                    if (selectedCode == "101") {
+                    if (selectedCode == "1") {
                         WadehApi.joinPublicChannel(sessionToken, selectedCode)
                     }
                     val credentials = WadehApi.rtcToken(sessionToken, selectedCode)
@@ -1334,7 +1334,7 @@ private fun ConversationScreen(token: String, channelCode: String, accountCode: 
                 detectTapGestures(onPress = { onPressStart(); tryAwaitRelease(); onPressEnd() })
             }, contentAlignment = Alignment.Center) { Icon(Icons.Default.Mic, "اضغط باستمرار للتحدث", tint = Color.White) }
             IconButton(onClick = { showEmoji = !showEmoji }) { Icon(Icons.Default.EmojiEmotions, "الرموز التعبيرية", tint = Mint) }
-            if (channelCode == "101") {
+            if (channelCode == "1") {
                 IconButton(
                     enabled = !alerting && token.isNotBlank(),
                     onClick = {
