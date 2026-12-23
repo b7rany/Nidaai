@@ -528,54 +528,7 @@ const server = http.createServer((req, res) => {
   });
 });
 
-async function migratePublicChannelToOne() {
-  const client = await pool.connect();
-  try {
-    await client.query("BEGIN");
-    const oldRoom = await client.query("SELECT id FROM channels WHERE code = '101' FOR UPDATE");
-    const roomOne = await client.query("SELECT id, kind, visibility FROM channels WHERE code = '1' FOR UPDATE");
-
-    if (roomOne.rowCount && (roomOne.rows[0].kind !== "general" || roomOne.rows[0].visibility !== "public")) {
-      throw new Error("Channel code 1 is already assigned to a non-public channel; refusing to overwrite it.");
-    }
-
-    if (oldRoom.rowCount && roomOne.rowCount) {
-      const oldId = oldRoom.rows[0].id;
-      const newId = roomOne.rows[0].id;
-      await client.query(
-        `INSERT INTO channel_members (channel_id, user_id, role, joined_at)
-         SELECT $1, user_id, role, joined_at FROM channel_members WHERE channel_id = $2
-         ON CONFLICT (channel_id, user_id) DO NOTHING`,
-        [newId, oldId]
-      );
-      await client.query("UPDATE channel_messages SET channel_id = $1 WHERE channel_id = $2", [newId, oldId]);
-      await client.query("UPDATE channel_invitations SET channel_id = $1 WHERE channel_id = $2", [newId, oldId]);
-      await client.query("DELETE FROM channels WHERE id = $1", [oldId]);
-    } else if (oldRoom.rowCount) {
-      // Rename the existing row so all memberships, messages and invitations remain intact.
-      await client.query(
-        "UPDATE channels SET code = '1', name = 'القناة العامة', kind = 'general', visibility = 'public', is_active = TRUE, updated_at = NOW() WHERE id = $1",
-        [oldRoom.rows[0].id]
-      );
-    } else if (roomOne.rowCount) {
-      await client.query(
-        "UPDATE channels SET name = 'القناة العامة', is_active = TRUE, updated_at = NOW() WHERE id = $1",
-        [roomOne.rows[0].id]
-      );
-    } else {
-      await client.query(
-        "INSERT INTO channels (code, name, kind, visibility) VALUES ('1', 'القناة العامة', 'general', 'public')"
-      );
-    }
-    await client.query("COMMIT");
-  } catch (error) {
-    await client.query("ROLLBACK");
-    throw error;
-  } finally {
-    client.release();
-  }
-}
-
+const migratePublicChannelToOne = require("./public-channel-migration");
 async function start() {
   await pool.query(schema);
   await migratePublicChannelToOne();
