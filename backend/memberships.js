@@ -1,4 +1,5 @@
 const crypto = require("node:crypto");
+const { canonicalPublicRoomCode } = require("./lib");
 
 function hashToken(token) {
   return crypto.createHash("sha256").update(token).digest("hex");
@@ -93,7 +94,7 @@ module.exports = async function handleMembershipRoute({ req, res, url, pool, cur
     }
     const channel = await pool.query(
       "SELECT id, code, name, kind, visibility FROM channels WHERE code = $1 AND is_active = TRUE",
-      [joinMatch[1]]
+      [canonicalPublicRoomCode(joinMatch[1])]
     );
     if (!channel.rowCount) {
       send(res, 404, { error: "القناة غير موجودة أو غير نشطة." });
