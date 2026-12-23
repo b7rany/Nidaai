@@ -371,7 +371,7 @@ private fun WadehApp() {
             val firebaseApp = WadehFirebase.initialize(context)
             if (firebaseApp != null) {
                 runCatching {
-                    FirebaseMessaging.getInstance(firebaseApp).token.addOnCompleteListener { task ->
+                    FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
                         if (task.isSuccessful) {
                             val deviceToken = task.result
                             scope.launch {
@@ -459,7 +459,7 @@ private fun WadehApp() {
                                 runCatching {
                                     val firebaseApp = WadehFirebase.initialize(context)
                                     if (firebaseApp != null) {
-                                        val deviceToken = FirebaseMessaging.getInstance(firebaseApp).token.await()
+                                        val deviceToken = FirebaseMessaging.getInstance().token.await()
                                         WadehApi.unregisterPushToken(sessionToken, deviceToken)
                                     }
                                 }
