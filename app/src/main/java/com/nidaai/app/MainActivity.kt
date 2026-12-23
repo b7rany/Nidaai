@@ -1,6 +1,7 @@
 package com.nidaai.app
 
 import android.os.Bundle
+import android.net.TrafficStats
 import android.media.AudioManager
 import android.media.ToneGenerator
 import android.media.MediaPlayer
@@ -56,6 +57,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlin.math.abs
 import kotlin.math.sin
 
@@ -110,7 +112,7 @@ private fun vibratePtt(context: android.content.Context) {
     }
 }
 
-private enum class WadehPage { Home, Channels, Conversation, OnlineUsers, Statistics, Members, Profile, Settings, AudioSettings, About, CreateChannel, Invite, ChannelDetails, EditProfile, Help, Login, JoinChannel, RedeemInvite, ManageChannel, Activity, Notifications }
+private enum class WadehPage { Home, Channels, Conversation, OnlineUsers, Statistics, Members, Profile, Settings, ThemeSettings, AudioSettings, About, CreateChannel, Invite, ChannelDetails, EditProfile, Help, Login, JoinChannel, RedeemInvite, ManageChannel, Activity, Notifications }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -477,8 +479,8 @@ private fun WadehApp(fontScale: Float, onFontScaleChange: (Float) -> Unit) {
                         }
                     }
                 }, onActivity = { go(WadehPage.Activity) }, onNotifications = { go(WadehPage.Notifications) })
-                WadehPage.Settings -> SettingsScreen(notifications, speaker, pttSoundsEnabled, vibrationEnabled, selectedTheme = activeWadehTheme, onBack = { go(WadehPage.Home) },
-                    onTheme = { activeWadehTheme = it; settingsPrefs.edit().putInt("appearance_theme", it).apply() },
+                WadehPage.Settings -> SettingsScreen(notifications, speaker, pttSoundsEnabled, vibrationEnabled, onBack = { go(WadehPage.Home) },
+                    onThemeScreen = { go(WadehPage.ThemeSettings) },
                     onNotifications = { notifications = it; settingsPrefs.edit().putBoolean("notifications_enabled", it).apply() }, onSpeaker = { speaker = it; settingsPrefs.edit().putBoolean("speaker_enabled", it).apply(); voiceClient?.setSpeakerEnabled(it) },
                     onPttSounds = { pttSoundsEnabled = it; settingsPrefs.edit().putBoolean("ptt_sounds", it).apply() },
                     onVibration = { vibrationEnabled = it; settingsPrefs.edit().putBoolean("ptt_vibration", it).apply() },
@@ -489,6 +491,7 @@ private fun WadehApp(fontScale: Float, onFontScaleChange: (Float) -> Unit) {
                         }
                         context.startActivity(intent)
                     })
+                WadehPage.ThemeSettings -> ThemeSettingsScreen(selectedTheme = activeWadehTheme, onBack = { go(WadehPage.Settings) }, onTheme = { activeWadehTheme = it; settingsPrefs.edit().putInt("appearance_theme", it).apply() })
                 WadehPage.AudioSettings -> AudioSettingsScreen(
                     notifications, speaker, pttSoundsEnabled, vibrationEnabled, receiveVolume, microphoneSensitivity, dataSaverEnabled, audioLevel, isTransmitting,
                     onBack = { go(WadehPage.Settings) },
@@ -651,6 +654,21 @@ private fun HomeScreen(
 ) {
     val currentOnPressStart by rememberUpdatedState(onPressStart)
     val currentOnPressEnd by rememberUpdatedState(onPressEnd)
+    var internetSpeedKb by remember { mutableStateOf<Double?>(null) }
+    LaunchedEffect(Unit) {
+        var previousBytes = TrafficStats.getTotalRxBytes() + TrafficStats.getTotalTxBytes()
+        var previousTime = android.os.SystemClock.elapsedRealtime()
+        while (true) {
+            delay(1000)
+            val currentBytes = TrafficStats.getTotalRxBytes() + TrafficStats.getTotalTxBytes()
+            val currentTime = android.os.SystemClock.elapsedRealtime()
+            if (previousBytes >= 0L && currentBytes >= previousBytes && currentTime > previousTime) {
+                internetSpeedKb = ((currentBytes - previousBytes).toDouble() * 1000.0 / (currentTime - previousTime) / 1024.0)
+            } else internetSpeedKb = null
+            previousBytes = currentBytes
+            previousTime = currentTime
+        }
+    }
     val pulseTransition = rememberInfiniteTransition(label = "call-button-pulse")
     val pulse = pulseTransition.animateFloat(initialValue = 1f, targetValue = 1.035f, animationSpec = infiniteRepeatable(animation = tween(950, easing = FastOutSlowInEasing), repeatMode = RepeatMode.Reverse), label = "call-button-scale")
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -727,8 +745,17 @@ private fun HomeScreen(
                             Text("معرّف المنادي", color = Color.White, fontSize = if (narrowScreen) 9.sp else 10.sp, fontWeight = FontWeight.Bold, maxLines = 2, textAlign = TextAlign.Center, lineHeight = 12.sp)
                         }
                     }
+                    Card(Modifier.weight(1f).height(tileHeight), colors = CardDefaults.cardColors(containerColor = Panel2), shape = RoundedCornerShape(14.dp), border = BorderStroke(2.dp, Blue)) {
+                        Column(Modifier.fillMaxSize().padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                            Icon(Icons.Default.Speed, contentDescription = null, tint = Mint, modifier = Modifier.size(if (compact) 23.dp else 27.dp))
+                            Text(internetSpeedKb?.let { String.format(java.util.Locale.US, "%.1f", it) } ?: "—", color = Color.White, fontSize = if (compact) 20.sp else 23.sp, fontWeight = FontWeight.Black, maxLines = 1)
+                            Text("سرعة النت KB/s", color = Color.White, fontSize = if (narrowScreen) 9.sp else 10.sp, fontWeight = FontWeight.Bold, maxLines = 2, textAlign = TextAlign.Center, lineHeight = 12.sp)
+                        }
+                    }
                 }
             }
+
+            Text(if (active) "أنت تتحدث الآن، ارفع إصبعك لإنهاء التحدث" else "انتهى التحدث. أنت الآن في وضع الاستماع.", color = if (active) Color(0xFFFF5252) else Color(0xFF39D98A), fontSize = if (compact) 12.sp else 14.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 2.dp))
 
             Spacer(Modifier.height(sectionGap))
             val waveTransition = rememberInfiniteTransition(label = "voice-wave")
@@ -773,10 +800,7 @@ private fun HomeScreen(
                 }
             }
 
-            Spacer(Modifier.height(if (compact) 10.dp else 14.dp))
-            Spacer(Modifier.height(if (shortScreen) 2.dp else if (compact) 4.dp else 6.dp))
-
-            if (active) Text("أنت تتحدث الآن، ارفع إصبعك لإنهاء التحدث", color = Color(0xFFFF7777), fontSize = if (compact) 12.sp else 14.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp))
+            Spacer(Modifier.height(if (compact) 5.dp else 8.dp))
             Box(
                 Modifier.size(buttonSize).graphicsLayer { scaleX = if (active) pulse.value else 1f; scaleY = if (active) pulse.value else 1f }.clip(CircleShape)
                     .background(Brush.radialGradient(listOf(Color(0xFF20B9FF), Color(0xFF064BBA), Color(0xFF03143B))))
@@ -811,9 +835,9 @@ private fun HomeScreen(
                 }
             }
 
-            Spacer(Modifier.height(if (compact) 7.dp else 10.dp))
+            Spacer(Modifier.height(if (compact) 4.dp else 7.dp))
             Card(
-                modifier = Modifier.fillMaxWidth().height(if (compact) 64.dp else 74.dp),
+                modifier = Modifier.fillMaxWidth().height(if (compact) 58.dp else 68.dp),
                 colors = CardDefaults.cardColors(containerColor = if (activeWadehTheme == 3) Color(0xFF38271D) else if (activeWadehTheme == 2) Color(0xFF101010) else Color(0xFF041A43)),
                 shape = RoundedCornerShape(16.dp),
                 border = BorderStroke(if (active) 2.dp else 1.dp, if (active) Color(0xFFFF3030) else Blue)
@@ -1074,11 +1098,20 @@ private fun ThemePicker(selectedTheme: Int, onTheme: (Int) -> Unit) {
 }
 
 @Composable
-private fun SettingsScreen(notifications: Boolean, speaker: Boolean, pttSounds: Boolean, vibration: Boolean, selectedTheme: Int, onBack: () -> Unit, onTheme: (Int) -> Unit, onNotifications: (Boolean) -> Unit, onSpeaker: (Boolean) -> Unit, onPttSounds: (Boolean) -> Unit, onVibration: (Boolean) -> Unit, onAudio: () -> Unit, onHelp: () -> Unit, onAbout: () -> Unit, onPermissions: () -> Unit) {
+private fun ThemeSettingsScreen(selectedTheme: Int, onBack: () -> Unit, onTheme: (Int) -> Unit) {
+    ScreenShell("المظهر والثيم", onBack) {
+        Spacer(Modifier.height(12.dp))
+        Text("اختر المظهر المناسب لك. يتم حفظ اختيارك تلقائياً.", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(bottom = 12.dp))
+        ThemePicker(selectedTheme, onTheme)
+    }
+}
+
+@Composable
+private fun SettingsScreen(notifications: Boolean, speaker: Boolean, pttSounds: Boolean, vibration: Boolean, onBack: () -> Unit, onThemeScreen: () -> Unit, onNotifications: (Boolean) -> Unit, onSpeaker: (Boolean) -> Unit, onPttSounds: (Boolean) -> Unit, onVibration: (Boolean) -> Unit, onAudio: () -> Unit, onHelp: () -> Unit, onAbout: () -> Unit, onPermissions: () -> Unit) {
     ScreenShell("الإعدادات", onBack) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Spacer(Modifier.height(12.dp))
-        ThemePicker(selectedTheme, onTheme)
+        ActionRow("المظهر والثيم", "اختر من بين جميع المظاهر المتاحة", Icons.Default.Palette, onThemeScreen)
         ActionRow("الصوت والنداء", "الإشعارات ومكبر الصوت والنغمات والاهتزاز", Icons.Default.GraphicEq, onAudio)
         SettingInfoRow("اللغة", "العربية — اللغة المتاحة حالياً", Icons.Default.Language)
         ActionRow("الأذونات", "إدارة إذن الميكروفون وإعدادات التطبيق من أندرويد", Icons.Default.Security, onPermissions)
@@ -1086,7 +1119,7 @@ private fun SettingsScreen(notifications: Boolean, speaker: Boolean, pttSounds: 
         Spacer(Modifier.height(10.dp))
         Text("تصميم وبرمجة", color = Muted, fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
         Text("أبو الدرغام البحراني", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.CenterHorizontally))
-        Text("الإصدار 1.0.0", color = Muted, fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
+        Text("الإصدار 1.1.0", color = Muted, fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
         }
     }
 }
@@ -1457,7 +1490,7 @@ private fun AboutScreen(onBack: () -> Unit) {
                 Spacer(Modifier.height(16.dp))
                 Divider(color = Color(0xFF2C5F9C))
                 Spacer(Modifier.height(12.dp))
-                Text("الإصدار 1.0.0", color = Color(0xFFB9DFFF), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("الإصدار 1.1.0", color = Color(0xFFB9DFFF), fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
         }
         Spacer(Modifier.height(14.dp))
