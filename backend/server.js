@@ -393,7 +393,13 @@ async function handle(req, res) {
       channel_code: "101"
     };
     const outcomes = await Promise.all(
-      recipients.rows.map(async row => ({ token: row.token, ...(await sendRoomAlertPush(row.token, data)) }))
+      recipients.rows.map(async row => {
+        try {
+          return { token: row.token, ...(await sendRoomAlertPush(row.token, data)) };
+        } catch (error) {
+          return { token: row.token, ok: false, invalid: false, error: error.message };
+        }
+      })
     );
     const invalidTokens = outcomes.filter(item => item.invalid).map(item => item.token);
     if (invalidTokens.length) {
