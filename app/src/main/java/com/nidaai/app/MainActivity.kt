@@ -27,6 +27,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
@@ -762,9 +763,7 @@ private fun HomeScreen(
             Spacer(Modifier.height(if (compact) 10.dp else 14.dp))
             Spacer(Modifier.height(if (shortScreen) 2.dp else if (compact) 4.dp else 6.dp))
 
-            if (notice.startsWith("انتهى التحدث")) {
-                Text(notice, color = Mint, fontSize = if (compact) 12.sp else 14.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp))
-            }
+            Text(if (active) "أنت تتحدث الآن، ارفع إصبعك لإنهاء التحدث" else if (voiceConnected) "انتهى التحدث، أنت الآن في وضع الاستماع" else "بانتظار الاتصال", color = if (active) Color(0xFFFF7777) else Mint, fontSize = if (compact) 12.sp else 14.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp))
             Box(
                 Modifier.size(buttonSize).graphicsLayer { scaleX = if (active) pulse.value else 1f; scaleY = if (active) pulse.value else 1f }.clip(CircleShape)
                     .background(Brush.radialGradient(listOf(Color(0xFF20B9FF), Color(0xFF064BBA), Color(0xFF03143B))))
@@ -799,16 +798,23 @@ private fun HomeScreen(
                 }
             }
 
-            if (!notice.startsWith("انتهى التحدث")) {
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = Panel),
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth().padding(top = if (shortScreen) 4.dp else 8.dp, bottom = 4.dp)
-                ) {
-                    Text(notice, color = Color.White, fontSize = 10.sp, modifier = Modifier.padding(10.dp))
-                }
-            }
+            Spacer(Modifier.height(if (compact) 7.dp else 10.dp))
+            VoiceWaveform(active, audioLevel, compact, Modifier.fillMaxWidth().height(if (compact) 64.dp else 74.dp))
 
+        }
+    }
+}
+
+@Composable
+private fun VoiceWaveform(active: Boolean, audioLevel: Int, compact: Boolean, modifier: Modifier = Modifier) {
+    val transition = rememberInfiniteTransition(label = "voice-waveform")
+    val phase by transition.animateFloat(0f, 6.28318f, infiniteRepeatable(animation = tween(if (audioLevel > 80) 300 else 520)), label = "wave-phase")
+    Row(modifier.padding(horizontal = 8.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+        repeat(41) { i ->
+            val movement = 0.25f + 0.75f * abs(sin(phase + i * 0.38f))
+            val level = (audioLevel / 255f).coerceIn(0f, 1f)
+            val h = if (active) 4f + movement * (0.35f + level) * (if (compact) 25f else 30f) else 5f + ((i * 13) % 6)
+            Box(Modifier.width(3.dp).height(h.coerceIn(4f, if (compact) 30f else 36f).dp).clip(CircleShape).background(if (active) Color(0xFFFF5050) else Color(0xFF79BDF4)))
         }
     }
 }
@@ -843,8 +849,8 @@ private fun BottomBar(current: WadehPage, onSelect: (WadehPage) -> Unit) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             val tabs = listOf(
                 Triple(WadehPage.Settings, "الإعدادات", Icons.Default.Settings),
-                Triple(WadehPage.Home, "الرئيسية", Icons.Default.Home),
-                Triple(WadehPage.Conversation, "الرسائل", Icons.Default.Chat)
+                Triple(WadehPage.Conversation, "الرسائل", Icons.Default.Chat),
+                Triple(WadehPage.Home, "الرئيسية", Icons.Default.Home)
             )
             tabs.forEach { (target, label, icon) ->
                 NavigationBarItem(selected = current == target, onClick = { onSelect(target) }, icon = { Icon(icon, null) }, label = { Text(label, fontSize = 9.sp) },
@@ -855,7 +861,7 @@ private fun BottomBar(current: WadehPage, onSelect: (WadehPage) -> Unit) {
 }
 @Composable
 private fun ScreenShell(title: String, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxSize().background(Night)) {
+    Column(Modifier.fillMaxSize().background(Night).imePadding()) {
         Header(title, onBack)
         Column(Modifier.fillMaxSize().padding(horizontal = 16.dp), content = content)
     }
@@ -1052,17 +1058,15 @@ private fun SettingsScreen(notifications: Boolean, speaker: Boolean, pttSounds: 
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Spacer(Modifier.height(12.dp))
         ThemePicker(selectedTheme, onTheme)
-        SettingSwitch("الإشعارات", "تفضيل التنبيهات — يتطلب تفعيل خدمة الإشعارات", Icons.Default.Notifications, notifications, onNotifications)
-        SettingSwitch("تحويل الصوت إلى مكبر الصوت (Speaker)", "مفعّل افتراضياً لإخراج النداء من مكبر الهاتف. أوقفه لاستخدام سماعة الأذن.", Icons.Default.VolumeUp, speaker, onSpeaker)
-        SettingSwitch("نغمات بداية ونهاية النداء", "تشغيل النغمتين المرفقتين دون إنترنت", Icons.Default.NotificationsActive, pttSounds, onPttSounds)
-        SettingSwitch("الاهتزاز عند النداء", "اهتزاز قصير عند الضغط والإفلات", Icons.Default.Vibration, vibration, onVibration)
-        ActionRow("الصوت والنداء", "إعدادات الميكروفون ومكبر الصوت", Icons.Default.GraphicEq, onAudio)
+        ActionRow("الصوت والنداء", "الإشعارات ومكبر الصوت والنغمات والاهتزاز", Icons.Default.GraphicEq, onAudio)
+        ActionRow("المظهر والثيم", "اختيار مظهر التطبيق", Icons.Default.Palette) { }
         SettingInfoRow("اللغة", "العربية — اللغة المتاحة حالياً", Icons.Default.Language)
         ActionRow("الأذونات", "إدارة إذن الميكروفون وإعدادات التطبيق من أندرويد", Icons.Default.Security, onPermissions)
         ActionRow("المساعدة والدعم", "تعرف على طريقة استخدام واضح", Icons.Default.Help, onHelp)
         ActionRow("حول التطبيق", "معلومات عن واضح والإصدار", Icons.Default.Info, onAbout)
         Spacer(Modifier.height(10.dp))
-        Text("واضح • تواصل أسرع واستجابة أوضح", color = Muted, fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
+        Text("تصميم وبرمجة", color = Muted, fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
+        Text("أبو الدرغام البحراني", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.CenterHorizontally))
         }
     }
 }
@@ -1086,7 +1090,10 @@ private fun AudioSettingsScreen(speaker: Boolean, receiveVolume: Int, microphone
             }
         }
         Spacer(Modifier.height(14.dp))
-        SettingSwitch("تحويل الصوت إلى مكبر الصوت (Speaker)", "مفعّل افتراضياً لإخراج النداء من مكبر الهاتف. أوقفه لاستخدام سماعة الأذن.", Icons.Default.VolumeUp, speaker, onSpeaker)
+        SettingSwitch("الإشعارات", "تفعيل تنبيهات التطبيق", Icons.Default.Notifications, notifications, onNotifications)
+        SettingSwitch("تحويل الصوت إلى مكبر الصوت", "مفعّل افتراضياً؛ أوقفه لاستخدام سماعة الأذن", Icons.Default.VolumeUp, speaker, onSpeaker)
+        SettingSwitch("نغمات بداية ونهاية النداء", "تشغيل النغمتين عند بدء التحدث وإنهائه", Icons.Default.NotificationsActive, pttSounds, onPttSounds)
+        SettingSwitch("الاهتزاز عند النداء", "اهتزاز عند الضغط لبدء التحدث وعند الإفلات", Icons.Default.Vibration, vibration, onVibration)
         SettingSwitch("توفير البيانات", "استخدام ملف صوت منخفض النطاق للشبكات الضعيفة", Icons.Default.DataSaverOn, dataSaver, onDataSaver)
         Card(Modifier.fillMaxWidth().padding(bottom = 9.dp), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(13.dp)) {
             Column(Modifier.fillMaxWidth().padding(14.dp)) {
@@ -1264,6 +1271,9 @@ private fun ConversationScreen(token: String, channelCode: String, accountCode: 
     var error by remember { mutableStateOf<String?>(null) }
     var showEmoji by remember { mutableStateOf(false) }
 
+    val listState = rememberLazyListState()
+    LaunchedEffect(messages.size) { if (messages.isNotEmpty()) listState.animateScrollToItem(messages.lastIndex) }
+
     LaunchedEffect(token, channelCode) {
         if (token.isBlank()) {
             error = "سجّل الدخول أولاً لاستخدام المحادثة."
@@ -1298,18 +1308,18 @@ private fun ConversationScreen(token: String, channelCode: String, accountCode: 
                         Text("ابدأ المحادثة برسالة أو رمز تعبيري 👋", color = Muted, textAlign = TextAlign.Center)
                     }
                 } else {
-                    LazyColumn(Modifier.fillMaxWidth().weight(1f), reverseLayout = false, verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    LazyColumn(state = listState, modifier = Modifier.fillMaxWidth().weight(1f), reverseLayout = false, verticalArrangement = Arrangement.spacedBy(7.dp)) {
                         items(messages, key = { it.id }) { item ->
                             Column(
                                 Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
                                     .background(if (item.senderCode == accountCode) Color(0xFF0B4C8C) else Panel2)
                                     .padding(horizontal = 11.dp, vertical = 8.dp)
                             ) {
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                     Text(item.displayName.ifBlank { "معرّف ${item.senderCode}" }, color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                    Text(item.createdAt.take(16).replace("T", " "), color = Muted, fontSize = 9.sp)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(item.body, color = Color.White, fontSize = 14.sp, modifier = Modifier.weight(1f))
                                 }
-                                Text(item.body, color = Color.White, fontSize = 14.sp)
                             }
                         }
                     }
@@ -1408,8 +1418,7 @@ private fun AboutScreen(onBack: () -> Unit) {
                 Spacer(Modifier.height(16.dp))
                 Divider(color = Color(0xFF2C5F9C))
                 Spacer(Modifier.height(12.dp))
-                Text("الإصدار الأول", color = Color(0xFFB9DFFF), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                Text("إعداد وبرمجة طارق البحراني", color = Muted, fontSize = 11.sp)
+                Text("الإصدار ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", color = Color(0xFFB9DFFF), fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
         }
         Spacer(Modifier.height(14.dp))
