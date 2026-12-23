@@ -6,7 +6,7 @@ function mockPool({ legacy = [], roomOne = null } = {}) {
   const calls = [];
   const client = {
     async query(sql, params = []) {
-      const normalized = sql.replace(/\\s+/g, " ").trim();
+      const normalized = sql.replace(/\s+/g, " ").trim();
       calls.push({ sql: normalized, params });
       if (normalized.startsWith("SELECT id, code FROM channels")) return { rows: legacy, rowCount: legacy.length };
       if (normalized.startsWith("SELECT id, kind, visibility FROM channels")) return { rows: roomOne ? [roomOne] : [], rowCount: roomOne ? 1 : 0 };
