@@ -531,7 +531,7 @@ const server = http.createServer((req, res) => {
 const migratePublicChannelToOne = require("./public-channel-migration");
 async function start() {
   await pool.query(schema);
-  await migratePublicChannelToOne();
+  await migratePublicChannelToOne(pool);
 
   server.listen(PORT, "0.0.0.0", () => {
     console.log(`Wadeh API listening on port ${PORT}`);
