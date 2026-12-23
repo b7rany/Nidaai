@@ -374,12 +374,14 @@ private fun WadehApp() {
                             val result = voiceClient?.setMicrophoneEnabled(false) ?: -1
                             if (result == 0) {
                                 isTransmitting = false
+                                activeSpeakerCode = ""
                                 audioLevel = 0
                                 if (pttSoundsEnabled) playPttSound(context, "ptt_end", toneGenerator, ToneGenerator.TONE_PROP_ACK)
                                 if (vibrationEnabled) vibratePtt(context)
                                 notice = "انتهى التحدث. أنت الآن في وضع الاستماع."
                             } else {
                                 isTransmitting = false
+                                activeSpeakerCode = ""
                                 notice = "تعذر إيقاف إرسال الصوت بشكل طبيعي."
                             }
                         }
