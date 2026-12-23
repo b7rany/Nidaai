@@ -33,6 +33,27 @@ Other service variables:
 
 The default Android API URL is `https://wadeh-api.onrender.com`. If the service has a different Render hostname, build Android with `-PWADEH_API_BASE_URL=https://YOUR-SERVICE.onrender.com`.
 
+## Firebase room alerts
+
+The room alert feature uses Firebase Cloud Messaging (FCM) HTTP v1. Configure these variables on the Render web service:
+
+- `FIREBASE_PROJECT_ID`: Firebase project ID.
+- `FIREBASE_CLIENT_EMAIL`: service-account email with permission to send Firebase Cloud Messaging messages.
+- `FIREBASE_PRIVATE_KEY`: matching service-account private key. Paste it as a secret; escaped newlines (\\n) are accepted.
+
+For Android builds, add these four GitHub Actions repository secrets so each installed app can obtain an FCM registration token:
+
+- `WADEH_FIREBASE_API_KEY`
+- `WADEH_FIREBASE_APP_ID`
+- `WADEH_FIREBASE_SENDER_ID`
+- `WADEH_FIREBASE_PROJECT_ID`
+
+Get the Android values from Firebase Console → Project settings → Your apps → Android app (`com.nidaai.app`). The service-account private key belongs only on Render and must never be included in Android or GitHub build secrets.
+
+After configuration, each signed-in Android device registers its FCM token. The room alert button sends a data-only high-priority push to other members of public channel 101, excluding the sender. When the recipient app is foregrounded and connected to the room it vibrates; otherwise Android shows “هناك شخص بانتظارك في الغرفة”. Tapping the notification opens the public conversation. Sending is limited to one alert per user every 10 seconds.
+
+FCM is not active until both the Render service variables and Android build secrets are configured. Users must install a build containing the Firebase settings and sign in once to register their device.
+
 ## API
 
 - `GET /healthz`
@@ -46,7 +67,7 @@ The default Android API URL is `https://wadeh-api.onrender.com`. If the service 
 - `POST /api/v1/channels/private`
 - `POST /api/v1/channels/:id/invitations`
 - `POST /api/v1/invitations/redeem`
-- `POST /api/v1/rtc/token`
+- `POST /api/v1/rtc/token`\n- `POST /api/v1/push/register` and `DELETE /api/v1/push/register`\n- `POST /api/v1/room/alert`
 
 The RTC token endpoint requires a valid bearer session, an active channel membership, and both Agora environment variables. It issues a one-hour publisher token for the requested three-digit channel. The App Certificate never leaves the backend.
 
@@ -59,7 +80,7 @@ The RTC token endpoint requires a valid bearer session, an active channel member
 
 ## Verification still required
 
-A successful CI build does not prove that the hosted service is deployed or that live audio works. Before treating voice as ready, configure the Agora credentials in Render, verify the actual Render service hostname and `/healthz`, then test two separate Android devices signed into different accounts in the same channel. Background audio while the app is minimized/locked, push notifications, real presence, and full conversation features remain separate work.
+A successful CI build does not prove that the hosted service is deployed or that live audio works. Before treating voice as ready, configure the Agora credentials in Render, verify the actual Render service hostname and `/healthz`, then test two separate Android devices signed into different accounts in the same channel. Background audio while the app is minimized/locked, real presence and full conversation features remain separate work. Push alerts require the Firebase setup described above and must be tested on two physical devices.
 
 ## Local checks
 
