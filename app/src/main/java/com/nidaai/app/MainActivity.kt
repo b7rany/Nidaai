@@ -1264,6 +1264,7 @@ private fun ManageChannelScreen(channel: String, onBack: () -> Unit) {
 @Composable
 private fun ConversationScreen(token: String, channelCode: String, accountCode: String, onBack: () -> Unit, onPressStart: () -> Unit, onPressEnd: () -> Unit) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     val messages = remember(channelCode) { mutableStateListOf<WadehChatMessage>() }
     var draft by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(true) }
@@ -1284,6 +1285,7 @@ private fun ConversationScreen(token: String, channelCode: String, accountCode: 
         while (true) {
             try {
                 val latest = WadehApi.channelMessages(token, channelCode, messages.lastOrNull()?.id ?: 0L)
+                latest.filter { it.senderCode != accountCode && it.body.startsWith("📳 نكزة") }.forEach { vibratePtt(context) }
                 messages.addAll(latest)
                 error = null
                 loading = false
@@ -1340,6 +1342,13 @@ private fun ConversationScreen(token: String, channelCode: String, accountCode: 
                 detectTapGestures(onPress = { onPressStart(); tryAwaitRelease(); onPressEnd() })
             }, contentAlignment = Alignment.Center) { Icon(Icons.Default.Mic, "اضغط باستمرار للتحدث", tint = Color.White) }
             IconButton(onClick = { showEmoji = !showEmoji }) { Icon(Icons.Default.EmojiEmotions, "الرموز التعبيرية", tint = Mint) }
+            IconButton(onClick = {
+                if (token.isNotBlank()) scope.launch {
+                    runCatching { WadehApi.sendChannelMessage(token, channelCode, "📳 نكزة من $accountCode") }
+                        .onSuccess { sent -> if (messages.none { it.id == sent.id }) messages.add(sent) }
+                        .onFailure { error = it.message ?: "تعذر إرسال النكزة." }
+                }
+            }) { Icon(Icons.Default.Vibration, "إرسال نكزة اهتزازية", tint = Mint) }
             OutlinedTextField(
                 value = draft,
                 onValueChange = { if (it.length <= 1000) draft = it },
