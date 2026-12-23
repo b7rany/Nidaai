@@ -191,7 +191,6 @@ private fun WadehApp(fontScale: Float, onFontScaleChange: (Float) -> Unit) {
                 reconnectRequested = false
                 audioLevel = 0
                 activeSpeakerCode = ""
-                notice = "تم إيقاف الاتصال الصوتي عند مغادرة التطبيق."
             }
         }
         lifecycleOwner?.addObserver(observer)
