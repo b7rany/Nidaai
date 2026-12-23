@@ -64,7 +64,8 @@ class WadehMessagingService : FirebaseMessagingService() {
         super.onMessageReceived(message)
         if (message.data["type"] != "room_alert") return
 
-        val title = message.data["title"].orEmpty().ifBlank { "تنبيه من الغرفة" }
+        val senderName = message.data["sender_name"].orEmpty().trim()
+        val title = if (senderName.isNotBlank()) "تنبيه من $senderName" else message.data["title"].orEmpty().ifBlank { "تنبيه من الغرفة" }
         val body = message.data["body"].orEmpty().ifBlank { "هناك شخص بانتظارك في الغرفة" }
         if (WadehAppState.foreground && WadehAppState.inRoom) {
             vibrateForRoomAlert()
