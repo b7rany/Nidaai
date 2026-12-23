@@ -397,8 +397,7 @@ private fun WadehApp(fontScale: Float, onFontScaleChange: (Float) -> Unit) {
             }
         }
     }
-    Surface(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing), color = Night) {
-        Column(Modifier.fillMaxSize()) {
+    Surface(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing), color = Night) {        Column(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f)) {
             when (page) {
                 WadehPage.Home -> HomeScreen(
@@ -734,13 +733,13 @@ private fun HomeScreen(
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     // RTL: first tile is at the far right, then center, then far left.
                     Card(
-                        Modifier.weight(1f).height(tileHeight).shadow(13.dp, RoundedCornerShape(14.dp), ambientColor = Color(0xFF28C7FF), spotColor = Color(0xFF28C7FF)),
+                        Modifier.weight(1f).height(tileHeight).shadow(13.dp, RoundedCornerShape(14.dp), ambientColor = Color(0xFF36E28B), spotColor = Color(0xFF36E28B)),
                         colors = CardDefaults.cardColors(containerColor = Panel2),
                         shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(2.dp, Color(0xFF35B8FF))
+                        border = BorderStroke(2.dp, Color(0xFF36D98A))
                     ) {
                         Column(Modifier.fillMaxSize().padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                            Icon(Icons.Default.RecordVoiceOver, contentDescription = null, tint = Mint, modifier = Modifier.size(if (compact) 24.dp else 28.dp))
+                            Icon(Icons.Default.RecordVoiceOver, contentDescription = null, tint = Color(0xFF36D98A), modifier = Modifier.size(if (compact) 24.dp else 28.dp))
                             Text(speakerCode.ifBlank { "—" }, color = Mint, fontSize = if (compact) 17.sp else 20.sp, fontWeight = FontWeight.Black, maxLines = 1)
                             Text("معرّف المنادي", color = Color.White, fontSize = if (narrowScreen) 9.sp else 10.sp, fontWeight = FontWeight.Bold, maxLines = 2, textAlign = TextAlign.Center, lineHeight = 12.sp)
                         }
@@ -797,8 +796,7 @@ private fun HomeScreen(
                         horizontalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterHorizontally),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        repeat(41) { i ->
-                            val movement = 0.25f + 0.75f * abs(sin(wavePhase + i * 0.38f))
+                        repeat(41) { i ->                            val movement = 0.25f + 0.75f * abs(sin(wavePhase + i * 0.38f))
                             val levelBoost = (audioLevel / 255f).coerceIn(0f, 1f)
                             val waveHeight = if (active) {
                                 8f + (movement * (0.35f + levelBoost * 0.95f) * (if (compact) 62f else 76f))
@@ -1197,8 +1195,7 @@ private fun AudioSettingsScreen(notifications: Boolean, speaker: Boolean, pttSou
                 Text(if (isTransmitting) "مستوى الإدخال: $audioLevel / 255" else "الميكروفون في وضع الاستماع", color = Muted, fontSize = 10.sp)
             }
         }
-        SettingInfoRow("الميكروفون", "يتطلب السماح باستخدام الميكروفون؛ الحساسية تضبط كسب الإدخال أثناء الاتصال", Icons.Default.Mic)
-        SettingInfoRow("اختبار الصوت", "اختبر إخراج الجهاز بالنغمة القصيرة أعلاه", Icons.Default.GraphicEq)
+        SettingInfoRow("الميكروفون", "يتطلب السماح باستخدام الميكروفون؛ الحساسية تضبط كسب الإدخال أثناء الاتصال", Icons.Default.Mic)        SettingInfoRow("اختبار الصوت", "اختبر إخراج الجهاز بالنغمة القصيرة أعلاه", Icons.Default.GraphicEq)
         Text("لن نعرض مؤشرات إشارة أو جودة صوت وهمية؛ ستظهر القيم الحقيقية بعد تفعيل الخدمة واختبارها.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
     }
 }
