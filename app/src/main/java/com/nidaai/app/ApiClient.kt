@@ -228,6 +228,14 @@ object WadehApi {
         )
     }
 
+    suspend fun unregisterPushToken(token: String, deviceToken: String) {
+        request(
+            "DELETE", "/api/v1/push/register",
+            JSONObject().put("token", deviceToken),
+            token
+        )
+    }
+
     suspend fun sendRoomAlert(token: String, channelCode: String): Int {
         val result = request(
             "POST", "/api/v1/room/alert",
