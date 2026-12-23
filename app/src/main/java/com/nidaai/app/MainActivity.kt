@@ -107,7 +107,7 @@ private fun vibratePtt(context: android.content.Context) {
     }
 }
 
-private enum class WadehPage { Home, Channels, Conversation, Statistics, Members, Profile, Settings, AudioSettings, About, CreateChannel, Invite, ChannelDetails, EditProfile, Help, Login, JoinChannel, RedeemInvite, ManageChannel, Activity, Notifications }
+private enum class WadehPage { Home, Channels, Conversation, OnlineUsers, Statistics, Members, Profile, Settings, AudioSettings, About, CreateChannel, Invite, ChannelDetails, EditProfile, Help, Login, JoinChannel, RedeemInvite, ManageChannel, Activity, Notifications }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -167,6 +167,8 @@ private fun WadehApp() {
     var accountBusy by remember { mutableStateOf(false) }
     var accountError by remember { mutableStateOf<String?>(null) }
     var channels by remember { mutableStateOf<List<WadehChannel>>(emptyList()) }
+    var onlineUsers by remember { mutableStateOf<List<WadehOnlineUser>>(emptyList()) }
+    var onlineUsersError by remember { mutableStateOf<String?>(null) }
     var channelError by remember { mutableStateOf<String?>(null) }
     var inviteToken by remember { mutableStateOf("") }
     var notice by remember { mutableStateOf("سجّل الدخول وانضم إلى قناة لبدء الاتصال الصوتي.") }
@@ -283,6 +285,21 @@ private fun WadehApp() {
                     notice = error.message ?: "تعذر تجهيز الاتصال الصوتي."
                 }
             }
+        }
+    }
+
+    LaunchedEffect(sessionToken) {
+        onlineUsers = emptyList()
+        if (sessionToken.isBlank()) return@LaunchedEffect
+        while (true) {
+            try {
+                WadehApi.heartbeat(sessionToken)
+                onlineUsers = WadehApi.onlineUsers(sessionToken)
+                onlineUsersError = null
+            } catch (error: Exception) {
+                onlineUsersError = error.message ?: "تعذر تحديث قائمة المتواجدين."
+            }
+            kotlinx.coroutines.delay(20000)
         }
     }
 
@@ -404,6 +421,7 @@ private fun WadehApp() {
                     selectedChannel = name; selectedCode = code; go(WadehPage.ChannelDetails)
                 })
                 WadehPage.Conversation -> ConversationScreen(token = sessionToken, channelCode = selectedCode, accountCode = accountCode, onBack = { go(WadehPage.Home) }, onNewChatActivity = { if (notifications && pttSoundsEnabled) toneGenerator.startTone(ToneGenerator.TONE_PROP_ACK, 180); if (notifications && vibrationEnabled) vibratePtt(context) }, onPressStart = { if (!voiceJoined) { if (voiceConnecting) notice = "انتظر حتى يكتمل الاتصال الصوتي." else if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) startVoice() else microphonePermission.launch(Manifest.permission.RECORD_AUDIO) } else if (!isTransmitting) { val result = voiceClient?.setMicrophoneEnabled(true) ?: -1; if (result == 0) { isTransmitting = true; if (pttSoundsEnabled) playPttSound(context, "ptt_start", toneGenerator, ToneGenerator.TONE_PROP_BEEP); if (vibrationEnabled) vibratePtt(context); notice = "أنت تتحدث الآن." } else notice = "تعذر فتح الميكروفون." } }, onPressEnd = { if (isTransmitting) { val result = voiceClient?.setMicrophoneEnabled(false) ?: -1; isTransmitting = false; audioLevel = 0; if (pttSoundsEnabled) playPttSound(context, "ptt_end", toneGenerator, ToneGenerator.TONE_PROP_ACK); if (vibrationEnabled) vibratePtt(context); notice = if (result == 0) "انتهى التحدث. أنت الآن في وضع الاستماع." else "تعذر إيقاف إرسال الصوت بشكل طبيعي." } })
+                WadehPage.OnlineUsers -> OnlineUsersScreen(users = onlineUsers, error = onlineUsersError, onBack = { go(WadehPage.Home) })
                 WadehPage.Statistics -> StatisticsScreen(onBack = { go(WadehPage.Home) })
                 WadehPage.Members -> MembersScreen(selectedChannel, onBack = { go(WadehPage.Home) })
                 WadehPage.Profile -> ProfileScreen(profileName, accountCode, onBack = { go(WadehPage.Home) }, onEdit = { go(WadehPage.EditProfile) }, onSettings = { go(WadehPage.Settings) }, onLogin = { go(WadehPage.Login) }, signedIn = signedIn, onLogout = {
@@ -516,7 +534,7 @@ private fun WadehApp() {
                 WadehPage.Notifications -> NotificationsScreen({ go(WadehPage.Home) })
             }
             }
-            if (page in listOf(WadehPage.Home, WadehPage.Conversation, WadehPage.Settings)) {
+            if (page in listOf(WadehPage.Home, WadehPage.Conversation, WadehPage.OnlineUsers, WadehPage.Settings)) {
                 BottomBar(page, onSelect = go)
             }
         }
@@ -856,6 +874,7 @@ private fun BottomBar(current: WadehPage, onSelect: (WadehPage) -> Unit) {
             val tabs = listOf(
                 Triple(WadehPage.Settings, "الإعدادات", Icons.Default.Settings),
                 Triple(WadehPage.Conversation, "الرسائل", Icons.Default.Chat),
+                Triple(WadehPage.OnlineUsers, "المتواجدون", Icons.Default.Groups),
                 Triple(WadehPage.Home, "الرئيسية", Icons.Default.Home)
             )
             tabs.forEach { (target, label, icon) ->
@@ -1468,6 +1487,49 @@ private fun EmptyState(icon: androidx.compose.ui.graphics.vector.ImageVector, ti
             Icon(icon, null, tint = Mint, modifier = Modifier.size(48.dp))
             Text(title, color = Color.White, fontWeight = FontWeight.Bold)
             Text(detail, color = Muted, textAlign = TextAlign.Center, fontSize = 11.sp)
+        }
+    }
+}
+
+
+@Composable
+private fun OnlineUsersScreen(users: List<WadehOnlineUser>, error: String?, onBack: () -> Unit) {
+    ScreenShell("المتواجدون في التطبيق", onBack) {
+        Spacer(Modifier.height(12.dp))
+        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp)) {
+            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Groups, null, tint = Mint, modifier = Modifier.size(34.dp))
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("المتواجدون الآن", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Text("يتم تحديث القائمة تلقائياً", color = Muted, fontSize = 10.sp)
+                }
+                Text(users.size.toString(), color = Mint, fontSize = 27.sp, fontWeight = FontWeight.Black)
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        if (!error.isNullOrBlank() && users.isEmpty()) {
+            Text(error, color = Color(0xFFFFB4AB), fontSize = 12.sp)
+        } else if (users.isEmpty()) {
+            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                Text("لا يوجد مستخدمون متصلون حالياً.", color = Muted, textAlign = TextAlign.Center)
+            }
+        } else {
+            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 12.dp)) {
+                items(users, key = { it.userCode }) { user ->
+                    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(13.dp)) {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(10.dp).clip(CircleShape).background(Color(0xFF42E69B)))
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(user.displayName.ifBlank { "مستخدم" }, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                Text("متصل الآن", color = Color(0xFF42E69B), fontSize = 10.sp)
+                            }
+                            Text(user.userCode, color = Mint, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Black, fontSize = 18.sp)
+                        }
+                    }
+                }
+            }
         }
     }
 }
