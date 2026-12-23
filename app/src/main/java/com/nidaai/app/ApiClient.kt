@@ -8,6 +8,8 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
+data class WadehOnlineUser(val userCode: String, val displayName: String)
+
 data class WadehChatMessage(
     val id: Long,
     val body: String,
@@ -218,6 +220,21 @@ object WadehApi {
             displayName = result.optString("display_name", ""),
             createdAt = result.optString("created_at", "")
         )
+    }
+
+
+    suspend fun heartbeat(token: String) {
+        request("POST", "/api/v1/presence/heartbeat", JSONObject(), token)
+    }
+
+    suspend fun onlineUsers(token: String): List<WadehOnlineUser> {
+        val array = request("GET", "/api/v1/presence", token = token).optJSONArray("users") ?: JSONArray()
+        return buildList {
+            for (index in 0 until array.length()) {
+                val item = array.getJSONObject(index)
+                add(WadehOnlineUser(item.optString("user_code"), item.optString("display_name")))
+            }
+        }
     }
 
     suspend fun logout(token: String) {
