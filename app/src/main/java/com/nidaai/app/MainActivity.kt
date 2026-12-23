@@ -220,6 +220,8 @@ private fun WadehApp() {
                             "reconnecting" -> notice = "جارٍ إعادة الاتصال الصوتي..."
                             "participant_joined" -> {
                                 voiceParticipants += 1
+                                if (notifications && pttSoundsEnabled) toneGenerator.startTone(ToneGenerator.TONE_PROP_ACK, 180)
+                                if (notifications && vibrationEnabled) vibratePtt(context)
                                 notice = "انضم مشارك جديد إلى القناة."
                             }
                             "participant_left" -> {
@@ -401,7 +403,7 @@ private fun WadehApp() {
                 WadehPage.Channels -> ChannelsScreen(channels = channels, loadError = channelError, onBack = { go(WadehPage.Home) }, onCreate = { go(WadehPage.CreateChannel) }, onJoin = { go(WadehPage.JoinChannel) }, onRedeem = { go(WadehPage.RedeemInvite) }, onSelect = { name, code ->
                     selectedChannel = name; selectedCode = code; go(WadehPage.ChannelDetails)
                 })
-                WadehPage.Conversation -> ConversationScreen(token = sessionToken, channelCode = selectedCode, accountCode = accountCode, onBack = { go(WadehPage.Home) }, onPressStart = { if (!voiceJoined) { if (voiceConnecting) notice = "انتظر حتى يكتمل الاتصال الصوتي." else if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) startVoice() else microphonePermission.launch(Manifest.permission.RECORD_AUDIO) } else if (!isTransmitting) { val result = voiceClient?.setMicrophoneEnabled(true) ?: -1; if (result == 0) { isTransmitting = true; if (pttSoundsEnabled) playPttSound(context, "ptt_start", toneGenerator, ToneGenerator.TONE_PROP_BEEP); if (vibrationEnabled) vibratePtt(context); notice = "أنت تتحدث الآن." } else notice = "تعذر فتح الميكروفون." } }, onPressEnd = { if (isTransmitting) { val result = voiceClient?.setMicrophoneEnabled(false) ?: -1; isTransmitting = false; audioLevel = 0; if (pttSoundsEnabled) playPttSound(context, "ptt_end", toneGenerator, ToneGenerator.TONE_PROP_ACK); if (vibrationEnabled) vibratePtt(context); notice = if (result == 0) "انتهى التحدث. أنت الآن في وضع الاستماع." else "تعذر إيقاف إرسال الصوت بشكل طبيعي." } })
+                WadehPage.Conversation -> ConversationScreen(token = sessionToken, channelCode = selectedCode, accountCode = accountCode, onBack = { go(WadehPage.Home) }, onNewChatActivity = { if (notifications && pttSoundsEnabled) toneGenerator.startTone(ToneGenerator.TONE_PROP_ACK, 180); if (notifications && vibrationEnabled) vibratePtt(context) }, onPressStart = { if (!voiceJoined) { if (voiceConnecting) notice = "انتظر حتى يكتمل الاتصال الصوتي." else if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) startVoice() else microphonePermission.launch(Manifest.permission.RECORD_AUDIO) } else if (!isTransmitting) { val result = voiceClient?.setMicrophoneEnabled(true) ?: -1; if (result == 0) { isTransmitting = true; if (pttSoundsEnabled) playPttSound(context, "ptt_start", toneGenerator, ToneGenerator.TONE_PROP_BEEP); if (vibrationEnabled) vibratePtt(context); notice = "أنت تتحدث الآن." } else notice = "تعذر فتح الميكروفون." } }, onPressEnd = { if (isTransmitting) { val result = voiceClient?.setMicrophoneEnabled(false) ?: -1; isTransmitting = false; audioLevel = 0; if (pttSoundsEnabled) playPttSound(context, "ptt_end", toneGenerator, ToneGenerator.TONE_PROP_ACK); if (vibrationEnabled) vibratePtt(context); notice = if (result == 0) "انتهى التحدث. أنت الآن في وضع الاستماع." else "تعذر إيقاف إرسال الصوت بشكل طبيعي." } })
                 WadehPage.Statistics -> StatisticsScreen(onBack = { go(WadehPage.Home) })
                 WadehPage.Members -> MembersScreen(selectedChannel, onBack = { go(WadehPage.Home) })
                 WadehPage.Profile -> ProfileScreen(profileName, accountCode, onBack = { go(WadehPage.Home) }, onEdit = { go(WadehPage.EditProfile) }, onSettings = { go(WadehPage.Settings) }, onLogin = { go(WadehPage.Login) }, signedIn = signedIn, onLogout = {
@@ -1266,7 +1268,7 @@ private fun ManageChannelScreen(channel: String, onBack: () -> Unit) {
 
 
 @Composable
-private fun ConversationScreen(token: String, channelCode: String, accountCode: String, onBack: () -> Unit, onPressStart: () -> Unit, onPressEnd: () -> Unit) {
+private fun ConversationScreen(token: String, channelCode: String, accountCode: String, onBack: () -> Unit, onNewChatActivity: () -> Unit, onPressStart: () -> Unit, onPressEnd: () -> Unit) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val messages = remember(channelCode) { mutableStateListOf<WadehChatMessage>() }
@@ -1288,8 +1290,11 @@ private fun ConversationScreen(token: String, channelCode: String, accountCode: 
         }
         while (true) {
             try {
+                val hadLoadedMessages = messages.isNotEmpty()
                 val latest = WadehApi.channelMessages(token, channelCode, messages.lastOrNull()?.id ?: 0L)
-                latest.filter { it.senderCode != accountCode && it.body.startsWith("📳 نكزة") }.forEach { vibratePtt(context) }
+                val incoming = latest.filter { it.senderCode != accountCode }
+                if (hadLoadedMessages && incoming.isNotEmpty()) onNewChatActivity()
+                incoming.filter { it.body.startsWith("📳 نكزة") }.forEach { vibratePtt(context) }
                 messages.addAll(latest)
                 error = null
                 loading = false
