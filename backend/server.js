@@ -196,6 +196,37 @@ async function handle(req, res) {
     return user ? send(res, 200, { user }) : send(res, 401, { error: "يلزم تسجيل الدخول." });
   }
 
+  if (url.pathname === "/api/v1/presence/heartbeat" && req.method === "POST") {
+    const user = await currentUser(req);
+    if (!user) return send(res, 401, { error: "يلزم تسجيل الدخول." });
+    const header = String(req.headers.authorization || "");
+    const match = header.match(/^Bearer ([A-Za-z0-9_-]{40,60})$/);
+    const tokenHash = crypto.createHash("sha256").update(match[1]).digest("hex");
+    await pool.query(
+      "UPDATE user_sessions SET last_seen_at = NOW() WHERE token_hash = $1 AND revoked_at IS NULL AND expires_at > NOW()",
+      [tokenHash]
+    );
+    return send(res, 200, { status: "online" });
+  }
+
+  if (url.pathname === "/api/v1/presence" && req.method === "GET") {
+    const user = await currentUser(req);
+    if (!user) return send(res, 401, { error: "يلزم تسجيل الدخول." });
+    const result = await pool.query(
+      `SELECT DISTINCT ON (u.id)
+              COALESCE(s.guest_code, u.user_code)::text AS user_code,
+              u.display_name
+         FROM user_sessions s
+         JOIN users u ON u.id = s.user_id
+        WHERE s.revoked_at IS NULL AND s.expires_at > NOW()
+          AND s.last_seen_at > NOW() - INTERVAL '60 seconds'
+          AND u.is_active = TRUE
+        ORDER BY u.id, s.last_seen_at DESC
+      `,
+    );
+    return send(res, 200, { users: result.rows });
+  }
+
   if (url.pathname === "/api/v1/auth/logout" && req.method === "POST") {
     const header = String(req.headers.authorization || "");
     const match = header.match(/^Bearer ([A-Za-z0-9_-]{40,60})$/);
