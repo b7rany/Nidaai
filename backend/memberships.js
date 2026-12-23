@@ -84,7 +84,7 @@ module.exports = async function handleMembershipRoute({ req, res, url, pool, cur
     }
   }
 
-  const joinMatch = path.match(/^\/api\/v1\/channels\/([0-9]{3})\/join$/);
+  const joinMatch = path.match(/^\/api\/v1\/channels\/([0-9]{1,3})\/join$/);
   if (req.method === "POST" && joinMatch) {
     const user = await currentUser(req);
     if (!authenticated(user)) {
