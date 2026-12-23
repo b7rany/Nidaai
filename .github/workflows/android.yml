@@ -1,5 +1,8 @@
 name: Android Build
 
+permissions:
+  contents: write
+
 on:
   push:
     branches: [ "**" ]
@@ -63,3 +66,17 @@ jobs:
           name: nidaai-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+      - name: Publish APK download Release
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: build-${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          APK='app/build/outputs/apk/debug/app-debug.apk#Wadeh.apk'
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" --clobber
+          else
+            gh release create "$TAG" "$APK" --title "APK build ${{ github.run_number }}" --notes "Automated APK build from main."
+          fi
