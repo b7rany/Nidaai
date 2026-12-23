@@ -60,4 +60,9 @@ function validateChannelUpdate(input) {
   return { ok: true, value: allowed };
 }
 
-module.exports = { validateChannel, validateChannelUpdate };
+function canonicalPublicRoomCode(input) {
+  const code = String(input ?? "").trim();
+  return code === "101" || code === "102" ? "1" : code;
+}
+
+module.exports = { validateChannel, validateChannelUpdate, canonicalPublicRoomCode };
