@@ -220,6 +220,31 @@ object WadehApi {
         )
     }
 
+    suspend fun registerPushToken(token: String, deviceToken: String) {
+        request(
+            "POST", "/api/v1/push/register",
+            JSONObject().put("token", deviceToken).put("platform", "android"),
+            token
+        )
+    }
+
+    suspend fun unregisterPushToken(token: String, deviceToken: String) {
+        request(
+            "DELETE", "/api/v1/push/register",
+            JSONObject().put("token", deviceToken),
+            token
+        )
+    }
+
+    suspend fun sendRoomAlert(token: String, channelCode: String): Int {
+        val result = request(
+            "POST", "/api/v1/room/alert",
+            JSONObject().put("channel_code", channelCode),
+            token
+        )
+        return result.optInt("delivered", 0)
+    }
+
     suspend fun logout(token: String) {
         request("POST", "/api/v1/auth/logout", JSONObject(), token)
     }

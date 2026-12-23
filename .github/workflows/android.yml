@@ -56,7 +56,17 @@ jobs:
           test -s app/src/main/res/raw/ptt_start.mp3
           test -s app/src/main/res/raw/ptt_end.mp3
       - name: Build debug APK
-        run: gradle --no-daemon :app:assembleDebug --stacktrace
+        env:
+          WADEH_FIREBASE_API_KEY: ${{ secrets.WADEH_FIREBASE_API_KEY }}
+          WADEH_FIREBASE_APP_ID: ${{ secrets.WADEH_FIREBASE_APP_ID }}
+          WADEH_FIREBASE_SENDER_ID: ${{ secrets.WADEH_FIREBASE_SENDER_ID }}
+          WADEH_FIREBASE_PROJECT_ID: ${{ secrets.WADEH_FIREBASE_PROJECT_ID }}
+        run: >-
+          gradle --no-daemon :app:assembleDebug --stacktrace
+          -PWADEH_FIREBASE_API_KEY="$WADEH_FIREBASE_API_KEY"
+          -PWADEH_FIREBASE_APP_ID="$WADEH_FIREBASE_APP_ID"
+          -PWADEH_FIREBASE_SENDER_ID="$WADEH_FIREBASE_SENDER_ID"
+          -PWADEH_FIREBASE_PROJECT_ID="$WADEH_FIREBASE_PROJECT_ID"
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:

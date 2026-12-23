@@ -21,13 +21,13 @@ test("PostgreSQL schema is valid, repeatable, and enforces E.164 phone numbers",
       assert.ok(valid.rows[0].id);
 
       await client.query(
-        "INSERT INTO channels (code, name, kind, visibility) VALUES ('101', 'القناة العامة', 'general', 'public') ON CONFLICT (code) DO NOTHING"
+        "INSERT INTO channels (code, name, kind, visibility) VALUES ('1', 'القناة العامة', 'general', 'public') ON CONFLICT (code) DO NOTHING"
       );
       const membership = await client.query(
         `INSERT INTO channel_members (channel_id, user_id, role)
            SELECT id, $1, 'member'
              FROM channels
-            WHERE code = '101' AND is_active = TRUE AND visibility = 'public'
+            WHERE code = '1' AND is_active = TRUE AND visibility = 'public'
            ON CONFLICT (channel_id, user_id) DO NOTHING
            RETURNING user_id`,
         [valid.rows[0].id]
@@ -37,12 +37,26 @@ test("PostgreSQL schema is valid, repeatable, and enforces E.164 phone numbers",
         `INSERT INTO channel_members (channel_id, user_id, role)
            SELECT id, $1, 'member'
              FROM channels
-            WHERE code = '101' AND is_active = TRUE AND visibility = 'public'
+            WHERE code = '1' AND is_active = TRUE AND visibility = 'public'
            ON CONFLICT (channel_id, user_id) DO NOTHING
            RETURNING user_id`,
         [valid.rows[0].id]
       );
       assert.equal(duplicateMembership.rowCount, 0, "default channel membership is idempotent");
+
+      const pushToken = "fcm-test-device-token-000000000000000000";
+      const registeredToken = await client.query(
+        "INSERT INTO device_push_tokens (token, user_id, platform) VALUES ($1, $2, 'android') RETURNING user_id",
+        [pushToken, valid.rows[0].id]
+      );
+      assert.equal(registeredToken.rows[0].user_id, valid.rows[0].id);
+      const refreshedToken = await client.query(
+        `INSERT INTO device_push_tokens (token, user_id, platform) VALUES ($1, $2, 'android')
+         ON CONFLICT (token) DO UPDATE SET user_id = EXCLUDED.user_id, updated_at = NOW()
+         RETURNING user_id`,
+        [pushToken, valid.rows[0].id]
+      );
+      assert.equal(refreshedToken.rows[0].user_id, valid.rows[0].id, "device tokens can be refreshed safely");
 
       await assert.rejects(
         client.query(

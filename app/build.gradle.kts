@@ -10,7 +10,15 @@ android {
 
     defaultConfig {
         val apiBaseUrl = providers.gradleProperty("WADEH_API_BASE_URL").orElse("https://wadeh-api.onrender.com").get()
+        val firebaseApiKey = providers.gradleProperty("WADEH_FIREBASE_API_KEY").orElse("").get()
+        val firebaseAppId = providers.gradleProperty("WADEH_FIREBASE_APP_ID").orElse("").get()
+        val firebaseSenderId = providers.gradleProperty("WADEH_FIREBASE_SENDER_ID").orElse("").get()
+        val firebaseProjectId = providers.gradleProperty("WADEH_FIREBASE_PROJECT_ID").orElse("").get()
         buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
+        buildConfigField("String", "FIREBASE_API_KEY", "\"$firebaseApiKey\"")
+        buildConfigField("String", "FIREBASE_APP_ID", "\"$firebaseAppId\"")
+        buildConfigField("String", "FIREBASE_SENDER_ID", "\"$firebaseSenderId\"")
+        buildConfigField("String", "FIREBASE_PROJECT_ID", "\"$firebaseProjectId\"")
         applicationId = "com.nidaai.app"
         minSdk = 23
         targetSdk = 35
@@ -42,6 +50,8 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("io.agora.rtc:voice-sdk:4.7.1")
+    implementation("com.google.firebase:firebase-messaging:24.1.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.9.0")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
 }

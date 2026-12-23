@@ -51,6 +51,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.launch
+import com.google.firebase.messaging.FirebaseMessaging
+import kotlinx.coroutines.tasks.await
 import kotlin.math.abs
 import kotlin.math.sin
 
@@ -110,6 +112,10 @@ private enum class WadehPage { Home, Channels, Conversation, Statistics, Members
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (intent?.getBooleanExtra("open_public_room", false) == true) WadehAppState.openRoomRequested = true
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 7001)
+        }
         setContent {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 MaterialTheme(colorScheme = darkColorScheme(
@@ -118,6 +124,22 @@ class MainActivity : ComponentActivity() {
                 )) { WadehApp() }
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        WadehAppState.foreground = true
+    }
+
+    override fun onPause() {
+        WadehAppState.foreground = false
+        super.onPause()
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.getBooleanExtra("open_public_room", false)) WadehAppState.openRoomRequested = true
     }
 }
 
@@ -134,7 +156,7 @@ private fun WadehApp() {
     var dataSaverEnabled by remember { mutableStateOf(settingsPrefs.getBoolean("data_saver", false)) }
     var page by remember { mutableStateOf(WadehPage.Home) }
     var selectedChannel by remember { mutableStateOf("القناة العامة") }
-    var selectedCode by remember { mutableStateOf("101") }
+    var selectedCode by remember { mutableStateOf("1") }
     var channelType by remember { mutableStateOf("عامة") }
     var isTransmitting by remember { mutableStateOf(false) }
     var voiceParticipants by remember { mutableIntStateOf(0) }
@@ -172,7 +194,7 @@ private fun WadehApp() {
             notice = "جارٍ تجهيز الاتصال الصوتي..."
             scope.launch {
                 try {
-                    if (selectedCode == "101") {
+                    if (selectedCode == "1") {
                         WadehApi.joinPublicChannel(sessionToken, selectedCode)
                     }
                     val credentials = WadehApi.rtcToken(sessionToken, selectedCode)
@@ -180,6 +202,7 @@ private fun WadehApp() {
                         when (event) {
                             "connected" -> {
                                 voiceJoined = true
+                                WadehAppState.inRoom = true
                                 voiceConnecting = false
                                 reconnectRequested = false
                                 runCatching { setVoiceKeepAlive(context, true) }
@@ -187,6 +210,7 @@ private fun WadehApp() {
                             }
                             "disconnected", "connection_lost" -> {
                                 voiceJoined = false
+                                WadehAppState.inRoom = false
                                 voiceConnecting = false
                                 isTransmitting = false
                                 runCatching { setVoiceKeepAlive(context, false) }
@@ -242,6 +266,7 @@ private fun WadehApp() {
                                 }
                                 event.startsWith("error:") -> {
                                     voiceJoined = false
+                                    WadehAppState.inRoom = false
                                     voiceConnecting = false
                                     isTransmitting = false
                                     reconnectRequested = true
@@ -334,6 +359,31 @@ private fun WadehApp() {
             }
         }
     }
+    LaunchedEffect(WadehAppState.openRoomRequested) {
+        if (WadehAppState.openRoomRequested) {
+            page = WadehPage.Conversation
+            WadehAppState.openRoomRequested = false
+        }
+    }
+
+    LaunchedEffect(sessionToken) {
+        if (sessionToken.isNotBlank()) {
+            val firebaseApp = WadehFirebase.initialize(context)
+            if (firebaseApp != null) {
+                runCatching {
+                    FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
+                        if (task.isSuccessful) {
+                            val deviceToken = task.result
+                            scope.launch {
+                                runCatching { WadehApi.registerPushToken(sessionToken, deviceToken) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     Surface(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing), color = Night) {
         Column(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f)) {
@@ -401,10 +451,20 @@ private fun WadehApp() {
                             setVoiceKeepAlive(context, false)
                             voiceClient = null
                             voiceJoined = false
+                            WadehAppState.inRoom = false
                             voiceConnecting = false
                             reconnectRequested = false
                             isTransmitting = false
-                            if (sessionToken.isNotBlank()) WadehApi.logout(sessionToken)
+                            if (sessionToken.isNotBlank()) {
+                                runCatching {
+                                    val firebaseApp = WadehFirebase.initialize(context)
+                                    if (firebaseApp != null) {
+                                        val deviceToken = FirebaseMessaging.getInstance().token.await()
+                                        WadehApi.unregisterPushToken(sessionToken, deviceToken)
+                                    }
+                                }
+                                WadehApi.logout(sessionToken)
+                            }
                         } catch (error: Exception) {
                             notice = error.message ?: "تعذر إنهاء الجلسة على الخادم."
                         } finally {
@@ -784,8 +844,8 @@ private fun FrequencyTile(code: String, channel: String, modifier: Modifier) {
 
 @Composable
 private fun BottomBar(current: WadehPage, onSelect: (WadehPage) -> Unit) {
-    NavigationBar(containerColor = Color(0xFF001746), contentColor = Color.White) {
-        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        NavigationBar(containerColor = Color(0xFF001746), contentColor = Color.White) {
             val tabs = listOf(
                 Triple(WadehPage.Settings, "الإعدادات", Icons.Default.Settings),
                 Triple(WadehPage.Home, "الرئيسية", Icons.Default.Home),
@@ -994,18 +1054,27 @@ private fun ThemePicker(selectedTheme: Int, onTheme: (Int) -> Unit) {
 @Composable
 private fun SettingsScreen(notifications: Boolean, speaker: Boolean, pttSounds: Boolean, vibration: Boolean, onBack: () -> Unit, onNotifications: (Boolean) -> Unit, onSpeaker: (Boolean) -> Unit, onPttSounds: (Boolean) -> Unit, onVibration: (Boolean) -> Unit, onAudio: () -> Unit, onHelp: () -> Unit, onAbout: () -> Unit, onPermissions: () -> Unit) {
     ScreenShell("الإعدادات", onBack) {
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(8.dp))
+        Text("التفضيلات العامة", color = Color(0xFF69B5FF), fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp, bottom = 7.dp))
         SettingInfoRow("المظهر", "الثيم الأزرق الليلي المعتمد", Icons.Default.Palette)
+        SettingInfoRow("اللغة", "العربية — اللغة المتاحة حالياً", Icons.Default.Language)
+
+        Spacer(Modifier.height(5.dp))
+        Text("الصوت والتنبيهات", color = Color(0xFF69B5FF), fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp, bottom = 7.dp))
         SettingSwitch("الإشعارات", "تفضيل التنبيهات — يتطلب تفعيل خدمة الإشعارات", Icons.Default.Notifications, notifications, onNotifications)
         SettingSwitch("مكبر الصوت", "تفضيل تشغيل الصوت عبر مكبر الجهاز", Icons.Default.VolumeUp, speaker, onSpeaker)
         SettingSwitch("نغمات بداية ونهاية النداء", "تشغيل النغمتين المرفقتين دون إنترنت", Icons.Default.NotificationsActive, pttSounds, onPttSounds)
         SettingSwitch("الاهتزاز عند النداء", "اهتزاز قصير عند الضغط والإفلات", Icons.Default.Vibration, vibration, onVibration)
         ActionRow("الصوت والنداء", "إعدادات الميكروفون ومكبر الصوت", Icons.Default.GraphicEq, onAudio)
-        SettingInfoRow("اللغة", "العربية — اللغة المتاحة حالياً", Icons.Default.Language)
+
+        Spacer(Modifier.height(5.dp))
+        Text("الدعم والتطبيق", color = Color(0xFF69B5FF), fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp, bottom = 7.dp))
         ActionRow("الأذونات", "إدارة إذن الميكروفون وإعدادات التطبيق من أندرويد", Icons.Default.Security, onPermissions)
         ActionRow("المساعدة والدعم", "تعرف على طريقة استخدام واضح", Icons.Default.Help, onHelp)
         ActionRow("حول التطبيق", "معلومات عن واضح والإصدار", Icons.Default.Info, onAbout)
         Spacer(Modifier.height(10.dp))
+        Text("إعداد وبرمجة أبو الدرغام البحراني", color = Muted, fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
+        Text("الإصدار الأول", color = Muted, fontSize = 10.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
         Text("واضح • تواصل أسرع واستجابة أوضح", color = Muted, fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
     }
 }
@@ -1206,6 +1275,8 @@ private fun ConversationScreen(token: String, channelCode: String, accountCode: 
     var sending by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var showEmoji by remember { mutableStateOf(false) }
+    var alerting by remember { mutableStateOf(false) }
+    var alertNotice by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(token, channelCode) {
         if (token.isBlank()) {
@@ -1272,6 +1343,28 @@ private fun ConversationScreen(token: String, channelCode: String, accountCode: 
                 detectTapGestures(onPress = { onPressStart(); tryAwaitRelease(); onPressEnd() })
             }, contentAlignment = Alignment.Center) { Icon(Icons.Default.Mic, "اضغط باستمرار للتحدث", tint = Color.White) }
             IconButton(onClick = { showEmoji = !showEmoji }) { Icon(Icons.Default.EmojiEmotions, "الرموز التعبيرية", tint = Mint) }
+            if (channelCode == "1") {
+                IconButton(
+                    enabled = !alerting && token.isNotBlank(),
+                    onClick = {
+                        alerting = true
+                        alertNotice = null
+                        scope.launch {
+                            try {
+                                val delivered = WadehApi.sendRoomAlert(token, channelCode)
+                                alertNotice = if (delivered > 0) "تم إرسال تنبيه الغرفة إلى $delivered جهاز." else "لا يوجد أعضاء آخرون مسجلون للإشعارات حالياً."
+                            } catch (e: Exception) {
+                                alertNotice = e.message ?: "تعذر إرسال تنبيه الغرفة."
+                            } finally {
+                                alerting = false
+                            }
+                        }
+                    }
+                ) {
+                    if (alerting) CircularProgressIndicator(modifier = Modifier.size(20.dp), color = Mint, strokeWidth = 2.dp)
+                    else Icon(Icons.Default.NotificationsActive, "تنبيه أعضاء الغرفة", tint = Mint)
+                }
+            }
             OutlinedTextField(
                 value = draft,
                 onValueChange = { if (it.length <= 1000) draft = it },
@@ -1305,6 +1398,7 @@ private fun ConversationScreen(token: String, channelCode: String, accountCode: 
                 }
             ) { Icon(Icons.Default.Send, "إرسال", tint = if (draft.isNotBlank()) Mint else Muted) }
         }
+        if (!alertNotice.isNullOrBlank()) Text(alertNotice!!, color = Mint, fontSize = 10.sp, modifier = Modifier.padding(top = 4.dp))
         Text("تظهر الرسائل لأعضاء القناة فقط ويتم تحديثها تلقائياً.", color = Muted, fontSize = 10.sp, modifier = Modifier.padding(top = 4.dp))
     }
 }
