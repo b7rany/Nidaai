@@ -42,6 +42,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -731,25 +732,41 @@ private fun HomeScreen(
 
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Card(Modifier.weight(1f).height(tileHeight), colors = CardDefaults.cardColors(containerColor = Panel2), shape = RoundedCornerShape(14.dp), border = BorderStroke(2.dp, Blue)) {
-                        Column(Modifier.fillMaxSize().padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                            Icon(Icons.Default.Groups, contentDescription = null, tint = Red, modifier = Modifier.size(if (compact) 23.dp else 27.dp))
-                            Text(if (voiceConnected) (participants + 1).toString() else "0", color = Color.White, fontSize = if (compact) 22.sp else 25.sp, fontWeight = FontWeight.Black, maxLines = 1)
-                            Text("المتواجدون بالغرفة", color = Color.White, fontSize = if (narrowScreen) 9.sp else 10.sp, fontWeight = FontWeight.Bold, maxLines = 2, textAlign = TextAlign.Center, lineHeight = 12.sp)
-                        }
-                    }
-                    Card(Modifier.weight(1f).height(tileHeight), colors = CardDefaults.cardColors(containerColor = Panel2), shape = RoundedCornerShape(14.dp), border = BorderStroke(2.dp, Blue)) {
+                    // RTL: first tile is at the far right, then center, then far left.
+                    Card(
+                        Modifier.weight(1f).height(tileHeight).shadow(13.dp, RoundedCornerShape(14.dp), ambientColor = Color(0xFF28C7FF), spotColor = Color(0xFF28C7FF)),
+                        colors = CardDefaults.cardColors(containerColor = Panel2),
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(2.dp, Color(0xFF35B8FF))
+                    ) {
                         Column(Modifier.fillMaxSize().padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                             Icon(Icons.Default.RecordVoiceOver, contentDescription = null, tint = Mint, modifier = Modifier.size(if (compact) 24.dp else 28.dp))
                             Text(speakerCode.ifBlank { "—" }, color = Mint, fontSize = if (compact) 17.sp else 20.sp, fontWeight = FontWeight.Black, maxLines = 1)
                             Text("معرّف المنادي", color = Color.White, fontSize = if (narrowScreen) 9.sp else 10.sp, fontWeight = FontWeight.Bold, maxLines = 2, textAlign = TextAlign.Center, lineHeight = 12.sp)
                         }
                     }
-                    Card(Modifier.weight(1f).height(tileHeight), colors = CardDefaults.cardColors(containerColor = Panel2), shape = RoundedCornerShape(14.dp), border = BorderStroke(2.dp, Blue)) {
+                    Card(
+                        Modifier.weight(1f).height(tileHeight).shadow(13.dp, RoundedCornerShape(14.dp), ambientColor = Color(0xFF28C7FF), spotColor = Color(0xFF28C7FF)),
+                        colors = CardDefaults.cardColors(containerColor = Panel2),
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(2.dp, Color(0xFF35B8FF))
+                    ) {
                         Column(Modifier.fillMaxSize().padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                             Icon(Icons.Default.Speed, contentDescription = null, tint = Mint, modifier = Modifier.size(if (compact) 23.dp else 27.dp))
                             Text(internetSpeedKb?.let { String.format(java.util.Locale.US, "%.1f", it) } ?: "—", color = Color.White, fontSize = if (compact) 20.sp else 23.sp, fontWeight = FontWeight.Black, maxLines = 1)
                             Text("سرعة النت KB/s", color = Color.White, fontSize = if (narrowScreen) 9.sp else 10.sp, fontWeight = FontWeight.Bold, maxLines = 2, textAlign = TextAlign.Center, lineHeight = 12.sp)
+                        }
+                    }
+                    Card(
+                        Modifier.weight(1f).height(tileHeight).shadow(13.dp, RoundedCornerShape(14.dp), ambientColor = Color(0xFF36E28B), spotColor = Color(0xFF36E28B)),
+                        colors = CardDefaults.cardColors(containerColor = Panel2),
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(2.dp, Color(0xFF36D98A))
+                    ) {
+                        Column(Modifier.fillMaxSize().padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                            Icon(Icons.Default.Groups, contentDescription = null, tint = Color(0xFF36D98A), modifier = Modifier.size(if (compact) 23.dp else 27.dp))
+                            Text(if (voiceConnected) (participants + 1).toString() else "0", color = Color.White, fontSize = if (compact) 22.sp else 25.sp, fontWeight = FontWeight.Black, maxLines = 1)
+                            Text("المتواجدون بالغرفة", color = Color.White, fontSize = if (narrowScreen) 9.sp else 10.sp, fontWeight = FontWeight.Bold, maxLines = 2, textAlign = TextAlign.Center, lineHeight = 12.sp)
                         }
                     }
                 }
@@ -838,7 +855,7 @@ private fun HomeScreen(
             Spacer(Modifier.height(if (compact) 4.dp else 7.dp))
             Card(
                 modifier = Modifier.fillMaxWidth().height(if (compact) 58.dp else 68.dp),
-                colors = CardDefaults.cardColors(containerColor = if (activeWadehTheme == 3) Color(0xFF38271D) else if (activeWadehTheme == 2) Color(0xFF101010) else Color(0xFF041A43)),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF041A43)),
                 shape = RoundedCornerShape(16.dp),
                 border = BorderStroke(if (active) 2.dp else 1.dp, if (active) Color(0xFFFF3030) else Blue)
             ) {
@@ -1334,7 +1351,12 @@ private fun ConversationScreen(token: String, channelCode: String, accountCode: 
 
     val listState = rememberLazyListState()
     val keyboardOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-    LaunchedEffect(messages.size, keyboardOpen) { if (messages.isNotEmpty()) listState.animateScrollToItem(messages.lastIndex) }
+    LaunchedEffect(messages.size, keyboardOpen) {
+        if (messages.isNotEmpty()) {
+            if (keyboardOpen) delay(180)
+            listState.animateScrollToItem(messages.lastIndex)
+        }
+    }
 
     LaunchedEffect(token, channelCode) {
         if (token.isBlank()) {
@@ -1361,8 +1383,8 @@ private fun ConversationScreen(token: String, channelCode: String, accountCode: 
     }
 
     ScreenShell("محادثة القناة $channelCode", onBack) {
-        Card(Modifier.fillMaxWidth().weight(1f, fill = false), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp)) {
-            Column(Modifier.fillMaxWidth().heightIn(min = 300.dp, max = 520.dp).padding(10.dp)) {
+        Card(Modifier.fillMaxWidth().weight(1f), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp)) {
+            Column(Modifier.fillMaxSize().padding(10.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text("رسائل نصية ورموز تعبيرية فقط", color = Muted, fontSize = 11.sp)
                     Text("${messages.size} رسالة", color = Mint, fontSize = 11.sp)
