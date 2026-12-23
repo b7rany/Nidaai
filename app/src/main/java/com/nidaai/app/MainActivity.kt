@@ -13,6 +13,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -172,6 +174,28 @@ private fun WadehApp(fontScale: Float, onFontScaleChange: (Float) -> Unit) {
     var accountCode by remember { mutableStateOf("") }
     var sessionToken by remember { mutableStateOf(WadehSession.token(context)) }
     var signedIn by remember { mutableStateOf(sessionToken.isNotBlank()) }
+
+    // Release Agora and Android's communication audio route whenever Wadeh leaves foreground.
+    // This prevents other apps (for example WhatsApp) from seeing a stale active-call session.
+    val lifecycleOwner = (context as? ComponentActivity)?.lifecycle
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) {
+                runCatching { voiceClient?.leave() }
+                voiceClient = null
+                runCatching { setVoiceKeepAlive(context, false) }
+                voiceJoined = false
+                voiceConnecting = false
+                isTransmitting = false
+                reconnectRequested = false
+                audioLevel = 0
+                activeSpeakerCode = ""
+                notice = "تم إيقاف الاتصال الصوتي عند مغادرة التطبيق."
+            }
+        }
+        lifecycleOwner?.addObserver(observer)
+        onDispose { lifecycleOwner?.removeObserver(observer) }
+    }
     var accountBusy by remember { mutableStateOf(false) }
     var accountError by remember { mutableStateOf<String?>(null) }
     var channels by remember { mutableStateOf<List<WadehChannel>>(emptyList()) }
