@@ -52,6 +52,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.launch
 import com.google.firebase.messaging.FirebaseMessaging
+import kotlinx.coroutines.tasks.await
 import kotlin.math.abs
 import kotlin.math.sin
 
@@ -458,9 +459,8 @@ private fun WadehApp() {
                                 runCatching {
                                     val firebaseApp = WadehFirebase.initialize(context)
                                     if (firebaseApp != null) {
-                                        FirebaseMessaging.getInstance(firebaseApp).token.addOnSuccessListener { deviceToken ->
-                                            scope.launch { runCatching { WadehApi.unregisterPushToken(sessionToken, deviceToken) } }
-                                        }
+                                        val deviceToken = FirebaseMessaging.getInstance(firebaseApp).token.await()
+                                        WadehApi.unregisterPushToken(sessionToken, deviceToken)
                                     }
                                 }
                                 WadehApi.logout(sessionToken)
