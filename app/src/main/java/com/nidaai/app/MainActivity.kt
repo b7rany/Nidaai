@@ -870,12 +870,12 @@ private fun FrequencyTile(code: String, channel: String, modifier: Modifier) {
 @Composable
 private fun BottomBar(current: WadehPage, onSelect: (WadehPage) -> Unit) {
     NavigationBar(containerColor = Color(0xFF001746), contentColor = Color.White) {
-        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
             val tabs = listOf(
-                Triple(WadehPage.Settings, "الإعدادات", Icons.Default.Settings),
+                Triple(WadehPage.Home, "الرئيسية", Icons.Default.Home),
                 Triple(WadehPage.Conversation, "الرسائل", Icons.Default.Chat),
                 Triple(WadehPage.OnlineUsers, "المتواجدون", Icons.Default.Groups),
-                Triple(WadehPage.Home, "الرئيسية", Icons.Default.Home)
+                Triple(WadehPage.Settings, "الإعدادات", Icons.Default.Settings)
             )
             tabs.forEach { (target, label, icon) ->
                 NavigationBarItem(selected = current == target, onClick = { onSelect(target) }, icon = { Icon(icon, null) }, label = { Text(label, fontSize = 9.sp) },
