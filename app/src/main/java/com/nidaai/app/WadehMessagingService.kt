@@ -63,6 +63,9 @@ class WadehMessagingService : FirebaseMessagingService() {
     override fun onMessageReceived(message: RemoteMessage) {
         super.onMessageReceived(message)
         if (message.data["type"] != "room_alert") return
+        val notificationsEnabled = getSharedPreferences("wadeh_settings", Context.MODE_PRIVATE)
+            .getBoolean("notifications_enabled", true)
+        if (!notificationsEnabled) return
 
         val senderName = message.data["sender_name"].orEmpty().trim()
         val title = if (senderName.isNotBlank()) "تنبيه من $senderName" else message.data["title"].orEmpty().ifBlank { "تنبيه من الغرفة" }
