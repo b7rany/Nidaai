@@ -1070,6 +1070,7 @@ private fun SettingsScreen(notifications: Boolean, speaker: Boolean, pttSounds: 
         Spacer(Modifier.height(10.dp))
         Text("تصميم وبرمجة", color = Muted, fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
         Text("أبو الدرغام البحراني", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.CenterHorizontally))
+        Text("الإصدار ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", color = Muted, fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
         }
     }
 }
