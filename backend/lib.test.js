@@ -13,8 +13,14 @@ test("accepts a valid three-digit public humanitarian channel", () => {
   assert.equal(result.value.code, "245");
 });
 
-test("rejects channel codes that are not exactly three digits", () => {
-  assert.equal(validateChannel({ code: "24", name: "فريق", kind: "general" }).ok, false);
+test("accepts the single-digit public room code 1", () => {
+  const result = validateChannel({ code: "1", name: "الغرفة العامة", kind: "general" });
+  assert.equal(result.ok, true);
+  assert.equal(result.value.code, "1");
+});
+
+test("rejects channel codes outside one to three digits", () => {
+  assert.equal(validateChannel({ code: "1234", name: "فريق", kind: "general" }).ok, false);
   assert.equal(validateChannel({ code: "24A", name: "فريق", kind: "general" }).ok, false);
 });
 
@@ -28,6 +34,12 @@ test("private channels cannot be listed as public", () => {
   assert.equal(result.ok, false);
 });
 
+test("allows an administrator to change a channel code to 1", () => {
+  const result = validateChannelUpdate({ code: "1" });
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.value, { code: "1" });
+});
+
 test("allows an administrator to change a channel to another three-digit code", () => {
   const result = validateChannelUpdate({ code: "456" });
   assert.equal(result.ok, true);
@@ -35,7 +47,7 @@ test("allows an administrator to change a channel to another three-digit code", 
 });
 
 test("rejects an invalid channel code during update", () => {
-  assert.equal(validateChannelUpdate({ code: "45" }).ok, false);
+  assert.equal(validateChannelUpdate({ code: "1234" }).ok, false);
   assert.equal(validateChannelUpdate({ code: "4A6" }).ok, false);
 });
 
