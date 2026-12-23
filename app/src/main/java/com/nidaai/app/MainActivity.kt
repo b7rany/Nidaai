@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.sin
@@ -729,7 +730,7 @@ private fun HomeScreen(
                 label = "voice-wave-phase"
             )
             Card(
-                modifier = Modifier.fillMaxWidth().height(if (compact) 112.dp else 132.dp),
+                modifier = Modifier.fillMaxWidth().height(if (compact) 64.dp else 74.dp),
                 colors = CardDefaults.cardColors(containerColor = Color(0xFF041A43)),
                 shape = RoundedCornerShape(16.dp),
                 border = BorderStroke(if (active) 2.dp else 1.dp, if (active) Color(0xFFFF3030) else Color(0xFF2466A8))
@@ -750,8 +751,8 @@ private fun HomeScreen(
                             }
                             Box(
                                 Modifier
-                                    .width(5.dp)
-                                    .height(waveHeight.coerceIn(7f, if (compact) 76f else 88f).dp)
+                                    .width(3.dp)
+                                    .height((waveHeight * 0.48f).coerceIn(4f, if (compact) 36f else 42f).dp)
                                     .clip(CircleShape)
                                     .background(if (active) Color(0xFFFF3030) else Color(0xFF79BDF4))
                             )
@@ -1031,7 +1032,7 @@ private fun ThemePicker(selectedTheme: Int, onTheme: (Int) -> Unit) {
                 Icon(Icons.Default.Palette, null, tint = Mint)
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("المظهر والثيمات", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("المظهر والثيم", color = Color.White, fontWeight = FontWeight.Bold)
                     Text("اختر مظهر التطبيق واحفظ اختيارك تلقائياً", color = Muted, fontSize = 10.sp)
                 }
             }
@@ -1059,7 +1060,6 @@ private fun SettingsScreen(notifications: Boolean, speaker: Boolean, pttSounds: 
         Spacer(Modifier.height(12.dp))
         ThemePicker(selectedTheme, onTheme)
         ActionRow("الصوت والنداء", "الإشعارات ومكبر الصوت والنغمات والاهتزاز", Icons.Default.GraphicEq, onAudio)
-        ActionRow("المظهر والثيم", "اختيار مظهر التطبيق", Icons.Default.Palette) { }
         SettingInfoRow("اللغة", "العربية — اللغة المتاحة حالياً", Icons.Default.Language)
         ActionRow("الأذونات", "إدارة إذن الميكروفون وإعدادات التطبيق من أندرويد", Icons.Default.Security, onPermissions)
         ActionRow("المساعدة والدعم", "تعرف على طريقة استخدام واضح", Icons.Default.Help, onHelp)
@@ -1272,7 +1272,8 @@ private fun ConversationScreen(token: String, channelCode: String, accountCode: 
     var showEmoji by remember { mutableStateOf(false) }
 
     val listState = rememberLazyListState()
-    LaunchedEffect(messages.size) { if (messages.isNotEmpty()) listState.animateScrollToItem(messages.lastIndex) }
+    val keyboardOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    LaunchedEffect(messages.size, keyboardOpen) { if (messages.isNotEmpty()) listState.animateScrollToItem(messages.lastIndex) }
 
     LaunchedEffect(token, channelCode) {
         if (token.isBlank()) {
