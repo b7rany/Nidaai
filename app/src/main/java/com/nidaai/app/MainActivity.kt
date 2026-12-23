@@ -148,7 +148,7 @@ private fun WadehApp() {
     var reconnectRequested by remember { mutableStateOf(false) }
     var voiceClient by remember { mutableStateOf<WadehVoiceClient?>(null) }
     var notifications by remember { mutableStateOf(settingsPrefs.getBoolean("notifications_enabled", true)) }
-    var speaker by remember { mutableStateOf(true) }
+    var speaker by remember { mutableStateOf(settingsPrefs.getBoolean("speaker_enabled", true)) }
     var channelName by remember { mutableStateOf("") }
     var profileName by remember { mutableStateOf(WadehSession.displayName(context).ifBlank { "اسم المستخدم" }) }
     var accountCode by remember { mutableStateOf("") }
@@ -418,7 +418,7 @@ private fun WadehApp() {
                 }, onActivity = { go(WadehPage.Activity) }, onNotifications = { go(WadehPage.Notifications) })
                 WadehPage.Settings -> SettingsScreen(notifications, speaker, pttSoundsEnabled, vibrationEnabled, selectedTheme = activeWadehTheme, onBack = { go(WadehPage.Home) },
                     onTheme = { activeWadehTheme = it; settingsPrefs.edit().putInt("appearance_theme", it).apply() },
-                    onNotifications = { notifications = it; settingsPrefs.edit().putBoolean("notifications_enabled", it).apply() }, onSpeaker = { speaker = it; voiceClient?.setSpeakerEnabled(it) },
+                    onNotifications = { notifications = it; settingsPrefs.edit().putBoolean("notifications_enabled", it).apply() }, onSpeaker = { speaker = it; settingsPrefs.edit().putBoolean("speaker_enabled", it).apply(); voiceClient?.setSpeakerEnabled(it) },
                     onPttSounds = { pttSoundsEnabled = it; settingsPrefs.edit().putBoolean("ptt_sounds", it).apply() },
                     onVibration = { vibrationEnabled = it; settingsPrefs.edit().putBoolean("ptt_vibration", it).apply() },
                     onAudio = { go(WadehPage.AudioSettings) }, onHelp = { go(WadehPage.Help) }, onAbout = { go(WadehPage.About) },
@@ -431,7 +431,7 @@ private fun WadehApp() {
                 WadehPage.AudioSettings -> AudioSettingsScreen(
                     speaker, receiveVolume, microphoneSensitivity, dataSaverEnabled, audioLevel, isTransmitting,
                     onBack = { go(WadehPage.Settings) },
-                    onSpeaker = { speaker = it; voiceClient?.setSpeakerEnabled(it) },
+                    onSpeaker = { speaker = it; settingsPrefs.edit().putBoolean("speaker_enabled", it).apply(); voiceClient?.setSpeakerEnabled(it) },
                     onReceiveVolume = { receiveVolume = it; settingsPrefs.edit().putInt("receive_volume", it).apply(); voiceClient?.setPlaybackVolume(it) },
                     onMicrophoneSensitivity = { microphoneSensitivity = it; settingsPrefs.edit().putInt("mic_sensitivity", it).apply(); voiceClient?.setMicrophoneSensitivity(it) },
                     onDataSaver = { dataSaverEnabled = it; settingsPrefs.edit().putBoolean("data_saver", it).apply(); voiceClient?.setDataSaver(it) },
@@ -1003,7 +1003,7 @@ private fun SettingsScreen(notifications: Boolean, speaker: Boolean, pttSounds: 
         Spacer(Modifier.height(12.dp))
         ThemePicker(selectedTheme, onTheme)
         SettingSwitch("الإشعارات", "تفضيل التنبيهات — يتطلب تفعيل خدمة الإشعارات", Icons.Default.Notifications, notifications, onNotifications)
-        SettingSwitch("مكبر الصوت", "تفضيل تشغيل الصوت عبر مكبر الجهاز", Icons.Default.VolumeUp, speaker, onSpeaker)
+        SettingSwitch("تحويل الصوت إلى مكبر الصوت (Speaker)", "مفعّل افتراضياً لإخراج النداء من مكبر الهاتف. أوقفه لاستخدام سماعة الأذن.", Icons.Default.VolumeUp, speaker, onSpeaker)
         SettingSwitch("نغمات بداية ونهاية النداء", "تشغيل النغمتين المرفقتين دون إنترنت", Icons.Default.NotificationsActive, pttSounds, onPttSounds)
         SettingSwitch("الاهتزاز عند النداء", "اهتزاز قصير عند الضغط والإفلات", Icons.Default.Vibration, vibration, onVibration)
         ActionRow("الصوت والنداء", "إعدادات الميكروفون ومكبر الصوت", Icons.Default.GraphicEq, onAudio)
@@ -1036,7 +1036,7 @@ private fun AudioSettingsScreen(speaker: Boolean, receiveVolume: Int, microphone
             }
         }
         Spacer(Modifier.height(14.dp))
-        SettingSwitch("مكبر الصوت", "تفضيل إخراج الصوت عبر مكبر الجهاز", Icons.Default.VolumeUp, speaker, onSpeaker)
+        SettingSwitch("تحويل الصوت إلى مكبر الصوت (Speaker)", "مفعّل افتراضياً لإخراج النداء من مكبر الهاتف. أوقفه لاستخدام سماعة الأذن.", Icons.Default.VolumeUp, speaker, onSpeaker)
         SettingSwitch("توفير البيانات", "استخدام ملف صوت منخفض النطاق للشبكات الضعيفة", Icons.Default.DataSaverOn, dataSaver, onDataSaver)
         Card(Modifier.fillMaxWidth().padding(bottom = 9.dp), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(13.dp)) {
             Column(Modifier.fillMaxWidth().padding(14.dp)) {
