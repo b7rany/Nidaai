@@ -3,6 +3,7 @@ const crypto = require("node:crypto");
 const { promisify } = require("node:util");
 const scrypt = promisify(crypto.scrypt);
 const { Pool } = require("pg");
+const { GoogleAuth } = require("google-auth-library");
 const { validateChannel, validateChannelUpdate } = require("./lib");
 const { RtcTokenBuilder, RtcRole } = require("agora-token");
 const handleMembershipRoute = require("./memberships");
@@ -27,6 +28,58 @@ const pool = new Pool({
 });
 
 const schema = require("./schema");
+
+let firebaseAuth;
+function firebasePushConfigured() {
+  return Boolean(
+    process.env.FIREBASE_PROJECT_ID &&
+    process.env.FIREBASE_CLIENT_EMAIL &&
+    process.env.FIREBASE_PRIVATE_KEY
+  );
+}
+
+async function sendRoomAlertPush(deviceToken, data) {
+  const projectId = String(process.env.FIREBASE_PROJECT_ID || "").trim();
+  const credentials = {
+    client_email: String(process.env.FIREBASE_CLIENT_EMAIL || "").trim(),
+    private_key: String(process.env.FIREBASE_PRIVATE_KEY || "").replace(/\\n/g, "\n")
+  };
+  if (!projectId || !credentials.client_email || !credentials.private_key) {
+    throw new Error("Firebase push credentials are not configured.");
+  }
+  if (!firebaseAuth) {
+    firebaseAuth = new GoogleAuth({
+      credentials,
+      scopes: ["https://www.googleapis.com/auth/firebase.messaging"]
+    });
+  }
+  const client = await firebaseAuth.getClient();
+  const access = await client.getAccessToken();
+  const response = await fetch(
+    `https://fcm.googleapis.com/v1/projects/${projectId}/messages:send`,
+    {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${access.token || access}`,
+        "content-type": "application/json"
+      },
+      body: JSON.stringify({
+        message: {
+          token: deviceToken,
+          data,
+          android: { priority: "HIGH", ttl: "60s" }
+        }
+      })
+    }
+  );
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const details = JSON.stringify(result);
+    const invalid = /UNREGISTERED|registration-token-not-registered|NOT_FOUND/.test(details);
+    return { ok: false, invalid, error: details };
+  }
+  return { ok: true, invalid: false };
+}
 
 function send(res, status, payload) {
   const body = JSON.stringify(payload);
@@ -269,6 +322,86 @@ async function handle(req, res) {
     }
   }
 
+
+  // Register or refresh the current Android device's Firebase token.
+  if (url.pathname === "/api/v1/push/register" && (req.method === "POST" || req.method === "DELETE")) {
+    const user = await currentUser(req);
+    if (!user) return send(res, 401, { error: "يلزم تسجيل الدخول." });
+    const body = await readJson(req);
+    const token = typeof body?.token === "string" ? body.token.trim() : "";
+    if (token.length < 20 || token.length > 4096) {
+      return send(res, 400, { error: "رمز إشعارات الجهاز غير صالح." });
+    }
+    if (req.method === "DELETE") {
+      await pool.query("DELETE FROM device_push_tokens WHERE token = $1 AND user_id = $2", [token, user.id]);
+      return send(res, 200, { status: "unregistered" });
+    }
+    await pool.query(
+      `INSERT INTO device_push_tokens (token, user_id, platform)
+       VALUES ($1, $2, 'android')
+       ON CONFLICT (token) DO UPDATE
+         SET user_id = EXCLUDED.user_id, platform = EXCLUDED.platform, updated_at = NOW()`,
+      [token, user.id]
+    );
+    return send(res, 200, { status: "registered" });
+  }
+
+  // A room alert is sent to every other member of the public room (101).
+  // The Android client vibrates in-room when foregrounded, otherwise it posts a notification.
+  if (req.method === "POST" && url.pathname === "/api/v1/room/alert") {
+    const user = await currentUser(req);
+    if (!user) return send(res, 401, { error: "يلزم تسجيل الدخول." });
+    const body = await readJson(req);
+    const channelCode = String(body?.channel_code || "").trim();
+    if (channelCode !== "101") return send(res, 400, { error: "التنبيه متاح للغرفة العامة فقط." });
+    const membership = await pool.query(
+      `SELECT c.id FROM channels c
+         JOIN channel_members m ON m.channel_id = c.id
+        WHERE c.code = '101' AND c.is_active = TRUE AND c.visibility = 'public'
+          AND m.user_id = $1`,
+      [user.id]
+    );
+    if (!membership.rowCount) return send(res, 403, { error: "يجب الانضمام إلى الغرفة العامة أولاً." });
+
+    const recipients = await pool.query(
+      `SELECT DISTINCT d.token
+         FROM channel_members m
+         JOIN device_push_tokens d ON d.user_id = m.user_id
+        WHERE m.channel_id = $1 AND m.user_id <> $2`,
+      [membership.rows[0].id, user.id]
+    );
+    if (!recipients.rowCount) return send(res, 200, { delivered: 0, message: "لا يوجد أعضاء آخرون مسجلون للإشعارات حالياً." });
+    if (!firebasePushConfigured()) {
+      return send(res, 503, { error: "إشعارات الهاتف لم تُفعّل بعد على الخادم." });
+    }
+
+    const cooldown = await pool.query(
+      `UPDATE users SET last_room_alert_at = NOW()
+        WHERE id = $1
+          AND (last_room_alert_at IS NULL OR last_room_alert_at < NOW() - INTERVAL '10 seconds')
+        RETURNING id`,
+      [user.id]
+    );
+    if (!cooldown.rowCount) return send(res, 429, { error: "انتظر 10 ثوانٍ قبل إرسال تنبيه جديد." });
+
+    const data = {
+      type: "room_alert",
+      title: "تنبيه من الغرفة",
+      body: "هناك شخص بانتظارك في الغرفة",
+      sender_name: String(user.display_name || "أحد الأعضاء").slice(0, 60),
+      sender_code: String(user.user_code || ""),
+      channel_code: "101"
+    };
+    const outcomes = await Promise.all(
+      recipients.rows.map(async row => ({ token: row.token, ...(await sendRoomAlertPush(row.token, data)) }))
+    );
+    const invalidTokens = outcomes.filter(item => item.invalid).map(item => item.token);
+    if (invalidTokens.length) {
+      await pool.query("DELETE FROM device_push_tokens WHERE token = ANY($1::text[])", [invalidTokens]);
+    }
+    const delivered = outcomes.filter(item => item.ok).length;
+    return send(res, 200, { delivered, failed: outcomes.length - delivered });
+  }
 
   // Text-only channel chat. Membership is checked for every read and write.
   if ((req.method === "GET" || req.method === "POST") && url.pathname === "/api/v1/messages") {
