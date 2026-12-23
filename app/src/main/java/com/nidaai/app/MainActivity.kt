@@ -174,6 +174,7 @@ private fun WadehApp(fontScale: Float, onFontScaleChange: (Float) -> Unit) {
     var accountCode by remember { mutableStateOf("") }
     var sessionToken by remember { mutableStateOf(WadehSession.token(context)) }
     var signedIn by remember { mutableStateOf(sessionToken.isNotBlank()) }
+    var notice by remember { mutableStateOf("سجّل الدخول وانضم إلى قناة لبدء الاتصال الصوتي.") }
 
     // Release Agora and Android's communication audio route whenever Wadeh leaves foreground.
     // This prevents other apps (for example WhatsApp) from seeing a stale active-call session.
@@ -203,7 +204,6 @@ private fun WadehApp(fontScale: Float, onFontScaleChange: (Float) -> Unit) {
     var onlineUsersError by remember { mutableStateOf<String?>(null) }
     var channelError by remember { mutableStateOf<String?>(null) }
     var inviteToken by remember { mutableStateOf("") }
-    var notice by remember { mutableStateOf("سجّل الدخول وانضم إلى قناة لبدء الاتصال الصوتي.") }
 
     val go: (WadehPage) -> Unit = { page = it }
 
