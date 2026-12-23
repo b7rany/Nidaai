@@ -358,7 +358,7 @@ private fun WadehApp() {
             }
         }
     }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(WadehAppState.openRoomRequested) {
         if (WadehAppState.openRoomRequested) {
             page = WadehPage.Conversation
             WadehAppState.openRoomRequested = false
@@ -450,10 +450,21 @@ private fun WadehApp() {
                             setVoiceKeepAlive(context, false)
                             voiceClient = null
                             voiceJoined = false
+                            WadehAppState.inRoom = false
                             voiceConnecting = false
                             reconnectRequested = false
                             isTransmitting = false
-                            if (sessionToken.isNotBlank()) WadehApi.logout(sessionToken)
+                            if (sessionToken.isNotBlank()) {
+                                runCatching {
+                                    val firebaseApp = WadehFirebase.initialize(context)
+                                    if (firebaseApp != null) {
+                                        FirebaseMessaging.getInstance(firebaseApp).token.addOnSuccessListener { deviceToken ->
+                                            scope.launch { runCatching { WadehApi.unregisterPushToken(sessionToken, deviceToken) } }
+                                        }
+                                    }
+                                }
+                                WadehApi.logout(sessionToken)
+                            }
                         } catch (error: Exception) {
                             notice = error.message ?: "تعذر إنهاء الجلسة على الخادم."
                         } finally {
