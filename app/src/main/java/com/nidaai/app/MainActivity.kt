@@ -58,16 +58,16 @@ import kotlin.math.sin
 
 // Theme 1: blue night. Theme 2: pure black, restored from the approved settings.
 private var activeWadehTheme by mutableIntStateOf(2)
-private val Night: Color get() = if (activeWadehTheme == 2) Color(0xFF050505) else Color(0xFF031B55)
-private val Panel: Color get() = if (activeWadehTheme == 2) Color(0xFF111111) else Color(0xFF05285F)
-private val Panel2: Color get() = if (activeWadehTheme == 2) Color(0xFF1B1B1B) else Color(0xFF0A397B)
-private val Mint: Color get() = if (activeWadehTheme == 2) Color(0xFFBDBDBD) else Color(0xFF35D7FF)
-private val MintDark: Color get() = if (activeWadehTheme == 2) Color(0xFF333333) else Color(0xFF0874E8)
-private val Blue: Color get() = if (activeWadehTheme == 2) Color(0xFF424242) else Color(0xFF1689D8)
+private val Night: Color get() = when (activeWadehTheme) { 2 -> Color(0xFF050505); 3 -> Color(0xFF4A3427); else -> Color(0xFF031B55) }
+private val Panel: Color get() = when (activeWadehTheme) { 2 -> Color(0xFF111111); 3 -> Color(0xFF604633); else -> Color(0xFF05285F) }
+private val Panel2: Color get() = when (activeWadehTheme) { 2 -> Color(0xFF1B1B1B); 3 -> Color(0xFF76583E); else -> Color(0xFF0A397B) }
+private val Mint: Color get() = when (activeWadehTheme) { 2 -> Color(0xFFBDBDBD); 3 -> Color(0xFFFFD9A8); else -> Color(0xFF35D7FF) }
+private val MintDark: Color get() = when (activeWadehTheme) { 2 -> Color(0xFF333333); 3 -> Color(0xFF9A6B42); else -> Color(0xFF0874E8) }
+private val Blue: Color get() = when (activeWadehTheme) { 2 -> Color(0xFF424242); 3 -> Color(0xFFB78354); else -> Color(0xFF1689D8) }
 private val Red = Color(0xFFE53935)
-private val Paper: Color get() = if (activeWadehTheme == 2) Color(0xFF202020) else Color(0xFFEAF4FF)
-private val Ink: Color get() = if (activeWadehTheme == 2) Color(0xFFF5F5F5) else Color(0xFF102B49)
-private val Muted: Color get() = if (activeWadehTheme == 2) Color(0xFFBDBDBD) else Color(0xFFA9C7E8)
+private val Paper: Color get() = when (activeWadehTheme) { 2 -> Color(0xFF202020); 3 -> Color(0xFFEAD8C0); else -> Color(0xFFEAF4FF) }
+private val Ink: Color get() = when (activeWadehTheme) { 2 -> Color(0xFFF5F5F5); 3 -> Color(0xFF382719); else -> Color(0xFF102B49) }
+private val Muted: Color get() = when (activeWadehTheme) { 2 -> Color(0xFFBDBDBD); 3 -> Color(0xFFE4C8A6); else -> Color(0xFFA9C7E8) }
 
 private fun setVoiceKeepAlive(context: android.content.Context, enabled: Boolean) {
     val intent = android.content.Intent(context, VoiceKeepAliveService::class.java)
@@ -113,18 +113,25 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
+            val fontPrefs = remember { getSharedPreferences("wadeh_settings", android.content.Context.MODE_PRIVATE) }
+            var fontScale by remember { mutableFloatStateOf(fontPrefs.getFloat("font_scale", 1f).coerceIn(0.85f, 1.30f)) }
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                MaterialTheme(colorScheme = darkColorScheme(
-                    primary = Blue, secondary = Mint, background = Night, surface = Panel,
-                    onPrimary = Color.White, onSecondary = Color.White, onBackground = Color.White, onSurface = Color.White
-                )) { WadehApp() }
+                CompositionLocalProvider(LocalDensity provides LocalDensity.current.copy(fontScale = fontScale)) {
+                    MaterialTheme(colorScheme = darkColorScheme(
+                        primary = Blue, secondary = Mint, background = Night, surface = Panel,
+                        onPrimary = Color.White, onSecondary = Color.White, onBackground = Color.White, onSurface = Color.White
+                    )) { WadehApp(fontScale = fontScale, onFontScaleChange = { value ->
+                        fontScale = value.coerceIn(0.85f, 1.30f)
+                        fontPrefs.edit().putFloat("font_scale", fontScale).apply()
+                    }) }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun WadehApp() {
+private fun WadehApp(fontScale: Float, onFontScaleChange: (Float) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val settingsPrefs = remember { context.getSharedPreferences("wadeh_settings", android.content.Context.MODE_PRIVATE) }
@@ -407,7 +414,7 @@ private fun WadehApp() {
                                 audioLevel = 0
                                 if (pttSoundsEnabled) playPttSound(context, "ptt_end", toneGenerator, ToneGenerator.TONE_PROP_ACK)
                                 if (vibrationEnabled) vibratePtt(context)
-                                notice = "انتهى التحدث. أنت الآن في وضع الاستماع."
+                                notice = "تم إنهاء النداء."
                             } else {
                                 isTransmitting = false
                                 activeSpeakerCode = ""
@@ -468,6 +475,8 @@ private fun WadehApp() {
                     onReceiveVolume = { receiveVolume = it; settingsPrefs.edit().putInt("receive_volume", it).apply(); voiceClient?.setPlaybackVolume(it) },
                     onMicrophoneSensitivity = { microphoneSensitivity = it; settingsPrefs.edit().putInt("mic_sensitivity", it).apply(); voiceClient?.setMicrophoneSensitivity(it) },
                     onDataSaver = { dataSaverEnabled = it; settingsPrefs.edit().putBoolean("data_saver", it).apply(); voiceClient?.setDataSaver(it) },
+                    fontScale = fontScale,
+                    onFontScaleChange = onFontScaleChange,
                     onTestSound = { toneGenerator.startTone(ToneGenerator.TONE_PROP_BEEP, 180) }
                 )
                 WadehPage.About -> AboutScreen(onBack = { go(WadehPage.Settings) })
@@ -642,7 +651,11 @@ private fun HomeScreen(
         Column(
             Modifier
                 .fillMaxSize()
-                .background(Brush.verticalGradient(if (activeWadehTheme == 2) listOf(Color(0xFF050505), Color(0xFF171717), Color(0xFF050505)) else listOf(Color(0xFF031B55), Color(0xFF006BE8), Color(0xFF02194D))))
+                .background(Brush.verticalGradient(when (activeWadehTheme) {
+                    2 -> listOf(Color(0xFF050505), Color(0xFF171717), Color(0xFF050505))
+                    3 -> listOf(Color(0xFF4A3427), Color(0xFF98704E), Color(0xFF3B291F))
+                    else -> listOf(Color(0xFF031B55), Color(0xFF006BE8), Color(0xFF02194D))
+                }))
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = horizontalPadding),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -675,67 +688,19 @@ private fun HomeScreen(
             )
 
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Card(
-                        Modifier.weight(1f).height(tileHeight),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFF05285F)),
-                        shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(2.dp, Blue)
-                    ) {
-                        Column(
-                            Modifier.fillMaxSize().padding(5.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
-                        ) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Card(Modifier.weight(1f).height(tileHeight), colors = CardDefaults.cardColors(containerColor = Panel2), shape = RoundedCornerShape(14.dp), border = BorderStroke(2.dp, Blue)) {
+                        Column(Modifier.fillMaxSize().padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                             Icon(Icons.Default.Groups, contentDescription = null, tint = Red, modifier = Modifier.size(if (compact) 23.dp else 27.dp))
                             Text(if (voiceConnected) (participants + 1).toString() else "0", color = Color.White, fontSize = if (compact) 22.sp else 25.sp, fontWeight = FontWeight.Black, maxLines = 1)
-                            Text("المتواجدون بالغرفة", color = Color.White, fontSize = if (narrowScreen) 9.sp else 10.sp, fontWeight = FontWeight.Bold, maxLines = 2, softWrap = true, textAlign = TextAlign.Center, lineHeight = 12.sp)
+                            Text("المتواجدون بالغرفة", color = Color.White, fontSize = if (narrowScreen) 9.sp else 10.sp, fontWeight = FontWeight.Bold, maxLines = 2, textAlign = TextAlign.Center, lineHeight = 12.sp)
                         }
                     }
-                                        Card(
-                        Modifier.weight(1f).height(tileHeight),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFF05285F)),
-                        shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(2.dp, Blue)
-                    ) {
-                        Column(
-                            Modifier.fillMaxSize().padding(5.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            Icon(if (active) Icons.Default.Mic else Icons.Default.Headphones, contentDescription = null, tint = if (active) Mint else Color.White, modifier = Modifier.size(if (compact) 22.dp else 25.dp))
-                            Text(if (voiceConnected) "استماع" else "غير متصل", color = Color.White, fontSize = if (compact) 15.sp else 17.sp, fontWeight = FontWeight.Black, maxLines = 1)
-                            Text("حالة الاستماع", color = Color.White, fontSize = if (narrowScreen) 9.sp else 10.sp, fontWeight = FontWeight.Bold, maxLines = 2, softWrap = true, textAlign = TextAlign.Center, lineHeight = 12.sp)
-                            Spacer(Modifier.height(3.dp))
-                            Text("القناة العامة", color = Color(0xFF42E69B), fontSize = if (compact) 12.sp else 14.sp, fontWeight = FontWeight.Black, maxLines = 1)
-                        }
-                    }
-                    Card(
-                        Modifier.weight(1f).height(tileHeight),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFF05285F)),
-                        shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(2.dp, Mint)
-                    ) {
-                        Column(
-                            Modifier.fillMaxSize().padding(5.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            if (speakerCode.isNotBlank()) {
-                                Icon(Icons.Default.RecordVoiceOver, contentDescription = null, tint = Color(0xFF42E69B), modifier = Modifier.size(if (compact) 24.dp else 28.dp))
-                                Text(speakerCode, color = Color(0xFF42E69B), fontSize = if (compact) 17.sp else 20.sp, fontWeight = FontWeight.Black, maxLines = 1)
-                                Text("معرّف المنادي", color = Color.White, fontSize = if (narrowScreen) 9.sp else 10.sp, fontWeight = FontWeight.Bold, maxLines = 2, softWrap = true, textAlign = TextAlign.Center, lineHeight = 12.sp)
-                            } else {
-                                val signalBars = when (networkQuality) { "ممتازة" -> 5; "جيدة" -> 4; "متوسطة" -> 3; "ضعيفة" -> 2; "منقطعة" -> 0; else -> 0 }
-                                val signalColor = when { signalBars >= 4 -> Color(0xFF42E69B); signalBars == 3 -> Color(0xFFFFD166); signalBars in 1..2 -> Color(0xFFFF8A65); else -> Color(0xFF8095AE) }
-                                Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.Bottom) {
-                                    repeat(5) { i ->
-                                        Box(Modifier.width(6.dp).height((10 + i * 6).dp).clip(RoundedCornerShape(2.dp)).background(if (i < signalBars) signalColor else Color(0xFF29496D)))
-                                    }
-                                }
-                                Text(if (voiceConnected) networkQuality else "—", color = Mint, fontSize = if (compact) 15.sp else 17.sp, fontWeight = FontWeight.Black, maxLines = 1)
-                                Text("قوة الشبكة", color = Color.White, fontSize = if (narrowScreen) 9.sp else 10.sp, fontWeight = FontWeight.Bold, maxLines = 2, softWrap = true, textAlign = TextAlign.Center, lineHeight = 12.sp)
-                            }
+                    Card(Modifier.weight(1f).height(tileHeight), colors = CardDefaults.cardColors(containerColor = Panel2), shape = RoundedCornerShape(14.dp), border = BorderStroke(2.dp, Blue)) {
+                        Column(Modifier.fillMaxSize().padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                            Icon(Icons.Default.RecordVoiceOver, contentDescription = null, tint = Mint, modifier = Modifier.size(if (compact) 24.dp else 28.dp))
+                            Text(speakerCode.ifBlank { "—" }, color = Mint, fontSize = if (compact) 17.sp else 20.sp, fontWeight = FontWeight.Black, maxLines = 1)
+                            Text("معرّف المنادي", color = Color.White, fontSize = if (narrowScreen) 9.sp else 10.sp, fontWeight = FontWeight.Bold, maxLines = 2, textAlign = TextAlign.Center, lineHeight = 12.sp)
                         }
                     }
                 }
@@ -823,7 +788,14 @@ private fun HomeScreen(
             }
 
             Spacer(Modifier.height(if (compact) 7.dp else 10.dp))
-            VoiceWaveform(active, audioLevel, compact, Modifier.fillMaxWidth().height(if (compact) 64.dp else 74.dp))
+            Card(
+                modifier = Modifier.fillMaxWidth().height(if (compact) 64.dp else 74.dp),
+                colors = CardDefaults.cardColors(containerColor = if (activeWadehTheme == 3) Color(0xFF38271D) else if (activeWadehTheme == 2) Color(0xFF101010) else Color(0xFF041A43)),
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(if (active) 2.dp else 1.dp, if (active) Color(0xFFFF3030) else Blue)
+            ) {
+                VoiceWaveform(active, audioLevel, compact, Modifier.fillMaxSize())
+            }
 
         }
     }
@@ -1087,7 +1059,6 @@ private fun SettingsScreen(notifications: Boolean, speaker: Boolean, pttSounds: 
         SettingInfoRow("اللغة", "العربية — اللغة المتاحة حالياً", Icons.Default.Language)
         ActionRow("الأذونات", "إدارة إذن الميكروفون وإعدادات التطبيق من أندرويد", Icons.Default.Security, onPermissions)
         ActionRow("المساعدة والدعم", "تعرف على طريقة استخدام واضح", Icons.Default.Help, onHelp)
-        ActionRow("حول التطبيق", "معلومات عن واضح والإصدار", Icons.Default.Info, onAbout)
         Spacer(Modifier.height(10.dp))
         Text("تصميم وبرمجة", color = Muted, fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
         Text("أبو الدرغام البحراني", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.CenterHorizontally))
@@ -1097,7 +1068,7 @@ private fun SettingsScreen(notifications: Boolean, speaker: Boolean, pttSounds: 
 }
 
 @Composable
-private fun AudioSettingsScreen(notifications: Boolean, speaker: Boolean, pttSounds: Boolean, vibration: Boolean, receiveVolume: Int, microphoneSensitivity: Int, dataSaver: Boolean, audioLevel: Int, isTransmitting: Boolean, onBack: () -> Unit, onNotifications: (Boolean) -> Unit, onSpeaker: (Boolean) -> Unit, onPttSounds: (Boolean) -> Unit, onVibration: (Boolean) -> Unit, onReceiveVolume: (Int) -> Unit, onMicrophoneSensitivity: (Int) -> Unit, onDataSaver: (Boolean) -> Unit, onTestSound: () -> Unit) {
+private fun AudioSettingsScreen(notifications: Boolean, speaker: Boolean, pttSounds: Boolean, vibration: Boolean, receiveVolume: Int, microphoneSensitivity: Int, dataSaver: Boolean, audioLevel: Int, isTransmitting: Boolean, fontScale: Float, onBack: () -> Unit, onNotifications: (Boolean) -> Unit, onSpeaker: (Boolean) -> Unit, onPttSounds: (Boolean) -> Unit, onVibration: (Boolean) -> Unit, onReceiveVolume: (Int) -> Unit, onMicrophoneSensitivity: (Int) -> Unit, onDataSaver: (Boolean) -> Unit, onFontScaleChange: (Float) -> Unit, onTestSound: () -> Unit) {
     ScreenShell("الصوت والنداء", onBack) {
         Spacer(Modifier.height(12.dp))
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel2), shape = RoundedCornerShape(18.dp), border = BorderStroke(1.dp, Color(0xFF2E9FEA))) {
@@ -1120,6 +1091,13 @@ private fun AudioSettingsScreen(notifications: Boolean, speaker: Boolean, pttSou
         SettingSwitch("نغمات بداية ونهاية النداء", "تشغيل النغمتين عند بدء التحدث وإنهائه", Icons.Default.NotificationsActive, pttSounds, onPttSounds)
         SettingSwitch("الاهتزاز عند النداء", "اهتزاز عند الضغط لبدء التحدث وعند الإفلات", Icons.Default.Vibration, vibration, onVibration)
         SettingSwitch("توفير البيانات", "استخدام ملف صوت منخفض النطاق للشبكات الضعيفة", Icons.Default.DataSaverOn, dataSaver, onDataSaver)
+        Card(Modifier.fillMaxWidth().padding(bottom = 9.dp), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(13.dp)) {
+            Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                Text("حجم الخط: " + (fontScale * 100).toInt() + "%", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("تكبير أو تصغير النصوص في التطبيق", color = Muted, fontSize = 11.sp)
+                Slider(value = fontScale, onValueChange = onFontScaleChange, valueRange = 0.85f..1.30f, steps = 8)
+            }
+        }
         Card(Modifier.fillMaxWidth().padding(bottom = 9.dp), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(13.dp)) {
             Column(Modifier.fillMaxWidth().padding(14.dp)) {
                 Text("مستوى صوت الاستقبال: $receiveVolume%", color = Color.White, fontWeight = FontWeight.Bold)
