@@ -26,6 +26,7 @@ class WadehVoiceClient(
     private var engine: RtcEngine? = null
     private var joined = false
     private var localUid = 0
+    private var microphoneActive = false
     @Volatile private var speakerEnabled = true
 
     private fun applySpeakerRoute() {
@@ -54,6 +55,19 @@ class WadehVoiceClient(
         }
     }
 
+    /**
+     * Release Android's communication-device ownership while remaining in the
+     * Agora channel. This lets other apps use the microphone between PTT turns.
+     */
+    private fun releaseCommunicationRoute() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            runCatching { audioManager.clearCommunicationDevice() }
+        }
+        @Suppress("DEPRECATION")
+        runCatching { audioManager.isSpeakerphoneOn = false }
+        runCatching { audioManager.mode = AudioManager.MODE_NORMAL }
+    }
+
     private fun report(value: String) {
         mainHandler.post { onState(value) }
     }
@@ -61,8 +75,9 @@ class WadehVoiceClient(
     private val eventHandler = object : IRtcEngineEventHandler() {
         override fun onJoinChannelSuccess(channel: String?, uid: Int, elapsed: Int) {
             joined = true
-            // Re-apply after Agora finishes joining; the initial routing call can be too early.
-            applySpeakerRoute()
+            // Stay muted and release Android's mic/audio route until PTT is pressed.
+            microphoneActive = false
+            releaseCommunicationRoute()
             report("connected")
         }
 
@@ -103,8 +118,8 @@ class WadehVoiceClient(
 
         override fun onConnectionStateChanged(state: Int, reason: Int) {
             if (state == Constants.CONNECTION_STATE_CONNECTED) {
-                // Also restore the selected route after an automatic reconnect.
-                applySpeakerRoute()
+                // Reconnect must not reserve the microphone while the user is idle.
+                if (microphoneActive) applySpeakerRoute() else releaseCommunicationRoute()
                 report("connected")
             } else if (state == Constants.CONNECTION_STATE_DISCONNECTED) {
                 report("disconnected")
@@ -138,7 +153,9 @@ class WadehVoiceClient(
         rtc.setChannelProfile(Constants.CHANNEL_PROFILE_COMMUNICATION)
         rtc.enableAudio()
         rtc.enableAudioVolumeIndication(100, 3, true)
-        applySpeakerRoute()
+        // Do not reserve Android's communication route while joining muted.
+        microphoneActive = false
+        releaseCommunicationRoute()
         // Lift the remote playback gain above the default while keeping capture gain conservative.
         rtc.adjustPlaybackSignalVolume(200)
         rtc.adjustRecordingSignalVolume(150)
@@ -164,13 +181,30 @@ class WadehVoiceClient(
     fun setMicrophoneEnabled(enabled: Boolean): Int {
         val rtc = engine ?: return -1
         if (!joined) return -1
-        return rtc.muteLocalAudioStream(!enabled)
+        if (enabled) {
+            // Acquire the communication route immediately before opening the mic.
+            applySpeakerRoute()
+            val result = rtc.muteLocalAudioStream(false)
+            if (result == 0) {
+                microphoneActive = true
+            } else {
+                microphoneActive = false
+                releaseCommunicationRoute()
+            }
+            return result
+        }
+
+        // Mute first, then release Android's communication route immediately.
+        val result = rtc.muteLocalAudioStream(true)
+        microphoneActive = false
+        releaseCommunicationRoute()
+        return result
     }
 
     @Synchronized
     fun setSpeakerEnabled(enabled: Boolean): Int {
         speakerEnabled = enabled
-        applySpeakerRoute()
+        if (microphoneActive) applySpeakerRoute() else releaseCommunicationRoute()
         return 0
     }
 
@@ -196,6 +230,7 @@ class WadehVoiceClient(
     fun leave() {
         val rtc = engine
         joined = false
+        microphoneActive = false
         try {
             rtc?.leaveChannel()
         } finally {
