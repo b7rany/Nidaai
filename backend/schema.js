@@ -141,4 +141,13 @@ CREATE TABLE IF NOT EXISTS channel_messages (
 );
 CREATE INDEX IF NOT EXISTS channel_messages_channel_id_idx
   ON channel_messages (channel_id, id DESC);
+
+CREATE TABLE IF NOT EXISTS channel_chat_state (
+  id SMALLINT PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+  generation BIGINT NOT NULL DEFAULT 1,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+INSERT INTO channel_chat_state (id, generation)
+VALUES (1, 1)
+ON CONFLICT (id) DO NOTHING;
 `;
