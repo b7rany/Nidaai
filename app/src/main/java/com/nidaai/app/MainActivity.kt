@@ -1145,21 +1145,6 @@ private fun SettingsScreen(notifications: Boolean, speaker: Boolean, pttSounds: 
 private fun AudioSettingsScreen(notifications: Boolean, speaker: Boolean, pttSounds: Boolean, vibration: Boolean, receiveVolume: Int, microphoneSensitivity: Int, dataSaver: Boolean, audioLevel: Int, isTransmitting: Boolean, fontScale: Float, onBack: () -> Unit, onNotifications: (Boolean) -> Unit, onSpeaker: (Boolean) -> Unit, onPttSounds: (Boolean) -> Unit, onVibration: (Boolean) -> Unit, onReceiveVolume: (Int) -> Unit, onMicrophoneSensitivity: (Int) -> Unit, onDataSaver: (Boolean) -> Unit, onFontScaleChange: (Float) -> Unit, onTestSound: () -> Unit) {
     ScreenShell("الصوت والنداء", onBack) {
         Spacer(Modifier.height(12.dp))
-        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel2), shape = RoundedCornerShape(18.dp), border = BorderStroke(1.dp, Color(0xFF2E9FEA))) {
-            Column(Modifier.fillMaxWidth().padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                WadehRadioMark(Modifier.size(82.dp))
-                Spacer(Modifier.height(8.dp))
-                Text("إعدادات الاتصال الصوتي", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Black)
-                Text("يمكنك الاستماع إلى القناة بعد الاتصال، وفتح الميكروفون عند الضغط على زر النداء.", color = Color(0xFFD5E9FF), fontSize = 12.sp, textAlign = TextAlign.Center)
-                Spacer(Modifier.height(12.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.CloudOff, null, tint = Color(0xFFFFD166))
-                    Spacer(Modifier.width(7.dp))
-                    Text("يتم تجهيز الاتصال الصوتي عند الانضمام إلى القناة", color = Color(0xFFD5E9FF), fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                }
-            }
-        }
-        Spacer(Modifier.height(14.dp))
         SettingSwitch("الإشعارات", "تفعيل تنبيهات التطبيق", Icons.Default.Notifications, notifications, onNotifications)
         SettingSwitch("تحويل الصوت إلى مكبر الصوت", "مفعّل افتراضياً؛ أوقفه لاستخدام سماعة الأذن", Icons.Default.VolumeUp, speaker, onSpeaker)
         SettingSwitch("نغمات بداية ونهاية النداء", "تشغيل النغمتين عند بدء التحدث وإنهائه", Icons.Default.NotificationsActive, pttSounds, onPttSounds)
