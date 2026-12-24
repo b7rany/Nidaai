@@ -340,9 +340,9 @@ private fun WadehApp(fontScale: Float, onFontScaleChange: (Float) -> Unit) {
                         }
                         notice = "📳 نكزة من ${it.displayName.ifBlank { it.senderCode }}"
                     }
-                    lastNudgeCheck = System.currentTimeMillis()
-                } else {
-                    lastNudgeCheck = System.currentTimeMillis()
+                    lastNudgeCheck = runCatching {
+                        java.time.Instant.parse(nudges.last().createdAt).toEpochMilli()
+                    }.getOrDefault(lastNudgeCheck)
                 }
             } catch (error: Exception) {
                 onlineUsersError = error.message ?: "تعذر تحديث قائمة المتواجدين."
