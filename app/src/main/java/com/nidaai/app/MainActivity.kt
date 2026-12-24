@@ -166,6 +166,16 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        // Reserve the status-bar area instead of drawing app content behind it.
+        // This is important on Android 15 / targetSdk 35 where statusBarColor alone
+        // can be ignored when edge-to-edge is active.
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, true)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.isStatusBarContrastEnforced = false
+        }
+        androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
+            .isAppearanceLightStatusBars = false
+
         // Keep Android's status bar visible with a dark Wadeh-blue background
         // so the clock, battery and network icons remain readable in white.
         window.statusBarColor = android.graphics.Color.rgb(3, 27, 85)
@@ -185,6 +195,8 @@ class MainActivity : ComponentActivity() {
                     3 -> android.graphics.Color.rgb(6, 35, 22)
                     else -> android.graphics.Color.rgb(3, 27, 85)
                 }
+                androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
+                    .isAppearanceLightStatusBars = false
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                     @Suppress("DEPRECATION")
                     window.decorView.systemUiVisibility =
