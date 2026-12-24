@@ -169,6 +169,8 @@ async function handle(req, res) {
         return send(res, 503, { error: "جميع أرقام الضيوف مشغولة حالياً. حاول بعد قليل." });
       }
       const guestCode = available.rows[0].guest_code;
+      // A fresh guest identity starts a clean shared chat; older messages are never shown to new arrivals.
+      await client.query("DELETE FROM channel_messages");
       const randomPassword = crypto.randomBytes(32).toString("hex");
       const passwordHash = await makePasswordHash(randomPassword);
       const inserted = await client.query(
@@ -194,6 +196,21 @@ async function handle(req, res) {
   if (url.pathname === "/api/v1/auth/me" && req.method === "GET") {
     const user = await currentUser(req);
     return user ? send(res, 200, { user }) : send(res, 401, { error: "يلزم تسجيل الدخول." });
+  }
+
+  if (url.pathname === "/api/v1/auth/me" && req.method === "PATCH") {
+    const user = await currentUser(req);
+    if (!user) return send(res, 401, { error: "يلزم تسجيل الدخول." });
+    const body = await readJson(req);
+    const displayName = typeof body?.display_name === "string" ? body.display_name.trim() : "";
+    if (displayName.length < 2 || displayName.length > 60) {
+      return send(res, 400, { error: "اكتب اسماً من حرفين إلى 60 حرفاً." });
+    }
+    const updated = await pool.query(
+      "UPDATE users SET display_name = $1, updated_at = NOW() WHERE id = $2 RETURNING display_name",
+      [displayName, user.id]
+    );
+    return send(res, 200, { display_name: updated.rows[0].display_name });
   }
 
   if (url.pathname === "/api/v1/presence/heartbeat" && req.method === "POST") {
@@ -346,6 +363,7 @@ async function handle(req, res) {
     );
     if (!membership.rowCount) return send(res, 403, { error: "يجب الانضمام إلى القناة لعرض المحادثة." });
     const channelId = membership.rows[0].id;
+    await pool.query("DELETE FROM channel_messages WHERE created_at < NOW() - INTERVAL '12 hours'");
     if (req.method === "GET") {
       const afterId = Math.max(0, Number(url.searchParams.get("after") || 0) || 0);
       const result = await pool.query(
