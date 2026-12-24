@@ -92,7 +92,7 @@ private fun vibrateNudge(context: android.content.Context) {
 
 private fun postNudgeNotification(context: android.content.Context, sender: String) {
     val manager = context.getSystemService(android.content.Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager ?: return
-    val channelId = "wadeh_nudges"
+    val channelId = "wadeh_nudges_v2"
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
         val channel = android.app.NotificationChannel(
             channelId, "تنبيهات النكز", android.app.NotificationManager.IMPORTANCE_HIGH
@@ -1359,6 +1359,11 @@ private fun AudioSettingsScreen(notifications: Boolean, speaker: Boolean, pttSou
         SettingSwitch("تحويل الصوت إلى مكبر الصوت", "مفعّل افتراضياً؛ أوقفه لاستخدام سماعة الأذن", Icons.Default.VolumeUp, speaker, onSpeaker)
         SettingSwitch("نغمات بداية ونهاية النداء", "تشغيل النغمتين عند بدء التحدث وإنهائه", Icons.Default.NotificationsActive, pttSounds, onPttSounds)
         SettingSwitch("الاهتزاز عند النداء", "اهتزاز عند الضغط لبدء التحدث وعند الإفلات", Icons.Default.Vibration, vibration, onVibration)
+        OutlinedButton(onClick = { vibratePtt(LocalContext.current) }, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.Default.Vibration, null)
+            Spacer(Modifier.width(8.dp))
+            Text("اختبار الاهتزاز")
+        }
         SettingSwitch("توفير البيانات", "استخدام ملف صوت منخفض النطاق للشبكات الضعيفة", Icons.Default.DataSaverOn, dataSaver, onDataSaver)
         Card(Modifier.fillMaxWidth().padding(bottom = 9.dp), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(13.dp)) {
             Column(Modifier.fillMaxWidth().padding(14.dp)) {
