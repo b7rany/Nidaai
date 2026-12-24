@@ -160,6 +160,8 @@ class WadehVoiceClient(
         rtc.adjustPlaybackSignalVolume(200)
         rtc.adjustRecordingSignalVolume(150)
         rtc.muteLocalAudioStream(true)
+        // Keep remote playback connected, but stop local capture until PTT is pressed.
+        rtc.enableLocalAudio(false)
 
         val options = ChannelMediaOptions().apply {
             channelProfile = Constants.CHANNEL_PROFILE_COMMUNICATION
@@ -182,23 +184,31 @@ class WadehVoiceClient(
         val rtc = engine ?: return -1
         if (!joined) return -1
         if (enabled) {
-            // Acquire the communication route immediately before opening the mic.
+            // Acquire the route and start local capture only while the PTT button is held.
             applySpeakerRoute()
+            val captureResult = rtc.enableLocalAudio(true)
+            if (captureResult != 0) {
+                microphoneActive = false
+                releaseCommunicationRoute()
+                return captureResult
+            }
             val result = rtc.muteLocalAudioStream(false)
             if (result == 0) {
                 microphoneActive = true
             } else {
                 microphoneActive = false
+                rtc.enableLocalAudio(false)
                 releaseCommunicationRoute()
             }
             return result
         }
 
-        // Mute first, then release Android's communication route immediately.
-        val result = rtc.muteLocalAudioStream(true)
+        // Stop publishing and stop local capture before releasing the Android audio route.
+        val muteResult = rtc.muteLocalAudioStream(true)
+        val captureResult = rtc.enableLocalAudio(false)
         microphoneActive = false
         releaseCommunicationRoute()
-        return result
+        return if (muteResult != 0) muteResult else captureResult
     }
 
     @Synchronized
@@ -232,6 +242,8 @@ class WadehVoiceClient(
         joined = false
         microphoneActive = false
         try {
+            rtc?.muteLocalAudioStream(true)
+            rtc?.enableLocalAudio(false)
             rtc?.leaveChannel()
         } finally {
             // Always release Android audio routing, even when Agora is already gone.
