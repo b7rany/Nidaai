@@ -194,17 +194,23 @@ class WadehVoiceClient(
 
     @Synchronized
     fun leave() {
-        val rtc = engine ?: return
+        val rtc = engine
         joined = false
-        rtc.leaveChannel()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            audioManager.clearCommunicationDevice()
+        try {
+            rtc?.leaveChannel()
+        } finally {
+            // Always release Android audio routing, even when Agora is already gone.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                runCatching { audioManager.clearCommunicationDevice() }
+            }
+            @Suppress("DEPRECATION")
+            runCatching { audioManager.isSpeakerphoneOn = false }
+            runCatching { audioManager.mode = AudioManager.MODE_NORMAL }
+            if (rtc != null) {
+                runCatching { RtcEngine.destroy() }
+            }
+            engine = null
+            report("disconnected")
         }
-        @Suppress("DEPRECATION")
-        run { audioManager.isSpeakerphoneOn = false }
-        audioManager.mode = AudioManager.MODE_NORMAL
-        RtcEngine.destroy()
-        engine = null
-        report("disconnected")
     }
 }
