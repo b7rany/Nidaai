@@ -55,11 +55,26 @@ jobs:
           curl --fail --location --retry 3 --retry-delay 2 'https://www.myinstants.com/media/sounds/mtp850-ptt-release.mp3' --output app/src/main/res/raw/ptt_end.mp3
           test -s app/src/main/res/raw/ptt_start.mp3
           test -s app/src/main/res/raw/ptt_end.mp3
-      - name: Build debug APK
-        run: gradle --no-daemon :app:assembleDebug --stacktrace
-      - name: Upload APK
+      - name: Prepare Android signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          test -n "$KEYSTORE_BASE64"
+          echo "$KEYSTORE_BASE64" | base64 --decode > app/release.keystore
+          test -s app/release.keystore
+      - name: Build signed release APK
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          test -n "$KEYSTORE_PASSWORD"
+          test -n "$KEY_ALIAS"
+          test -n "$KEY_PASSWORD"
+          gradle --no-daemon :app:assembleRelease --stacktrace
+      - name: Upload signed APK
         uses: actions/upload-artifact@v4
         with:
-          name: nidaai-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: wadeh-release-apk
+          path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
