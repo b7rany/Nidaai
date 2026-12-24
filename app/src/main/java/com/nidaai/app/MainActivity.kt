@@ -96,7 +96,10 @@ private fun postNudgeNotification(context: android.content.Context, sender: Stri
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
         val channel = android.app.NotificationChannel(
             channelId, "تنبيهات النكز", android.app.NotificationManager.IMPORTANCE_HIGH
-        )
+        ).apply {
+            enableVibration(true)
+            vibrationPattern = longArrayOf(0, 250, 120, 250)
+        }
         manager.createNotificationChannel(channel)
     }
     if (Build.VERSION.SDK_INT >= 33 &&
@@ -113,6 +116,7 @@ private fun postNudgeNotification(context: android.content.Context, sender: Stri
         .setContentTitle("نكزة جديدة")
         .setContentText("أرسل لك $sender نكزة في واضح")
         .setAutoCancel(true)
+        .setDefaults(android.app.Notification.DEFAULT_ALL)
         .build()
     manager.notify((System.currentTimeMillis() % Int.MAX_VALUE).toInt(), notification)
 }
@@ -259,6 +263,16 @@ private fun WadehApp(fontScale: Float, onFontScaleChange: (Float) -> Unit) {
                 runCatching { voiceClient?.leave() }
                 voiceClient = null
                 runCatching { setVoiceKeepAlive(context, false) }
+                // Always release Android's communication route, even if Agora's engine
+                // was already destroyed or failed during leave().
+                runCatching {
+                    val audioManager = context.getSystemService(android.media.AudioManager::class.java)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) audioManager?.clearCommunicationDevice()
+                    @Suppress("DEPRECATION")
+                    run { audioManager?.isSpeakerphoneOn = false }
+                    audioManager?.mode = android.media.AudioManager.MODE_NORMAL
+                    audioManager?.abandonAudioFocus(null)
+                }
                 voiceJoined = false
                 voiceConnecting = false
                 isTransmitting = false
@@ -1339,6 +1353,7 @@ private fun SettingsScreen(notifications: Boolean, speaker: Boolean, pttSounds: 
 @Composable
 private fun AudioSettingsScreen(notifications: Boolean, speaker: Boolean, pttSounds: Boolean, vibration: Boolean, receiveVolume: Int, microphoneSensitivity: Int, dataSaver: Boolean, audioLevel: Int, isTransmitting: Boolean, onBack: () -> Unit, onNotifications: (Boolean) -> Unit, onSpeaker: (Boolean) -> Unit, onPttSounds: (Boolean) -> Unit, onVibration: (Boolean) -> Unit, onReceiveVolume: (Int) -> Unit, onMicrophoneSensitivity: (Int) -> Unit, onDataSaver: (Boolean) -> Unit, onTestSound: () -> Unit) {
     ScreenShell("الصوت والنداء", onBack) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Spacer(Modifier.height(12.dp))
         SettingSwitch("الإشعارات", "تفعيل تنبيهات التطبيق", Icons.Default.Notifications, notifications, onNotifications)
         SettingSwitch("تحويل الصوت إلى مكبر الصوت", "مفعّل افتراضياً؛ أوقفه لاستخدام سماعة الأذن", Icons.Default.VolumeUp, speaker, onSpeaker)
@@ -1373,6 +1388,7 @@ private fun AudioSettingsScreen(notifications: Boolean, speaker: Boolean, pttSou
         SettingInfoRow("الميكروفون", "يتطلب السماح باستخدام الميكروفون؛ الحساسية تضبط كسب الإدخال أثناء الاتصال", Icons.Default.Mic)
         SettingInfoRow("اختبار الصوت", "اختبر إخراج الجهاز بالنغمة القصيرة أعلاه", Icons.Default.GraphicEq)
         Text("لن نعرض مؤشرات إشارة أو جودة صوت وهمية؛ ستظهر القيم الحقيقية بعد تفعيل الخدمة واختبارها.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
+        }
     }
 }
 
