@@ -1291,7 +1291,7 @@ private fun SettingsScreen(notifications: Boolean, speaker: Boolean, pttSounds: 
     ScreenShell("الإعدادات", onBack) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Spacer(Modifier.height(12.dp))
-        ActionRow("إعدادات المستخدم", "تغيير اسم الدخول وحجم الخط وتسجيل الخروج", Icons.Default.ManageAccounts, onUserSettings)
+        ActionRow("إعدادات المستخدم", "تغيير اسم الدخول وحجم الخط وتسجيل الخروج", Icons.Default.AccountCircle, onUserSettings)
         ActionRow("المظهر والثيم", "اختر من بين جميع المظاهر المتاحة", Icons.Default.Palette, onThemeScreen)
         ActionRow("الصوت والنداء", "الإشعارات ومكبر الصوت والنغمات والاهتزاز", Icons.Default.GraphicEq, onAudio)
         SettingInfoRow("اللغة", "العربية — اللغة المتاحة حالياً", Icons.Default.Language)
@@ -1490,6 +1490,7 @@ private fun ConversationScreen(token: String, channelCode: String, accountCode: 
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val messages = remember(token, channelCode) { mutableStateListOf<WadehChatMessage>() }
+    var chatGeneration by remember(token, channelCode) { mutableLongStateOf(-1L) }
     var draft by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(true) }
     var sending by remember { mutableStateOf(false) }
@@ -1514,10 +1515,15 @@ private fun ConversationScreen(token: String, channelCode: String, accountCode: 
         while (true) {
             try {
                 val hadLoadedMessages = messages.isNotEmpty()
-                val latest = WadehApi.channelMessages(token, channelCode, messages.lastOrNull()?.id ?: 0L)
+                val batch = WadehApi.channelMessages(token, channelCode, messages.lastOrNull()?.id ?: 0L)
+                if (chatGeneration != batch.generation) {
+                    messages.clear()
+                    chatGeneration = batch.generation
+                }
+                val latest = batch.messages
                 val incoming = latest.filter { it.senderCode != accountCode }
                 if (hadLoadedMessages && incoming.any { !it.body.startsWith("📳 نكزة") }) onNewChatActivity()
-                messages.addAll(latest)
+                messages.addAll(latest.filter { incomingMessage -> messages.none { it.id == incomingMessage.id } })
                 error = null
                 loading = false
             } catch (e: Exception) {
