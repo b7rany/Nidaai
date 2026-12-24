@@ -227,6 +227,23 @@ object WadehApi {
         request("POST", "/api/v1/presence/heartbeat", JSONObject(), token)
     }
 
+    suspend fun channelNudges(token: String, afterMillis: Long): List<WadehChatMessage> {
+        val result = request("GET", "/api/v1/nudges?after=$afterMillis", token = token)
+        val array = result.optJSONArray("nudges") ?: JSONArray()
+        return buildList {
+            for (index in 0 until array.length()) {
+                val item = array.getJSONObject(index)
+                add(WadehChatMessage(
+                    id = item.getLong("id"),
+                    body = item.getString("body"),
+                    senderCode = item.optString("sender_code", "??"),
+                    displayName = item.optString("display_name", ""),
+                    createdAt = item.optString("created_at", "")
+                ))
+            }
+        }
+    }
+
     suspend fun onlineUsers(token: String): List<WadehOnlineUser> {
         val array = request("GET", "/api/v1/presence", token = token).optJSONArray("users") ?: JSONArray()
         return buildList {
