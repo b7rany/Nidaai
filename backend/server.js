@@ -364,7 +364,10 @@ async function handle(req, res) {
     );
     if (!membership.rowCount) return send(res, 403, { error: "يجب الانضمام إلى القناة لعرض المحادثة." });
     const channelId = membership.rows[0].id;
-    await pool.query("DELETE FROM channel_messages WHERE created_at < NOW() - INTERVAL '12 hours'");
+    const expiredMessages = await pool.query("DELETE FROM channel_messages WHERE created_at < NOW() - INTERVAL '12 hours'");
+    if (expiredMessages.rowCount > 0) {
+      await pool.query("UPDATE channel_chat_state SET generation = generation + 1, updated_at = NOW() WHERE id = 1");
+    }
     if (req.method === "GET") {
       const afterId = Math.max(0, Number(url.searchParams.get("after") || 0) || 0);
       const state = await pool.query("SELECT generation FROM channel_chat_state WHERE id = 1");
