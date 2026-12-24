@@ -18,6 +18,11 @@ data class WadehChatMessage(
     val createdAt: String
 )
 
+data class WadehChatBatch(
+    val messages: List<WadehChatMessage>,
+    val generation: Long
+)
+
 data class WadehRtcCredentials(
     val appId: String,
     val channelName: String,
@@ -200,10 +205,10 @@ object WadehApi {
     }
 
 
-    suspend fun channelMessages(token: String, channelCode: String, afterId: Long = 0): List<WadehChatMessage> {
+    suspend fun channelMessages(token: String, channelCode: String, afterId: Long = 0): WadehChatBatch {
         val result = request("GET", "/api/v1/messages?channel=$channelCode&after=$afterId", token = token)
         val array = result.optJSONArray("messages") ?: JSONArray()
-        return buildList {
+        val messages = buildList {
             for (index in 0 until array.length()) {
                 val item = array.getJSONObject(index)
                 add(WadehChatMessage(
@@ -215,6 +220,7 @@ object WadehApi {
                 ))
             }
         }
+        return WadehChatBatch(messages, result.optLong("generation", 1L))
     }
 
     suspend fun sendChannelMessage(token: String, channelCode: String, message: String): WadehChatMessage {
