@@ -122,6 +122,7 @@ async function currentUser(req) {
   const tokenHash = crypto.createHash("sha256").update(match[1]).digest("hex");
   const result = await pool.query(
     `SELECT u.id, COALESCE(s.guest_code, u.user_code) AS user_code, u.display_name, u.account_role,
+            s.created_at AS session_started_at,
             (s.guest_code IS NOT NULL) AS guest
        FROM user_sessions s JOIN users u ON u.id = s.user_id
       WHERE s.token_hash = $1 AND s.revoked_at IS NULL AND s.expires_at > NOW()
@@ -326,14 +327,18 @@ async function handle(req, res) {
               WHERE user_id = u.id AND guest_code IS NOT NULL
               ORDER BY created_at DESC LIMIT 1
            ) s ON TRUE
-          WHERE m.channel_id = $1 AND (
-            ($2 > 0 AND m.id > $2) OR
-            ($2 = 0 AND m.id IN (
-              SELECT id FROM channel_messages WHERE channel_id = $1 ORDER BY id DESC LIMIT 100
-            ))
-          )
+          WHERE m.channel_id = $1
+            AND m.created_at >= $3
+            AND (
+              ($2 > 0 AND m.id > $2) OR
+              ($2 = 0 AND m.id IN (
+                SELECT id FROM channel_messages
+                 WHERE channel_id = $1 AND created_at >= $3
+                 ORDER BY id DESC LIMIT 100
+              ))
+            )
           ORDER BY m.id ASC LIMIT 100`,
-        [channelId, afterId]
+        [channelId, afterId, user.session_started_at]
       );
       return send(res, 200, { messages: result.rows });
     }
@@ -422,6 +427,14 @@ const server = http.createServer((req, res) => {
 
 async function start() {
   await pool.query(schema);
+  // Keep chat history short: remove messages older than 12 hours.
+  await pool.query("DELETE FROM channel_messages WHERE created_at < NOW() - INTERVAL '12 hours'");
+  const chatCleanupTimer = setInterval(() => {
+    pool.query("DELETE FROM channel_messages WHERE created_at < NOW() - INTERVAL '12 hours'")
+      .then(result => console.log('Chat cleanup removed ' + result.rowCount + ' expired messages'))
+      .catch(error => console.error('Chat cleanup failed:', error.message));
+  }, 12 * 60 * 60 * 1000);
+  chatCleanupTimer.unref();
   await pool.query("INSERT INTO channels (code, name, kind, visibility) VALUES ($1, $2, $3, $4) ON CONFLICT (code) DO NOTHING", ["101", "القناة العامة", "general", "public"]);
   server.listen(PORT, "0.0.0.0", () => {
     console.log(`Wadeh API listening on port ${PORT}`);
