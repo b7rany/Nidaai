@@ -14,7 +14,7 @@ import io.agora.rtc2.RtcEngineConfig
 
 /**
  * Voice-only Agora client. The App Certificate never leaves the backend.
- * The local microphone starts muted so joining a channel never transmits by default.
+ * The local microphone starts disabled while idle and is enabled only during a held PTT press.
  */
 class WadehVoiceClient(
     context: Context,
