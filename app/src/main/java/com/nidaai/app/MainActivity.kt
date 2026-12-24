@@ -376,7 +376,8 @@ private fun WadehApp(fontScale: Float, onFontScaleChange: (Float) -> Unit) {
                 if (nudges.isNotEmpty()) {
                     nudges.forEach {
                         if (notifications) toneGenerator.startTone(ToneGenerator.TONE_PROP_ACK, 220)
-                        if (vibrationEnabled) vibrateNudge(context)
+                        // A nudge is an explicit alert and vibrates independently of the PTT vibration switch.
+                        vibrateNudge(context)
                         if (notifications) postNudgeNotification(context, it.displayName.ifBlank { it.senderCode })
                         notice = "📳 نكزة من ${it.displayName.ifBlank { it.senderCode }}"
                     }
