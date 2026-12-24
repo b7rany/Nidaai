@@ -75,6 +75,47 @@ private val Paper: Color get() = when (activeWadehTheme) { 2 -> Color(0xFF202020
 private val Ink: Color get() = when (activeWadehTheme) { 2 -> Color(0xFFF5F5F5); 3 -> Color(0xFF382719); else -> Color(0xFF102B49) }
 private val Muted: Color get() = when (activeWadehTheme) { 2 -> Color(0xFFBDBDBD); 3 -> Color(0xFFE4C8A6); else -> Color(0xFFA9C7E8) }
 
+@Suppress("DEPRECATION")
+private fun vibrateNudge(context: android.content.Context) {
+    val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        context.getSystemService(android.os.VibratorManager::class.java)?.defaultVibrator
+    } else {
+        context.getSystemService(android.content.Context.VIBRATOR_SERVICE) as? Vibrator
+    } ?: return
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        vibrator.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 220, 110, 220), -1))
+    } else {
+        vibrator.vibrate(longArrayOf(0, 220, 110, 220), -1)
+    }
+}
+
+private fun postNudgeNotification(context: android.content.Context, sender: String) {
+    val manager = context.getSystemService(android.content.Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager ?: return
+    val channelId = "wadeh_nudges"
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        val channel = android.app.NotificationChannel(
+            channelId, "تنبيهات النكز", android.app.NotificationManager.IMPORTANCE_HIGH
+        )
+        manager.createNotificationChannel(channel)
+    }
+    if (Build.VERSION.SDK_INT >= 33 &&
+        context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+    ) return
+    val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        android.app.Notification.Builder(context, channelId)
+    } else {
+        @Suppress("DEPRECATION")
+        android.app.Notification.Builder(context)
+    }
+    val notification = builder
+        .setSmallIcon(R.drawable.wadeh_launcher)
+        .setContentTitle("نكزة جديدة")
+        .setContentText("أرسل لك $sender نكزة في واضح")
+        .setAutoCancel(true)
+        .build()
+    manager.notify((System.currentTimeMillis() % Int.MAX_VALUE).toInt(), notification)
+}
+
 private fun setVoiceKeepAlive(context: android.content.Context, enabled: Boolean) {
     val intent = android.content.Intent(context, VoiceKeepAliveService::class.java)
     if (enabled) {
@@ -113,7 +154,7 @@ private fun vibratePtt(context: android.content.Context) {
     }
 }
 
-private enum class WadehPage { Home, Channels, Conversation, OnlineUsers, Statistics, Members, Profile, Settings, ThemeSettings, AudioSettings, About, CreateChannel, Invite, ChannelDetails, EditProfile, Help, Login, JoinChannel, RedeemInvite, ManageChannel, Activity, Notifications }
+private enum class WadehPage { Home, Channels, Conversation, OnlineUsers, Statistics, Members, Profile, Settings, UserSettings, ThemeSettings, AudioSettings, About, CreateChannel, Invite, ChannelDetails, EditProfile, Help, Login, JoinChannel, RedeemInvite, ManageChannel, Activity, Notifications }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -334,10 +375,9 @@ private fun WadehApp(fontScale: Float, onFontScaleChange: (Float) -> Unit) {
                 val nudges = WadehApi.channelNudges(sessionToken, lastNudgeCheck)
                 if (nudges.isNotEmpty()) {
                     nudges.forEach {
-                        if (notifications) {
-                            toneGenerator.startTone(ToneGenerator.TONE_PROP_ACK, 220)
-                            if (vibrationEnabled) vibratePtt(context)
-                        }
+                        if (notifications) toneGenerator.startTone(ToneGenerator.TONE_PROP_ACK, 220)
+                        if (vibrationEnabled) vibrateNudge(context)
+                        if (notifications) postNudgeNotification(context, it.displayName.ifBlank { it.senderCode })
                         notice = "📳 نكزة من ${it.displayName.ifBlank { it.senderCode }}"
                     }
                     lastNudgeCheck = runCatching {
@@ -494,7 +534,7 @@ private fun WadehApp(fontScale: Float, onFontScaleChange: (Float) -> Unit) {
                         }
                     }
                 }, onActivity = { go(WadehPage.Activity) }, onNotifications = { go(WadehPage.Notifications) })
-                WadehPage.Settings -> SettingsScreen(notifications, speaker, pttSoundsEnabled, vibrationEnabled, onBack = { go(WadehPage.Home) },
+                WadehPage.Settings -> SettingsScreen(notifications, speaker, pttSoundsEnabled, vibrationEnabled, onBack = { go(WadehPage.Home) }, onUserSettings = { go(WadehPage.UserSettings) },
                     onThemeScreen = { go(WadehPage.ThemeSettings) },
                     onNotifications = { notifications = it; settingsPrefs.edit().putBoolean("notifications_enabled", it).apply() }, onSpeaker = { speaker = it; settingsPrefs.edit().putBoolean("speaker_enabled", it).apply(); voiceClient?.setSpeakerEnabled(it) },
                     onPttSounds = { pttSoundsEnabled = it; settingsPrefs.edit().putBoolean("ptt_sounds", it).apply() },
@@ -506,6 +546,48 @@ private fun WadehApp(fontScale: Float, onFontScaleChange: (Float) -> Unit) {
                         }
                         context.startActivity(intent)
                     })
+                WadehPage.UserSettings -> UserSettingsScreen(
+                    currentName = profileName,
+                    signedIn = signedIn,
+                    fontScale = fontScale,
+                    onBack = { go(WadehPage.Settings) },
+                    onFontScaleChange = onFontScaleChange,
+                    onSaveName = { newName ->
+                        scope.launch {
+                            try {
+                                val updated = WadehApi.updateDisplayName(sessionToken, newName)
+                                profileName = updated
+                                WadehSession.save(context, sessionToken, updated)
+                                notice = "تم تحديث اسم الدخول."
+                            } catch (error: Exception) {
+                                notice = error.message ?: "تعذر تحديث الاسم."
+                            }
+                        }
+                    },
+                    onLogout = {
+                        scope.launch {
+                            try {
+                                voiceClient?.leave()
+                                setVoiceKeepAlive(context, false)
+                                voiceClient = null
+                                voiceJoined = false
+                                voiceConnecting = false
+                                reconnectRequested = false
+                                isTransmitting = false
+                                if (sessionToken.isNotBlank()) WadehApi.logout(sessionToken)
+                            } catch (error: Exception) {
+                                notice = error.message ?: "تعذر إنهاء الجلسة على الخادم."
+                            } finally {
+                                WadehSession.clear(context)
+                                sessionToken = ""
+                                signedIn = false
+                                profileName = "اسم المستخدم"
+                                accountCode = ""
+                                go(WadehPage.Login)
+                            }
+                        }
+                    }
+                )
                 WadehPage.ThemeSettings -> ThemeSettingsScreen(selectedTheme = activeWadehTheme, onBack = { go(WadehPage.Settings) }, onTheme = { activeWadehTheme = it; settingsPrefs.edit().putInt("appearance_theme", it).apply() })
                 WadehPage.AudioSettings -> AudioSettingsScreen(
                     notifications, speaker, pttSoundsEnabled, vibrationEnabled, receiveVolume, microphoneSensitivity, dataSaverEnabled, audioLevel, isTransmitting,
@@ -517,8 +599,6 @@ private fun WadehApp(fontScale: Float, onFontScaleChange: (Float) -> Unit) {
                     onReceiveVolume = { receiveVolume = it; settingsPrefs.edit().putInt("receive_volume", it).apply(); voiceClient?.setPlaybackVolume(it) },
                     onMicrophoneSensitivity = { microphoneSensitivity = it; settingsPrefs.edit().putInt("mic_sensitivity", it).apply(); voiceClient?.setMicrophoneSensitivity(it) },
                     onDataSaver = { dataSaverEnabled = it; settingsPrefs.edit().putBoolean("data_saver", it).apply(); voiceClient?.setDataSaver(it) },
-                    fontScale = fontScale,
-                    onFontScaleChange = onFontScaleChange,
                     onTestSound = { toneGenerator.startTone(ToneGenerator.TONE_PROP_BEEP, 180) }
                 )
                 WadehPage.About -> AboutScreen(onBack = { go(WadehPage.Settings) })
@@ -1138,10 +1218,64 @@ private fun ThemeSettingsScreen(selectedTheme: Int, onBack: () -> Unit, onTheme:
 }
 
 @Composable
-private fun SettingsScreen(notifications: Boolean, speaker: Boolean, pttSounds: Boolean, vibration: Boolean, onBack: () -> Unit, onThemeScreen: () -> Unit, onNotifications: (Boolean) -> Unit, onSpeaker: (Boolean) -> Unit, onPttSounds: (Boolean) -> Unit, onVibration: (Boolean) -> Unit, onAudio: () -> Unit, onHelp: () -> Unit, onAbout: () -> Unit, onPermissions: () -> Unit) {
+private fun UserSettingsScreen(
+    currentName: String,
+    signedIn: Boolean,
+    fontScale: Float,
+    onBack: () -> Unit,
+    onFontScaleChange: (Float) -> Unit,
+    onSaveName: (String) -> Unit,
+    onLogout: () -> Unit
+) {
+    var newName by remember(currentName) { mutableStateOf(currentName) }
+    ScreenShell("إعدادات المستخدم", onBack) {
+        Spacer(Modifier.height(12.dp))
+        Card(Modifier.fillMaxWidth().padding(bottom = 9.dp), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(13.dp)) {
+            Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                Text("تغيير اسم الدخول", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("سيظهر الاسم الجديد في الدردشة وقائمة المتواجدين.", color = Muted, fontSize = 11.sp)
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = newName,
+                    onValueChange = { if (it.length <= 60) newName = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text("اسم المستخدم") }
+                )
+                Spacer(Modifier.height(8.dp))
+                Button(
+                    onClick = { onSaveName(newName.trim()) },
+                    enabled = signedIn && newName.trim().length >= 2 && newName.trim() != currentName,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("حفظ الاسم") }
+            }
+        }
+        Card(Modifier.fillMaxWidth().padding(bottom = 9.dp), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(13.dp)) {
+            Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                Text("حجم الخط: " + (fontScale * 100).toInt() + "%", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("تكبير أو تصغير النصوص في التطبيق", color = Muted, fontSize = 11.sp)
+                Slider(value = fontScale, onValueChange = onFontScaleChange, valueRange = 0.85f..1.30f, steps = 8)
+            }
+        }
+        Button(
+            onClick = onLogout,
+            enabled = signedIn,
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB3261E))
+        ) {
+            Icon(Icons.Default.Logout, null)
+            Spacer(Modifier.width(8.dp))
+            Text("تسجيل خروج")
+        }
+    }
+}
+
+@Composable
+private fun SettingsScreen(notifications: Boolean, speaker: Boolean, pttSounds: Boolean, vibration: Boolean, onBack: () -> Unit, onUserSettings: () -> Unit, onThemeScreen: () -> Unit, onNotifications: (Boolean) -> Unit, onSpeaker: (Boolean) -> Unit, onPttSounds: (Boolean) -> Unit, onVibration: (Boolean) -> Unit, onAudio: () -> Unit, onHelp: () -> Unit, onAbout: () -> Unit, onPermissions: () -> Unit) {
     ScreenShell("الإعدادات", onBack) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Spacer(Modifier.height(12.dp))
+        ActionRow("إعدادات المستخدم", "تغيير اسم الدخول وحجم الخط وتسجيل الخروج", Icons.Default.ManageAccounts, onUserSettings)
         ActionRow("المظهر والثيم", "اختر من بين جميع المظاهر المتاحة", Icons.Default.Palette, onThemeScreen)
         ActionRow("الصوت والنداء", "الإشعارات ومكبر الصوت والنغمات والاهتزاز", Icons.Default.GraphicEq, onAudio)
         SettingInfoRow("اللغة", "العربية — اللغة المتاحة حالياً", Icons.Default.Language)
@@ -1156,7 +1290,7 @@ private fun SettingsScreen(notifications: Boolean, speaker: Boolean, pttSounds: 
 }
 
 @Composable
-private fun AudioSettingsScreen(notifications: Boolean, speaker: Boolean, pttSounds: Boolean, vibration: Boolean, receiveVolume: Int, microphoneSensitivity: Int, dataSaver: Boolean, audioLevel: Int, isTransmitting: Boolean, fontScale: Float, onBack: () -> Unit, onNotifications: (Boolean) -> Unit, onSpeaker: (Boolean) -> Unit, onPttSounds: (Boolean) -> Unit, onVibration: (Boolean) -> Unit, onReceiveVolume: (Int) -> Unit, onMicrophoneSensitivity: (Int) -> Unit, onDataSaver: (Boolean) -> Unit, onFontScaleChange: (Float) -> Unit, onTestSound: () -> Unit) {
+private fun AudioSettingsScreen(notifications: Boolean, speaker: Boolean, pttSounds: Boolean, vibration: Boolean, receiveVolume: Int, microphoneSensitivity: Int, dataSaver: Boolean, audioLevel: Int, isTransmitting: Boolean, onBack: () -> Unit, onNotifications: (Boolean) -> Unit, onSpeaker: (Boolean) -> Unit, onPttSounds: (Boolean) -> Unit, onVibration: (Boolean) -> Unit, onReceiveVolume: (Int) -> Unit, onMicrophoneSensitivity: (Int) -> Unit, onDataSaver: (Boolean) -> Unit, onTestSound: () -> Unit) {
     ScreenShell("الصوت والنداء", onBack) {
         Spacer(Modifier.height(12.dp))
         SettingSwitch("الإشعارات", "تفعيل تنبيهات التطبيق", Icons.Default.Notifications, notifications, onNotifications)
@@ -1164,13 +1298,6 @@ private fun AudioSettingsScreen(notifications: Boolean, speaker: Boolean, pttSou
         SettingSwitch("نغمات بداية ونهاية النداء", "تشغيل النغمتين عند بدء التحدث وإنهائه", Icons.Default.NotificationsActive, pttSounds, onPttSounds)
         SettingSwitch("الاهتزاز عند النداء", "اهتزاز عند الضغط لبدء التحدث وعند الإفلات", Icons.Default.Vibration, vibration, onVibration)
         SettingSwitch("توفير البيانات", "استخدام ملف صوت منخفض النطاق للشبكات الضعيفة", Icons.Default.DataSaverOn, dataSaver, onDataSaver)
-        Card(Modifier.fillMaxWidth().padding(bottom = 9.dp), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(13.dp)) {
-            Column(Modifier.fillMaxWidth().padding(14.dp)) {
-                Text("حجم الخط: " + (fontScale * 100).toInt() + "%", color = Color.White, fontWeight = FontWeight.Bold)
-                Text("تكبير أو تصغير النصوص في التطبيق", color = Muted, fontSize = 11.sp)
-                Slider(value = fontScale, onValueChange = onFontScaleChange, valueRange = 0.85f..1.30f, steps = 8)
-            }
-        }
         Card(Modifier.fillMaxWidth().padding(bottom = 9.dp), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(13.dp)) {
             Column(Modifier.fillMaxWidth().padding(14.dp)) {
                 Text("مستوى صوت الاستقبال: $receiveVolume%", color = Color.White, fontWeight = FontWeight.Bold)
@@ -1346,7 +1473,7 @@ private fun chatSenderColor(senderCode: String): Color {
 private fun ConversationScreen(token: String, channelCode: String, accountCode: String, onBack: () -> Unit, onNewChatActivity: () -> Unit, onPressStart: () -> Unit, onPressEnd: () -> Unit) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    val messages = remember(channelCode) { mutableStateListOf<WadehChatMessage>() }
+    val messages = remember(token, channelCode) { mutableStateListOf<WadehChatMessage>() }
     var draft by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(true) }
     var sending by remember { mutableStateOf(false) }
