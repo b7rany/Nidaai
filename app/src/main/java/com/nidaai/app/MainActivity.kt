@@ -107,9 +107,9 @@ private fun vibratePtt(context: android.content.Context) {
         context.getSystemService(android.content.Context.VIBRATOR_SERVICE) as? Vibrator
     } ?: return
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-        vibrator.vibrate(VibrationEffect.createOneShot(35, VibrationEffect.DEFAULT_AMPLITUDE))
+        vibrator.vibrate(VibrationEffect.createOneShot(110, VibrationEffect.DEFAULT_AMPLITUDE))
     } else {
-        vibrator.vibrate(35)
+        vibrator.vibrate(110)
     }
 }
 
@@ -151,7 +151,7 @@ private fun WadehApp(fontScale: Float, onFontScaleChange: (Float) -> Unit) {
     }
     LaunchedEffect(Unit) { activeWadehTheme = settingsPrefs.getInt("appearance_theme", 2).coerceIn(1, 3) }
     var pttSoundsEnabled by remember { mutableStateOf(settingsPrefs.getBoolean("ptt_sounds", true)) }
-    var vibrationEnabled by remember { mutableStateOf(settingsPrefs.getBoolean("ptt_vibration", false)) }
+    var vibrationEnabled by remember { mutableStateOf(settingsPrefs.getBoolean("ptt_vibration", true)) }
     var receiveVolume by remember { mutableIntStateOf(settingsPrefs.getInt("receive_volume", 50)) }
     var microphoneSensitivity by remember { mutableIntStateOf(settingsPrefs.getInt("mic_sensitivity", 38)) }
     var dataSaverEnabled by remember { mutableStateOf(settingsPrefs.getBoolean("data_saver", false)) }
@@ -325,15 +325,29 @@ private fun WadehApp(fontScale: Float, onFontScaleChange: (Float) -> Unit) {
     LaunchedEffect(sessionToken) {
         onlineUsers = emptyList()
         if (sessionToken.isBlank()) return@LaunchedEffect
+        var lastNudgeCheck = System.currentTimeMillis()
         while (true) {
             try {
                 WadehApi.heartbeat(sessionToken)
                 onlineUsers = WadehApi.onlineUsers(sessionToken)
                 onlineUsersError = null
+                val nudges = WadehApi.channelNudges(sessionToken, lastNudgeCheck)
+                if (nudges.isNotEmpty()) {
+                    nudges.forEach {
+                        if (notifications) {
+                            toneGenerator.startTone(ToneGenerator.TONE_PROP_ACK, 220)
+                            if (vibrationEnabled) vibratePtt(context)
+                        }
+                        notice = "📳 نكزة من ${it.displayName.ifBlank { it.senderCode }}"
+                    }
+                    lastNudgeCheck = System.currentTimeMillis()
+                } else {
+                    lastNudgeCheck = System.currentTimeMillis()
+                }
             } catch (error: Exception) {
                 onlineUsersError = error.message ?: "تعذر تحديث قائمة المتواجدين."
             }
-            kotlinx.coroutines.delay(20000)
+            kotlinx.coroutines.delay(3000)
         }
     }
 
@@ -1323,6 +1337,11 @@ private fun ManageChannelScreen(channel: String, onBack: () -> Unit) {
 }
 
 
+private fun chatSenderColor(senderCode: String): Color {
+    val hue = (senderCode.hashCode().ushr(1) % 360).toFloat()
+    return Color.hsv(hue, 0.62f, 0.96f)
+}
+
 @Composable
 private fun ConversationScreen(token: String, channelCode: String, accountCode: String, onBack: () -> Unit, onNewChatActivity: () -> Unit, onPressStart: () -> Unit, onPressEnd: () -> Unit) {
     val scope = rememberCoroutineScope()
@@ -1354,8 +1373,7 @@ private fun ConversationScreen(token: String, channelCode: String, accountCode: 
                 val hadLoadedMessages = messages.isNotEmpty()
                 val latest = WadehApi.channelMessages(token, channelCode, messages.lastOrNull()?.id ?: 0L)
                 val incoming = latest.filter { it.senderCode != accountCode }
-                if (hadLoadedMessages && incoming.isNotEmpty()) onNewChatActivity()
-                incoming.filter { it.body.startsWith("📳 نكزة") }.forEach { vibratePtt(context) }
+                if (hadLoadedMessages && incoming.any { !it.body.startsWith("📳 نكزة") }) onNewChatActivity()
                 messages.addAll(latest)
                 error = null
                 loading = false
@@ -1388,11 +1406,14 @@ private fun ConversationScreen(token: String, channelCode: String, accountCode: 
                                     .background(if (item.senderCode == accountCode) Color(0xFF0B4C8C) else Panel2)
                                     .padding(horizontal = 11.dp, vertical = 8.dp)
                             ) {
-                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                    Text(item.displayName.ifBlank { "معرّف ${item.senderCode}" }, color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                    Spacer(Modifier.width(8.dp))
-                                    Text(item.body, color = Color.White, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                                }
+                                Text(
+                                    item.displayName.ifBlank { "معرّف ${item.senderCode}" },
+                                    color = chatSenderColor(item.senderCode),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                Text(item.body, color = Color.White, fontSize = 14.sp)
                             }
                         }
                     }
