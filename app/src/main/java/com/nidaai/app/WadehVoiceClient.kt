@@ -84,7 +84,7 @@ class WadehVoiceClient(
                 ?.volume ?: 0
             report("audio_level:$localVolume")
             val activeSpeaker = speakers
-                ?.filter { it.uid > 0 && it.volume >= 18 }
+                ?.filter { it.uid > 0 && it.volume >= 5 }
                 ?.maxByOrNull { it.volume }
             report("active_speaker:" + (activeSpeaker?.uid ?: 0))
         }
