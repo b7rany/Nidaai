@@ -301,6 +301,37 @@ async function handle(req, res) {
   }
 
 
+  // Deliver new nudges to every active app session, even when chat is not open.
+  if (req.method === "GET" && url.pathname === "/api/v1/nudges") {
+    const user = await currentUser(req);
+    if (!user) return send(res, 401, { error: "يلزم تسجيل الدخول." });
+    const afterMillis = Math.max(0, Number(url.searchParams.get("after") || 0) || 0);
+    const membership = await pool.query(
+      `SELECT c.id FROM channels c JOIN channel_members m ON m.channel_id = c.id
+        WHERE c.code = '101' AND c.is_active = TRUE AND m.user_id = $1`,
+      [user.id]
+    );
+    if (!membership.rowCount) return send(res, 403, { error: "يجب الانضمام إلى القناة لاستقبال التنبيهات." });
+    const result = await pool.query(
+      `SELECT m.id, m.body, m.created_at,
+              COALESCE(s.guest_code, u.user_code, '??') AS sender_code,
+              u.display_name
+         FROM channel_messages m
+         JOIN users u ON u.id = m.user_id
+         LEFT JOIN LATERAL (
+           SELECT guest_code FROM user_sessions
+            WHERE user_id = u.id AND guest_code IS NOT NULL
+            ORDER BY created_at DESC LIMIT 1
+         ) s ON TRUE
+        WHERE m.channel_id = $1 AND m.user_id <> $2
+          AND m.body LIKE '📳 نكزة%'
+          AND m.created_at > to_timestamp($3 / 1000.0)
+        ORDER BY m.id ASC LIMIT 30`,
+      [membership.rows[0].id, user.id, afterMillis]
+    );
+    return send(res, 200, { nudges: result.rows });
+  }
+
   // Text-only channel chat. Membership is checked for every read and write.
   if ((req.method === "GET" || req.method === "POST") && url.pathname === "/api/v1/messages") {
     const user = await currentUser(req);
