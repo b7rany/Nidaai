@@ -1155,7 +1155,7 @@ private fun AudioSettingsScreen(notifications: Boolean, speaker: Boolean, pttSou
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.CloudOff, null, tint = Color(0xFFFFD166))
                     Spacer(Modifier.width(7.dp))
-                    Text("خدمة الصوت مهيأة — بانتظار مفاتيح Agora على الخادم", color = Color(0xFFFFD166), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Text("يتم تجهيز الاتصال الصوتي عند الانضمام إلى القناة", color = Color(0xFFD5E9FF), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 }
             }
         }
