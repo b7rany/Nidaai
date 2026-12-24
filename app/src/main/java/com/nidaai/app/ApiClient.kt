@@ -145,6 +145,16 @@ object WadehApi {
         return user.getString("display_name") to user.optString("user_code")
     }
 
+    suspend fun updateDisplayName(token: String, displayName: String): String {
+        val result = request(
+            "PATCH",
+            "/api/v1/auth/me",
+            JSONObject().put("display_name", displayName.trim()),
+            token
+        )
+        return result.getString("display_name")
+    }
+
     suspend fun publicChannels(): List<WadehChannel> {
         val array: JSONArray = request("GET", "/api/v1/channels").getJSONArray("channels")
         return buildList {
