@@ -171,6 +171,7 @@ async function handle(req, res) {
       const guestCode = available.rows[0].guest_code;
       // A fresh guest identity starts a clean shared chat; older messages are never shown to new arrivals.
       await client.query("DELETE FROM channel_messages");
+      await client.query("UPDATE channel_chat_state SET generation = generation + 1, updated_at = NOW() WHERE id = 1");
       const randomPassword = crypto.randomBytes(32).toString("hex");
       const passwordHash = await makePasswordHash(randomPassword);
       const inserted = await client.query(
@@ -366,6 +367,8 @@ async function handle(req, res) {
     await pool.query("DELETE FROM channel_messages WHERE created_at < NOW() - INTERVAL '12 hours'");
     if (req.method === "GET") {
       const afterId = Math.max(0, Number(url.searchParams.get("after") || 0) || 0);
+      const state = await pool.query("SELECT generation FROM channel_chat_state WHERE id = 1");
+      const generation = Number(state.rows[0]?.generation || 1);
       const result = await pool.query(
         `SELECT m.id, m.body, m.created_at, COALESCE(s.guest_code, u.user_code, '??') AS sender_code,
                 u.display_name
@@ -384,7 +387,7 @@ async function handle(req, res) {
           ORDER BY m.id ASC LIMIT 100`,
         [channelId, afterId]
       );
-      return send(res, 200, { messages: result.rows });
+      return send(res, 200, { messages: result.rows, generation });
     }
     const message = typeof messageBody?.body === "string" ? messageBody.body.trim() : "";
     if (!message || message.length > 1000 || /[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F]/u.test(message)) {
