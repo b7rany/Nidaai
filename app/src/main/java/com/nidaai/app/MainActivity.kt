@@ -8,6 +8,7 @@ import android.media.MediaPlayer
 import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
+import android.view.View
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.ComponentActivity
@@ -157,8 +158,21 @@ private fun vibratePtt(context: android.content.Context) {
 private enum class WadehPage { Home, Channels, Conversation, OnlineUsers, Statistics, Members, Profile, Settings, UserSettings, ThemeSettings, AudioSettings, About, CreateChannel, Invite, ChannelDetails, EditProfile, Help, Login, JoinChannel, RedeemInvite, ManageChannel, Activity, Notifications }
 
 class MainActivity : ComponentActivity() {
+    @Suppress("DEPRECATION")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        // Keep Android's status bar visible with a dark Wadeh-blue background
+        // so the clock, battery and network icons remain readable in white.
+        window.statusBarColor = android.graphics.Color.rgb(3, 27, 85)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            window.decorView.systemUiVisibility =
+                window.decorView.systemUiVisibility and
+                    View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv() and
+                    View.SYSTEM_UI_FLAG_FULLSCREEN.inv() and
+                    View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN.inv()
+        }
+
         setContent {
             val fontPrefs = remember { getSharedPreferences("wadeh_settings", android.content.Context.MODE_PRIVATE) }
             var fontScale by remember { mutableFloatStateOf(fontPrefs.getFloat("font_scale", 1f).coerceIn(0.85f, 1.30f)) }
