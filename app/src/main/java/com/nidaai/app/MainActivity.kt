@@ -412,6 +412,12 @@ private fun WadehApp(fontScale: Float, onFontScaleChange: (Float) -> Unit) {
         if (!granted) notice = "لإظهار تنبيهات النكز، اسمح بإشعارات واضح من إعدادات الهاتف."
     }
 
+    LaunchedEffect(notifications) {
+        if (notifications && Build.VERSION.SDK_INT >= 33 &&
+            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+
     LaunchedEffect(Unit) {
         if (sessionToken.isNotBlank()) {
             try {
@@ -1275,8 +1281,6 @@ private fun UserSettingsScreen(
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB3261E))
         ) {
-            Icon(Icons.Default.Logout, null)
-            Spacer(Modifier.width(8.dp))
             Text("تسجيل خروج")
         }
     }
