@@ -58,6 +58,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 import kotlin.math.sin
@@ -164,6 +165,7 @@ private fun WadehApp(fontScale: Float, onFontScaleChange: (Float) -> Unit) {
     var audioLevel by remember { mutableIntStateOf(0) }
     var networkQuality by remember { mutableStateOf("غير متصل") }
     var activeSpeakerCode by remember { mutableStateOf("") }
+    var activeSpeakerClearJob by remember { mutableStateOf<Job?>(null) }
     val toneGenerator = remember { ToneGenerator(AudioManager.STREAM_MUSIC, 90) }
     DisposableEffect(Unit) { onDispose { toneGenerator.release() } }
     var voiceJoined by remember { mutableStateOf(false) }
@@ -193,6 +195,8 @@ private fun WadehApp(fontScale: Float, onFontScaleChange: (Float) -> Unit) {
                 isTransmitting = false
                 reconnectRequested = false
                 audioLevel = 0
+                activeSpeakerClearJob?.cancel()
+                activeSpeakerClearJob = null
                 activeSpeakerCode = ""
             }
         }
@@ -282,10 +286,25 @@ private fun WadehApp(fontScale: Float, onFontScaleChange: (Float) -> Unit) {
                                 }
                                 event.startsWith("active_speaker:") -> {
                                     val rtcUid = event.substringAfter(':').toIntOrNull() ?: 0
-                                    activeSpeakerCode = when (rtcUid) {
+                                    val detectedCode = when (rtcUid) {
                                         in 1010..1098 -> (rtcUid - 1000).toString()
                                         in 1..998 -> rtcUid.toString().padStart(3, '0')
                                         else -> ""
+                                    }
+                                    if (detectedCode.isNotBlank()) {
+                                        // Keep the speaker visible continuously; cancel any pending clear.
+                                        activeSpeakerClearJob?.cancel()
+                                        activeSpeakerClearJob = null
+                                        activeSpeakerCode = detectedCode
+                                    } else if (activeSpeakerCode.isNotBlank()) {
+                                        // Agora can briefly report no active speaker between audio frames.
+                                        // Clear the displayed ID only after a full second without voice.
+                                        activeSpeakerClearJob?.cancel()
+                                        activeSpeakerClearJob = scope.launch {
+                                            delay(1000)
+                                            activeSpeakerCode = ""
+                                            activeSpeakerClearJob = null
+                                        }
                                     }
                                 }
                                 event.startsWith("error:") -> {
