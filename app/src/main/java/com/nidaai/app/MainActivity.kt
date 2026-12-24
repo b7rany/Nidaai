@@ -63,18 +63,18 @@ import kotlinx.coroutines.delay
 import kotlin.math.abs
 import kotlin.math.sin
 
-// Theme 1: blue night. Theme 2: pure black, restored from the approved settings.
+// Theme 1: blue night. Theme 2: pure black. Theme 3: dark green.
 private var activeWadehTheme by mutableIntStateOf(2)
-private val Night: Color get() = when (activeWadehTheme) { 2 -> Color(0xFF050505); 3 -> Color(0xFF4A3427); else -> Color(0xFF031B55) }
-private val Panel: Color get() = when (activeWadehTheme) { 2 -> Color(0xFF111111); 3 -> Color(0xFF604633); else -> Color(0xFF05285F) }
-private val Panel2: Color get() = when (activeWadehTheme) { 2 -> Color(0xFF1B1B1B); 3 -> Color(0xFF76583E); else -> Color(0xFF0A397B) }
-private val Mint: Color get() = when (activeWadehTheme) { 2 -> Color(0xFFBDBDBD); 3 -> Color(0xFFFFD9A8); else -> Color(0xFF35D7FF) }
-private val MintDark: Color get() = when (activeWadehTheme) { 2 -> Color(0xFF333333); 3 -> Color(0xFF9A6B42); else -> Color(0xFF0874E8) }
-private val Blue: Color get() = when (activeWadehTheme) { 2 -> Color(0xFF424242); 3 -> Color(0xFFB78354); else -> Color(0xFF1689D8) }
+private val Night: Color get() = when (activeWadehTheme) { 2 -> Color(0xFF050505); 3 -> Color(0xFF09291B); else -> Color(0xFF031B55) }
+private val Panel: Color get() = when (activeWadehTheme) { 2 -> Color(0xFF111111); 3 -> Color(0xFF123B28); else -> Color(0xFF05285F) }
+private val Panel2: Color get() = when (activeWadehTheme) { 2 -> Color(0xFF1B1B1B); 3 -> Color(0xFF194D34); else -> Color(0xFF0A397B) }
+private val Mint: Color get() = when (activeWadehTheme) { 2 -> Color(0xFFBDBDBD); 3 -> Color(0xFF75E0A5); else -> Color(0xFF35D7FF) }
+private val MintDark: Color get() = when (activeWadehTheme) { 2 -> Color(0xFF333333); 3 -> Color(0xFF26764D); else -> Color(0xFF0874E8) }
+private val Blue: Color get() = when (activeWadehTheme) { 2 -> Color(0xFF424242); 3 -> Color(0xFF35A96C); else -> Color(0xFF1689D8) }
 private val Red = Color(0xFFE53935)
-private val Paper: Color get() = when (activeWadehTheme) { 2 -> Color(0xFF202020); 3 -> Color(0xFFEAD8C0); else -> Color(0xFFEAF4FF) }
-private val Ink: Color get() = when (activeWadehTheme) { 2 -> Color(0xFFF5F5F5); 3 -> Color(0xFF382719); else -> Color(0xFF102B49) }
-private val Muted: Color get() = when (activeWadehTheme) { 2 -> Color(0xFFBDBDBD); 3 -> Color(0xFFE4C8A6); else -> Color(0xFFA9C7E8) }
+private val Paper: Color get() = when (activeWadehTheme) { 2 -> Color(0xFF202020); 3 -> Color(0xFFDCEFE3); else -> Color(0xFFEAF4FF) }
+private val Ink: Color get() = when (activeWadehTheme) { 2 -> Color(0xFFF5F5F5); 3 -> Color(0xFF102A1C); else -> Color(0xFF102B49) }
+private val Muted: Color get() = when (activeWadehTheme) { 2 -> Color(0xFFBDBDBD); 3 -> Color(0xFFA6CDB5); else -> Color(0xFFA9C7E8) }
 
 @Suppress("DEPRECATION")
 private fun vibrateNudge(context: android.content.Context) {
@@ -174,6 +174,22 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
+            LaunchedEffect(activeWadehTheme) {
+                window.statusBarColor = when (activeWadehTheme) {
+                    1 -> android.graphics.Color.rgb(3, 27, 85)
+                    2 -> android.graphics.Color.rgb(5, 5, 5)
+                    3 -> android.graphics.Color.rgb(6, 35, 22)
+                    else -> android.graphics.Color.rgb(3, 27, 85)
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    @Suppress("DEPRECATION")
+                    window.decorView.systemUiVisibility =
+                        window.decorView.systemUiVisibility and
+                            View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv() and
+                            View.SYSTEM_UI_FLAG_FULLSCREEN.inv() and
+                            View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN.inv()
+                }
+            }
             val fontPrefs = remember { getSharedPreferences("wadeh_settings", android.content.Context.MODE_PRIVATE) }
             var fontScale by remember { mutableFloatStateOf(fontPrefs.getFloat("font_scale", 1f).coerceIn(0.85f, 1.30f)) }
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
@@ -823,7 +839,7 @@ private fun HomeScreen(
                 .fillMaxSize()
                 .background(Brush.verticalGradient(when (activeWadehTheme) {
                     2 -> listOf(Color(0xFF050505), Color(0xFF171717), Color(0xFF050505))
-                    3 -> listOf(Color(0xFF4A3427), Color(0xFF98704E), Color(0xFF3B291F))
+                    3 -> listOf(Color(0xFF062316), Color(0xFF0D5735), Color(0xFF031A10))
                     else -> listOf(Color(0xFF031B55), Color(0xFF006BE8), Color(0xFF02194D))
                 }))
                 .verticalScroll(rememberScrollState())
@@ -1225,7 +1241,7 @@ private fun ThemePicker(selectedTheme: Int, onTheme: (Int) -> Unit) {
                 }
             }
             Spacer(Modifier.height(10.dp))
-            listOf(1 to "الوضع الليلي — أزرق", 2 to "الوضع الليلي — أسود", 3 to "بني فاتح").forEach { (id, label) ->
+            listOf(1 to "الوضع الليلي — أزرق", 2 to "الوضع الليلي — أسود", 3 to "أخضر غامق").forEach { (id, label) ->
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
                         .background(if (selectedTheme == id) Color(0xFF0B4C8C) else Color.Transparent)
