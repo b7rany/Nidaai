@@ -1352,6 +1352,7 @@ private fun SettingsScreen(notifications: Boolean, speaker: Boolean, pttSounds: 
 
 @Composable
 private fun AudioSettingsScreen(notifications: Boolean, speaker: Boolean, pttSounds: Boolean, vibration: Boolean, receiveVolume: Int, microphoneSensitivity: Int, dataSaver: Boolean, audioLevel: Int, isTransmitting: Boolean, onBack: () -> Unit, onNotifications: (Boolean) -> Unit, onSpeaker: (Boolean) -> Unit, onPttSounds: (Boolean) -> Unit, onVibration: (Boolean) -> Unit, onReceiveVolume: (Int) -> Unit, onMicrophoneSensitivity: (Int) -> Unit, onDataSaver: (Boolean) -> Unit, onTestSound: () -> Unit) {
+    val context = LocalContext.current
     ScreenShell("الصوت والنداء", onBack) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Spacer(Modifier.height(12.dp))
@@ -1359,7 +1360,7 @@ private fun AudioSettingsScreen(notifications: Boolean, speaker: Boolean, pttSou
         SettingSwitch("تحويل الصوت إلى مكبر الصوت", "مفعّل افتراضياً؛ أوقفه لاستخدام سماعة الأذن", Icons.Default.VolumeUp, speaker, onSpeaker)
         SettingSwitch("نغمات بداية ونهاية النداء", "تشغيل النغمتين عند بدء التحدث وإنهائه", Icons.Default.NotificationsActive, pttSounds, onPttSounds)
         SettingSwitch("الاهتزاز عند النداء", "اهتزاز عند الضغط لبدء التحدث وعند الإفلات", Icons.Default.Vibration, vibration, onVibration)
-        OutlinedButton(onClick = { vibratePtt(LocalContext.current) }, modifier = Modifier.fillMaxWidth()) {
+        OutlinedButton(onClick = { vibratePtt(context) }, modifier = Modifier.fillMaxWidth()) {
             Icon(Icons.Default.Vibration, null)
             Spacer(Modifier.width(8.dp))
             Text("اختبار الاهتزاز")
