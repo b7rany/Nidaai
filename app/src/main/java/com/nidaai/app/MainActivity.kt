@@ -406,6 +406,12 @@ private fun WadehApp(fontScale: Float, onFontScaleChange: (Float) -> Unit) {
         else notice = "يلزم السماح باستخدام الميكروفون حتى تتمكن من النداء."
     }
 
+    val notificationPermission = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (!granted) notice = "لإظهار تنبيهات النكز، اسمح بإشعارات واضح من إعدادات الهاتف."
+    }
+
     LaunchedEffect(Unit) {
         if (sessionToken.isNotBlank()) {
             try {
@@ -536,7 +542,13 @@ private fun WadehApp(fontScale: Float, onFontScaleChange: (Float) -> Unit) {
                 }, onActivity = { go(WadehPage.Activity) }, onNotifications = { go(WadehPage.Notifications) })
                 WadehPage.Settings -> SettingsScreen(notifications, speaker, pttSoundsEnabled, vibrationEnabled, onBack = { go(WadehPage.Home) }, onUserSettings = { go(WadehPage.UserSettings) },
                     onThemeScreen = { go(WadehPage.ThemeSettings) },
-                    onNotifications = { notifications = it; settingsPrefs.edit().putBoolean("notifications_enabled", it).apply() }, onSpeaker = { speaker = it; settingsPrefs.edit().putBoolean("speaker_enabled", it).apply(); voiceClient?.setSpeakerEnabled(it) },
+                    onNotifications = {
+                        notifications = it
+                        settingsPrefs.edit().putBoolean("notifications_enabled", it).apply()
+                        if (it && Build.VERSION.SDK_INT >= 33 &&
+                            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                        ) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }, onSpeaker = { speaker = it; settingsPrefs.edit().putBoolean("speaker_enabled", it).apply(); voiceClient?.setSpeakerEnabled(it) },
                     onPttSounds = { pttSoundsEnabled = it; settingsPrefs.edit().putBoolean("ptt_sounds", it).apply() },
                     onVibration = { vibrationEnabled = it; settingsPrefs.edit().putBoolean("ptt_vibration", it).apply() },
                     onAudio = { go(WadehPage.AudioSettings) }, onHelp = { go(WadehPage.Help) }, onAbout = { go(WadehPage.About) },
