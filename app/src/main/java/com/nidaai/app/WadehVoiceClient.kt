@@ -167,6 +167,8 @@ class WadehVoiceClient(
             credentials.channelName.isBlank() || credentials.uid <= 0
         ) return -1
 
+        mainHandler.removeCallbacks(clearRemoteSpeaker)
+        lastRemoteSpeakerUid = 0
         localUid = credentials.uid
         this.speakerEnabled = speakerEnabled
         val rtc = engine ?: run {
@@ -267,6 +269,8 @@ class WadehVoiceClient(
 
     @Synchronized
     fun leave() {
+        mainHandler.removeCallbacks(clearRemoteSpeaker)
+        lastRemoteSpeakerUid = 0
         val rtc = engine
         joined = false
         microphoneActive = false
