@@ -245,7 +245,15 @@ private fun WadehApp(fontScale: Float, onFontScaleChange: (Float) -> Unit) {
         settingsPrefs.edit().putInt("last_seen_version_code", installedVersionCode).apply()
         showReleaseNotes = false
     }
-    LaunchedEffect(Unit) { activeWadehTheme = settingsPrefs.getInt("appearance_theme", 3).coerceIn(1, 3) }
+    LaunchedEffect(Unit) {
+        // One-time migration: apply the newly approved dark-green theme to existing installs.
+        if (!settingsPrefs.getBoolean("green_theme_refresh_v1", false)) {
+            activeWadehTheme = 3
+            settingsPrefs.edit().putInt("appearance_theme", 3).putBoolean("green_theme_refresh_v1", true).apply()
+        } else {
+            activeWadehTheme = settingsPrefs.getInt("appearance_theme", 3).coerceIn(1, 3)
+        }
+    }
     var pttSoundsEnabled by remember { mutableStateOf(settingsPrefs.getBoolean("ptt_sounds", true)) }
     var vibrationEnabled by remember { mutableStateOf(settingsPrefs.getBoolean("ptt_vibration", true)) }
     var receiveVolume by remember { mutableIntStateOf(settingsPrefs.getInt("receive_volume", 50)) }
