@@ -28,6 +28,14 @@ class WadehVoiceClient(
     private var localUid = 0
     private var microphoneActive = false
     @Volatile private var speakerEnabled = true
+    // Keep a remote caller visible through brief volume-indication gaps, then clear it.
+    private var lastRemoteSpeakerUid = 0
+    private val clearRemoteSpeaker = Runnable {
+        if (lastRemoteSpeakerUid != 0) {
+            lastRemoteSpeakerUid = 0
+            report("active_speaker:0")
+        }
+    }
 
     private fun applySpeakerRoute() {
         // Keep Android in communication mode and explicitly select the physical output.
@@ -88,6 +96,10 @@ class WadehVoiceClient(
 
         override fun onUserOffline(uid: Int, reason: Int) {
             report("participant_left")
+            if (uid == lastRemoteSpeakerUid) {
+                mainHandler.removeCallbacks(clearRemoteSpeaker)
+                mainHandler.postDelayed(clearRemoteSpeaker, 1000)
+            }
         }
 
         override fun onNetworkQuality(uid: Int, txQuality: Int, rxQuality: Int) {
@@ -99,11 +111,25 @@ class WadehVoiceClient(
                 ?.firstOrNull { it.uid == 0 || it.uid == localUid }
                 ?.volume ?: 0
             report("audio_level:$localVolume")
-            val activeSpeaker = speakers
-                ?.filter { (it.uid == 0 || it.uid == localUid || it.uid > 0) && it.volume >= 18 }
+
+            // This screen is also used by listeners: only remote Agora UIDs may identify
+            // the caller. UID 0 is Agora's local-user marker, never a remote account.
+            val remoteSpeaker = speakers
+                ?.asSequence()
+                ?.filter { it.uid > 0 && it.uid != localUid && it.volume >= 6 }
                 ?.maxByOrNull { it.volume }
-            val activeUid = activeSpeaker?.uid ?: 0
-            report("active_speaker:" + if (activeUid == 0) localUid else activeUid)
+
+            if (remoteSpeaker != null) {
+                mainHandler.removeCallbacks(clearRemoteSpeaker)
+                if (lastRemoteSpeakerUid != remoteSpeaker.uid) {
+                    lastRemoteSpeakerUid = remoteSpeaker.uid
+                    report("active_speaker:${remoteSpeaker.uid}")
+                }
+            } else if (lastRemoteSpeakerUid != 0) {
+                // Do not flicker the caller ID during short gaps in Agora's volume frames.
+                mainHandler.removeCallbacks(clearRemoteSpeaker)
+                mainHandler.postDelayed(clearRemoteSpeaker, 1000)
+            }
         }
 
         override fun onConnectionLost() {
