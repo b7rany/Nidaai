@@ -134,15 +134,17 @@ private fun setVoiceKeepAlive(context: android.content.Context, enabled: Boolean
 private fun playPttSound(context: android.content.Context, resourceName: String, fallback: ToneGenerator, fallbackTone: Int) {
     val resourceId = context.resources.getIdentifier(resourceName, "raw", context.packageName)
     if (resourceId == 0) {
-        fallback.startTone(fallbackTone, 120)
+        fallback.startTone(fallbackTone, 180)
         return
     }
     runCatching {
         MediaPlayer.create(context, resourceId)?.apply {
+            setAudioStreamType(AudioManager.STREAM_MUSIC)
             setOnCompletionListener { player -> player.release() }
+            setOnErrorListener { player, _, _ -> player.release(); true }
             start()
-        } ?: fallback.startTone(fallbackTone, 120)
-    }.onFailure { fallback.startTone(fallbackTone, 120) }
+        } ?: fallback.startTone(fallbackTone, 180)
+    }.onFailure { fallback.startTone(fallbackTone, 180) }
 }
 
 @Suppress("DEPRECATION")
@@ -547,6 +549,7 @@ private fun WadehApp(fontScale: Float, onFontScaleChange: (Float) -> Unit) {
                             val result = voiceClient?.setMicrophoneEnabled(true) ?: -1
                             if (result == 0) {
                                 isTransmitting = true
+                                activeSpeakerCode = accountCode
                                 if (pttSoundsEnabled) playPttSound(context, "ptt_start", toneGenerator, ToneGenerator.TONE_PROP_BEEP)
                                 if (vibrationEnabled) vibratePtt(context)
                                 notice = "أنت تتحدث الآن. ارفع إصبعك لإنهاء الإرسال."
