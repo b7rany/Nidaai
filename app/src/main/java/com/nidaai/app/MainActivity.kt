@@ -64,7 +64,7 @@ import kotlin.math.abs
 import kotlin.math.sin
 
 // Theme 1: blue night. Theme 2: pure black. Theme 3: dark green.
-private var activeWadehTheme by mutableIntStateOf(2)
+private var activeWadehTheme by mutableIntStateOf(3)
 private val Night: Color get() = when (activeWadehTheme) { 2 -> Color(0xFF050505); 3 -> Color(0xFF09291B); else -> Color(0xFF031B55) }
 private val Panel: Color get() = when (activeWadehTheme) { 2 -> Color(0xFF111111); 3 -> Color(0xFF123B28); else -> Color(0xFF05285F) }
 private val Panel2: Color get() = when (activeWadehTheme) { 2 -> Color(0xFF1B1B1B); 3 -> Color(0xFF194D34); else -> Color(0xFF0A397B) }
@@ -72,8 +72,8 @@ private val Mint: Color get() = when (activeWadehTheme) { 2 -> Color(0xFFBDBDBD)
 private val MintDark: Color get() = when (activeWadehTheme) { 2 -> Color(0xFF333333); 3 -> Color(0xFF26764D); else -> Color(0xFF0874E8) }
 private val Blue: Color get() = when (activeWadehTheme) { 2 -> Color(0xFF424242); 3 -> Color(0xFF35A96C); else -> Color(0xFF1689D8) }
 private val Red = Color(0xFFE53935)
-private val Paper: Color get() = when (activeWadehTheme) { 2 -> Color(0xFF202020); 3 -> Color(0xFFDCEFE3); else -> Color(0xFFEAF4FF) }
-private val Ink: Color get() = when (activeWadehTheme) { 2 -> Color(0xFFF5F5F5); 3 -> Color(0xFF102A1C); else -> Color(0xFF102B49) }
+private val Paper: Color get() = when (activeWadehTheme) { 2 -> Color(0xFF202020); 3 -> Color(0xFF123B28); else -> Color(0xFF05285F) }
+private val Ink: Color get() = when (activeWadehTheme) { 2 -> Color(0xFFF5F5F5); 3 -> Color(0xFFF0FFF5); else -> Color(0xFF102B49) }
 private val Muted: Color get() = when (activeWadehTheme) { 2 -> Color(0xFFBDBDBD); 3 -> Color(0xFFA6CDB5); else -> Color(0xFFA9C7E8) }
 
 @Suppress("DEPRECATION")
@@ -180,7 +180,8 @@ class MainActivity : ComponentActivity() {
 
         // Keep Android's status bar visible with a dark Wadeh-blue background
         // so the clock, battery and network icons remain readable in white.
-        window.statusBarColor = android.graphics.Color.rgb(3, 27, 85)
+        window.statusBarColor = android.graphics.Color.rgb(6, 35, 22)
+        window.navigationBarColor = android.graphics.Color.rgb(3, 26, 15)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             window.decorView.systemUiVisibility =
                 window.decorView.systemUiVisibility and
@@ -196,6 +197,12 @@ class MainActivity : ComponentActivity() {
                     2 -> android.graphics.Color.rgb(5, 5, 5)
                     3 -> android.graphics.Color.rgb(6, 35, 22)
                     else -> android.graphics.Color.rgb(3, 27, 85)
+                }
+                window.navigationBarColor = when (activeWadehTheme) {
+                    1 -> android.graphics.Color.rgb(0, 23, 70)
+                    2 -> android.graphics.Color.rgb(5, 5, 5)
+                    3 -> android.graphics.Color.rgb(3, 26, 15)
+                    else -> android.graphics.Color.rgb(0, 23, 70)
                 }
                 androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
                     .isAppearanceLightStatusBars = false
@@ -238,7 +245,7 @@ private fun WadehApp(fontScale: Float, onFontScaleChange: (Float) -> Unit) {
         settingsPrefs.edit().putInt("last_seen_version_code", installedVersionCode).apply()
         showReleaseNotes = false
     }
-    LaunchedEffect(Unit) { activeWadehTheme = settingsPrefs.getInt("appearance_theme", 2).coerceIn(1, 3) }
+    LaunchedEffect(Unit) { activeWadehTheme = settingsPrefs.getInt("appearance_theme", 3).coerceIn(1, 3) }
     var pttSoundsEnabled by remember { mutableStateOf(settingsPrefs.getBoolean("ptt_sounds", true)) }
     var vibrationEnabled by remember { mutableStateOf(settingsPrefs.getBoolean("ptt_vibration", true)) }
     var receiveVolume by remember { mutableIntStateOf(settingsPrefs.getInt("receive_volume", 50)) }
@@ -536,6 +543,7 @@ private fun WadehApp(fontScale: Float, onFontScaleChange: (Float) -> Unit) {
                     networkQuality = networkQuality,
                     speakerCode = if (isTransmitting) accountCode else activeSpeakerCode,
                     voiceConnected = voiceJoined,
+                    voiceConnecting = voiceConnecting,
                     onPressStart = {
                         if (!voiceJoined) {
                             if (voiceConnecting) {
@@ -617,7 +625,7 @@ private fun WadehApp(fontScale: Float, onFontScaleChange: (Float) -> Unit) {
                     }, onSpeaker = { speaker = it; settingsPrefs.edit().putBoolean("speaker_enabled", it).apply(); voiceClient?.setSpeakerEnabled(it) },
                     onPttSounds = { pttSoundsEnabled = it; settingsPrefs.edit().putBoolean("ptt_sounds", it).apply() },
                     onVibration = { vibrationEnabled = it; settingsPrefs.edit().putBoolean("ptt_vibration", it).apply() },
-                    onAudio = { go(WadehPage.AudioSettings) }, onHelp = { go(WadehPage.Help) }, onAbout = { go(WadehPage.About) },
+                    onAudio = { go(WadehPage.AudioSettings) }, onHelp = { go(WadehPage.Help) }, onAbout = { go(WadehPage.About) }, onActivity = { go(WadehPage.Activity) }, onOpenNotifications = { go(WadehPage.Notifications) },
                     onPermissions = {
                         val intent = android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
                             data = android.net.Uri.parse("package:${context.packageName}")
@@ -821,6 +829,7 @@ private fun HomeScreen(
     networkQuality: String,
     speakerCode: String,
     voiceConnected: Boolean,
+    voiceConnecting: Boolean,
     onPressStart: () -> Unit,
     onPressEnd: () -> Unit,
     onChat: () -> Unit
@@ -944,7 +953,13 @@ private fun HomeScreen(
                 }
             }
 
-            Text(if (active) "أنت تتحدث الآن، ارفع إصبعك لإنهاء التحدث" else "انتهى التحدث. أنت الآن في وضع الاستماع.", color = if (active) Color(0xFFFF5252) else Color(0xFF39D98A), fontSize = if (compact) 12.sp else 14.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 2.dp))
+            Card(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 2.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF061B11)), shape = RoundedCornerShape(14.dp), border = BorderStroke(1.dp, if (voiceConnected) Color(0xFF20D65A) else Color(0xFFE53935))) {
+                Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(9.dp).clip(CircleShape).background(if (voiceConnected) Color(0xFF20D65A) else Color(0xFFE53935)))
+                    Spacer(Modifier.width(9.dp))
+                    Text(if (voiceConnected) "متصل" else "جاري الاتصال بالسيرفر", color = if (voiceConnected) Color(0xFF20D65A) else Color(0xFFE53935), fontSize = if (compact) 13.sp else 15.sp, fontWeight = FontWeight.Bold)
+                }
+            }
 
             Spacer(Modifier.height(sectionGap))
             val waveTransition = rememberInfiniteTransition(label = "voice-wave")
@@ -1078,7 +1093,7 @@ private fun FrequencyTile(code: String, channel: String, modifier: Modifier) {
 
 @Composable
 private fun BottomBar(current: WadehPage, onSelect: (WadehPage) -> Unit) {
-    NavigationBar(containerColor = Color(0xFF001746), contentColor = Color.White) {
+    NavigationBar(containerColor = if (activeWadehTheme == 3) Color(0xFF031A10) else if (activeWadehTheme == 2) Color(0xFF050505) else Color(0xFF001746), contentColor = Color.White) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
             val tabs = listOf(
                 Triple(WadehPage.Home, "الرئيسية", Icons.Default.Home),
@@ -1088,7 +1103,7 @@ private fun BottomBar(current: WadehPage, onSelect: (WadehPage) -> Unit) {
             )
             tabs.forEach { (target, label, icon) ->
                 NavigationBarItem(selected = current == target, onClick = { onSelect(target) }, icon = { Icon(icon, null) }, label = { Text(label, fontSize = 9.sp) },
-                    colors = NavigationBarItemDefaults.colors(selectedIconColor = Color.White, selectedTextColor = Color.White, indicatorColor = Color(0xFF0874E8), unselectedIconColor = Color(0xFF9CCEFF), unselectedTextColor = Color(0xFF9CCEFF)))
+                    colors = NavigationBarItemDefaults.colors(selectedIconColor = Color.White, selectedTextColor = Color.White, indicatorColor = if (activeWadehTheme == 3) Color(0xFF26764D) else Color(0xFF0874E8), unselectedIconColor = if (activeWadehTheme == 3) Color(0xFFA6CDB5) else Color(0xFF9CCEFF), unselectedTextColor = if (activeWadehTheme == 3) Color(0xFFA6CDB5) else Color(0xFF9CCEFF)))
             }
         }
     }
@@ -1239,10 +1254,7 @@ private fun ProfileScreen(name: String, accountCode: String, onBack: () -> Unit,
             }
         }
         Spacer(Modifier.height(12.dp))
-        ActionRow("الإعدادات", "الصوت والإشعارات والمظهر", Icons.Default.Settings, onSettings)
-        ActionRow("سجل النشاط", "النداءات والقنوات السابقة", Icons.Default.History, onActivity)
-        ActionRow("الإشعارات", "تنبيهات الدعوات والقنوات", Icons.Default.Notifications, onNotifications)
-        ActionRow("الأمان والخصوصية", "إدارة الحساب والجلسات", Icons.Default.Security) {}
+        // Account shortcuts are consolidated under the main Settings screen.
     }
 }
 
@@ -1347,7 +1359,7 @@ private fun UserSettingsScreen(
 }
 
 @Composable
-private fun SettingsScreen(notifications: Boolean, speaker: Boolean, pttSounds: Boolean, vibration: Boolean, onBack: () -> Unit, onUserSettings: () -> Unit, onThemeScreen: () -> Unit, onNotifications: (Boolean) -> Unit, onSpeaker: (Boolean) -> Unit, onPttSounds: (Boolean) -> Unit, onVibration: (Boolean) -> Unit, onAudio: () -> Unit, onHelp: () -> Unit, onAbout: () -> Unit, onPermissions: () -> Unit) {
+private fun SettingsScreen(notifications: Boolean, speaker: Boolean, pttSounds: Boolean, vibration: Boolean, onBack: () -> Unit, onUserSettings: () -> Unit, onThemeScreen: () -> Unit, onNotifications: (Boolean) -> Unit, onSpeaker: (Boolean) -> Unit, onPttSounds: (Boolean) -> Unit, onVibration: (Boolean) -> Unit, onAudio: () -> Unit, onHelp: () -> Unit, onAbout: () -> Unit, onActivity: () -> Unit, onOpenNotifications: () -> Unit, onPermissions: () -> Unit) {
     ScreenShell("الإعدادات", onBack) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Spacer(Modifier.height(12.dp))
@@ -1356,6 +1368,9 @@ private fun SettingsScreen(notifications: Boolean, speaker: Boolean, pttSounds: 
         ActionRow("الصوت والنداء", "الإشعارات ومكبر الصوت والنغمات والاهتزاز", Icons.Default.GraphicEq, onAudio)
         SettingInfoRow("اللغة", "العربية — اللغة المتاحة حالياً", Icons.Default.Language)
         ActionRow("الأذونات", "إدارة إذن الميكروفون وإعدادات التطبيق من أندرويد", Icons.Default.Security, onPermissions)
+        ActionRow("سجل النشاط", "النداءات والقنوات السابقة", Icons.Default.History, onActivity)
+        ActionRow("الإشعارات", "تنبيهات الدعوات والقنوات", Icons.Default.Notifications, onOpenNotifications)
+        ActionRow("الأمان والخصوصية", "إدارة أذونات التطبيق وخصوصية الحساب", Icons.Default.Security, onPermissions)
         ActionRow("المساعدة والدعم", "تعرف على طريقة استخدام واضح", Icons.Default.Help, onHelp)
         Spacer(Modifier.height(10.dp))
         Text("تصميم وبرمجة", color = Muted, fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
