@@ -53,6 +53,7 @@ class WadehVoiceClient(
             @Suppress("DEPRECATION")
             run { audioManager.isSpeakerphoneOn = speakerEnabled }
         }
+        engine?.setEnableSpeakerphone(speakerEnabled)
     }
 
     /**
@@ -75,9 +76,9 @@ class WadehVoiceClient(
     private val eventHandler = object : IRtcEngineEventHandler() {
         override fun onJoinChannelSuccess(channel: String?, uid: Int, elapsed: Int) {
             joined = true
-            // Stay muted and release Android's mic/audio route until PTT is pressed.
+            // Keep the channel speaker route active while idle; local capture stays disabled.
             microphoneActive = false
-            releaseCommunicationRoute()
+            applySpeakerRoute()
             report("connected")
         }
 
@@ -99,9 +100,10 @@ class WadehVoiceClient(
                 ?.volume ?: 0
             report("audio_level:$localVolume")
             val activeSpeaker = speakers
-                ?.filter { it.uid > 0 && it.volume >= 18 }
+                ?.filter { (it.uid == 0 || it.uid == localUid || it.uid > 0) && it.volume >= 18 }
                 ?.maxByOrNull { it.volume }
-            report("active_speaker:" + (activeSpeaker?.uid ?: 0))
+            val activeUid = activeSpeaker?.uid ?: 0
+            report("active_speaker:" + if (activeUid == 0) localUid else activeUid)
         }
 
         override fun onConnectionLost() {
@@ -118,8 +120,8 @@ class WadehVoiceClient(
 
         override fun onConnectionStateChanged(state: Int, reason: Int) {
             if (state == Constants.CONNECTION_STATE_CONNECTED) {
-                // Reconnect must not reserve the microphone while the user is idle.
-                if (microphoneActive) applySpeakerRoute() else releaseCommunicationRoute()
+                // Restore loudspeaker playback after reconnect, without enabling local capture.
+                applySpeakerRoute()
                 report("connected")
             } else if (state == Constants.CONNECTION_STATE_DISCONNECTED) {
                 report("disconnected")
@@ -155,7 +157,7 @@ class WadehVoiceClient(
         rtc.enableAudioVolumeIndication(100, 3, true)
         // Do not reserve Android's communication route while joining muted.
         microphoneActive = false
-        releaseCommunicationRoute()
+        applySpeakerRoute()
         // Lift the remote playback gain above the default while keeping capture gain conservative.
         rtc.adjustPlaybackSignalVolume(200)
         rtc.adjustRecordingSignalVolume(150)
@@ -207,14 +209,15 @@ class WadehVoiceClient(
         val muteResult = rtc.muteLocalAudioStream(true)
         val captureResult = rtc.enableLocalAudio(false)
         microphoneActive = false
-        releaseCommunicationRoute()
+        // Keep Agora's remote playback on the external loudspeaker while idle.
+        applySpeakerRoute()
         return if (muteResult != 0) muteResult else captureResult
     }
 
     @Synchronized
     fun setSpeakerEnabled(enabled: Boolean): Int {
         speakerEnabled = enabled
-        if (microphoneActive) applySpeakerRoute() else releaseCommunicationRoute()
+        applySpeakerRoute()
         return 0
     }
 
