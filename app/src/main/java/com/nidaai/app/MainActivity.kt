@@ -168,51 +168,33 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Reserve the status-bar area instead of drawing app content behind it.
-        // This is important on Android 15 / targetSdk 35 where statusBarColor alone
-        // can be ignored when edge-to-edge is active.
-        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, true)
+        // Draw the app edge-to-edge while keeping system bars visible.
+        // The Compose content below applies safeDrawing insets to its controls,
+        // while the app background continues behind the status/navigation bars.
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             window.isStatusBarContrastEnforced = false
+            window.isNavigationBarContrastEnforced = false
         }
-        androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
-            .isAppearanceLightStatusBars = false
-
-        // Keep Android's status bar visible with a dark Wadeh-blue background
-        // so the clock, battery and network icons remain readable in white.
-        window.statusBarColor = android.graphics.Color.rgb(6, 35, 22)
-        window.navigationBarColor = android.graphics.Color.rgb(3, 26, 15)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            window.decorView.systemUiVisibility =
-                window.decorView.systemUiVisibility and
-                    View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv() and
-                    View.SYSTEM_UI_FLAG_FULLSCREEN.inv() and
-                    View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN.inv()
+        window.statusBarColor = android.graphics.Color.TRANSPARENT
+        window.navigationBarColor = android.graphics.Color.TRANSPARENT
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            window.navigationBarDividerColor = android.graphics.Color.TRANSPARENT
+        }
+        androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = false
+            isAppearanceLightNavigationBars = false
         }
 
         setContent {
             LaunchedEffect(activeWadehTheme) {
-                window.statusBarColor = when (activeWadehTheme) {
-                    1 -> android.graphics.Color.rgb(3, 27, 85)
-                    2 -> android.graphics.Color.rgb(5, 5, 5)
-                    3 -> android.graphics.Color.rgb(6, 35, 22)
-                    else -> android.graphics.Color.rgb(3, 27, 85)
-                }
-                window.navigationBarColor = when (activeWadehTheme) {
-                    1 -> android.graphics.Color.rgb(0, 23, 70)
-                    2 -> android.graphics.Color.rgb(5, 5, 5)
-                    3 -> android.graphics.Color.rgb(3, 26, 15)
-                    else -> android.graphics.Color.rgb(0, 23, 70)
-                }
-                androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
-                    .isAppearanceLightStatusBars = false
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                    @Suppress("DEPRECATION")
-                    window.decorView.systemUiVisibility =
-                        window.decorView.systemUiVisibility and
-                            View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv() and
-                            View.SYSTEM_UI_FLAG_FULLSCREEN.inv() and
-                            View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN.inv()
+                // Transparent system bars reveal the matching app background beneath them.
+                // Keep both status and navigation icons white in every theme.
+                window.statusBarColor = android.graphics.Color.TRANSPARENT
+                window.navigationBarColor = android.graphics.Color.TRANSPARENT
+                androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
+                    isAppearanceLightStatusBars = false
+                    isAppearanceLightNavigationBars = false
                 }
             }
             val fontPrefs = remember { getSharedPreferences("wadeh_settings", android.content.Context.MODE_PRIVATE) }
@@ -537,8 +519,10 @@ private fun WadehApp(fontScale: Float, onFontScaleChange: (Float) -> Unit) {
             }
         }
     }
-    Surface(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing), color = Night) {
-        Column(Modifier.fillMaxSize()) {
+    Surface(Modifier.fillMaxSize(), color = Night) {
+        // Keep interactive content clear of the clock/cutout and bottom navigation,
+        // without leaving white system-bar strips around the app background.
+        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             Box(Modifier.weight(1f)) {
             when (page) {
                 WadehPage.Home -> HomeScreen(
