@@ -28,18 +28,18 @@ jobs:
       DATABASE_URL: postgres://wadeh:wadeh@localhost:5432/wadeh
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: '8.9'
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: '22'
       - name: Install backend dependencies
@@ -73,7 +73,7 @@ jobs:
           test -n "$KEY_PASSWORD"
           gradle --no-daemon :app:assembleRelease --stacktrace
       - name: Upload signed APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: wadeh-release-apk
           path: app/build/outputs/apk/release/app-release.apk
